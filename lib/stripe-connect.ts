@@ -41,6 +41,8 @@ export interface ChargeReadiness {
   payoutsEnabled: boolean;
   requirementsDue: boolean;
   status: "restricted" | "pending" | "ready";
+  /** Stripe bills its processing fees to fittte (fees_collector: application) rather than to the partner. */
+  platformPaysFees: boolean;
 }
 interface Snapshot extends ChargeReadiness { excludedFields: string[]; closed: boolean; platformManaged: boolean; account: Stripe.Account }
 
@@ -123,6 +125,7 @@ export function createConnectService(deps: Dependencies) {
       excludedFields, closed: Boolean(accountV2.closed),
       platformManaged: accountV2.defaults?.responsibilities?.requirements_collector === "application",
       accountId, account, livemode, chargesEnabled, payoutsEnabled, requirementsDue,
+      platformPaysFees: accountV2.defaults?.responsibilities?.fees_collector === "application",
       status: restricted ? "restricted" : chargesEnabled && payoutsEnabled && !requirementsDue ? "ready" : "pending",
     };
   };
@@ -169,7 +172,7 @@ export function createConnectService(deps: Dependencies) {
     async getChargeReadiness(accountId: string): Promise<ChargeReadiness> {
       const config = configured();
       const result = await snapshot(accountId, deps.client(), config.livemode);
-      return { accountId: result.accountId, livemode: result.livemode, chargesEnabled: result.chargesEnabled, payoutsEnabled: result.payoutsEnabled, requirementsDue: result.requirementsDue, status: result.status };
+      return { accountId: result.accountId, livemode: result.livemode, chargesEnabled: result.chargesEnabled, payoutsEnabled: result.payoutsEnabled, requirementsDue: result.requirementsDue, status: result.status, platformPaysFees: result.platformPaysFees };
     },
     /** Refresh only an existing immutable mapping; webhook metadata never establishes ownership. */
     async syncKnownPayoutAccount(accountId: string): Promise<void> {

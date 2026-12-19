@@ -99,7 +99,7 @@ export default function Admin() {
               <p className="text-footnote text-charcoal-60">Session {new Date(b.starts_at).toLocaleString()}</p>
               <p className="mt-1 text-headline font-semibold tabular-nums">{usd(b.amount_cents)} <span className="font-normal text-charcoal-60">· {b.status}</span></p>
               <p className="text-subhead">{b.client ?? "Client"} → {b.partner ?? "Partner"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{b.paid_at ? `Paid ${new Date(b.paid_at).toLocaleDateString()}` : "Not paid"} · fittte fee {usd(b.fee_cents)}{b.payment_intent ? ` · ${b.payment_intent}` : ""}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">{b.paid_at ? `Paid ${new Date(b.paid_at).toLocaleDateString()}` : "Not paid"} · card fee {usd(Math.round(b.amount_cents * 0.029) + 30)} (passed on to the partner){b.payment_intent ? ` · ${b.payment_intent}` : ""}</p>
               {b.charge_error && <p className="mt-1 text-subhead text-[#D92D20]">{b.charge_error}</p>}
             </article>
           ))}

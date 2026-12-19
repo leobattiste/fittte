@@ -7,11 +7,17 @@ import { getChargeReadiness } from "@/lib/stripe-connect";
  * Booking payments use direct charges on the partner's connected account (Stripe-Account header).
  * The client pays once the partner has accepted, and the money lands in the partner's Stripe balance.
  * The partner is the merchant of record: refunds and disputes debit the partner's balance.
- * application_fee_amount is only fittte's cut (Stripe collects its own processing fee from the partner).
+ * Connected accounts are platform-managed (fees_collector: application), so Stripe bills its processing fee to fittte.
+ * fittte passes exactly that fee on: application_fee_amount = Stripe's standard US card fee (2.9% + 30¢).
+ * fittte keeps no booking fee or commission on top.
  */
 
-/** fittte's cut of each booking, in cents. There is no booking fee today. */
+/** fittte's own cut of each booking, in cents, on top of card processing. There is none. */
 export const PLATFORM_FEE_CENTS = 0;
+/** Stripe's standard US card pricing, which partners cover: 2.9% + 30¢ per payment. */
+export const CARD_FEE_PERCENT = 0.029;
+export const CARD_FEE_FIXED_CENTS = 30;
+export const cardProcessingFee = (amountCents: number) => Math.round(amountCents * CARD_FEE_PERCENT) + CARD_FEE_FIXED_CENTS;
 
 interface ServerBooking {
   id: string; client_id: string; student_id: string; status: string; amount_cents: number; fee_cents: number; title: string; series_id: string | null;
@@ -27,6 +33,8 @@ export interface BookingDeps {
   secret: () => string;
   /** True only when the account's merchant card_payments capability is active. */
   chargesReady: (accountId: string) => Promise<boolean>;
+  /** Readiness plus who Stripe bills for processing. When it's fittte (platform-managed accounts) the card fee is passed on. */
+  chargeTerms?: (accountId: string) => Promise<{ ready: boolean; platformPaysFees: boolean }>;
   livemode: () => boolean;
   publishableKey: () => string | null;
   /** Current time in ms (injectable for tests). */
@@ -35,8 +43,8 @@ export interface BookingDeps {
 
 const fail = (error: string, status = 400) => json({ error }, status);
 const idOf = (v: string | { id: string } | null | undefined) => typeof v === "string" ? v : v?.id ?? null;
-/** The application fee is never more than the booking amount, and only sent when there is one. */
-export const applicationFee = (amountCents: number, feeCents = PLATFORM_FEE_CENTS) => {
+/** The application fee: card processing plus fittte's cut (none). Never more than the booking amount, only sent when there is one. */
+export const applicationFee = (amountCents: number, feeCents = cardProcessingFee(amountCents) + PLATFORM_FEE_CENTS) => {
   const fee = Math.max(0, Math.min(Math.round(feeCents), amountCents));
   return fee > 0 ? { application_fee_amount: fee } : {};
 };
@@ -55,6 +63,9 @@ function describeStripeError(e: unknown): { message: string; status: number } {
 
 export function createBookingPayments(input: BookingDeps) {
   const deps = { ...input, now: input.now ?? (() => Date.now()) };
+  const terms = async (accountId: string) => deps.chargeTerms ? deps.chargeTerms(accountId) : { ready: await deps.chargesReady(accountId), platformPaysFees: true };
+  // Stripe-managed (older) accounts already pay Stripe's fee themselves; only platform-managed ones get it passed on.
+  const feeFor = (amount: number, platformPaysFees: boolean) => applicationFee(amount, (platformPaysFees ? cardProcessingFee(amount) : 0) + PLATFORM_FEE_CENTS);
   const setStatus = (id: string, status: string, extra: { pi?: string; session?: string; error?: string } = {}) =>
     deps.rpc("server_set_booking", { p_secret: deps.secret(), p_booking: id, p_status: status, p_payment_intent: extra.pi ?? null, p_session: extra.session ?? null,
       p_transfer: null, p_charge_error: extra.error ?? null });
@@ -80,7 +91,8 @@ export function createBookingPayments(input: BookingDeps) {
       if (b.status !== "accepted") return fail(b.status === "paid" ? "This booking is already paid." : "The partner has to accept before you pay.", 409);
       if (b.starts_at && Date.parse(b.starts_at) <= deps.now()) return fail("This session's start time has passed. Book a new time with your partner.", 409);
       if (!b.student_account) return fail("This partner hasn't set up payouts yet. Message them, then try again.", 409);
-      if (!(await deps.chargesReady(b.student_account))) return fail("This partner's Stripe account isn't ready to take payments yet. Message them, then try again.", 409);
+      const t = await terms(b.student_account);
+      if (!t.ready) return fail("This partner's Stripe account isn't ready to take payments yet. Message them, then try again.", 409);
       // The amount comes only from our own booking record, in cents.
       const amount = Math.round(b.amount_cents);
       if (!Number.isInteger(amount) || amount < 50) return fail("This booking has an invalid amount.", 409);
@@ -91,14 +103,14 @@ export function createBookingPayments(input: BookingDeps) {
           line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: b.title } } }],
           // Weekly series: create a customer on the partner's account and save the card for the next sessions.
           ...(b.series_id ? { customer_creation: "always" as const } : {}),
-          payment_intent_data: { ...applicationFee(amount, b.fee_cents || PLATFORM_FEE_CENTS), metadata: meta,
+          payment_intent_data: { ...feeFor(amount, t.platformPaysFees), metadata: meta,
             ...(b.series_id ? { setup_future_usage: "off_session" as const } : {}) },
           metadata: meta,
           client_reference_id: userId,
           // Only offer methods that complete in embedded Checkout.
           ui_mode: "embedded_page",
           redirect_on_completion: "never",
-        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded-v2` });
+        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded-v3` });
         return json({ clientSecret: session.client_secret, publishableKey: deps.publishableKey(), stripeAccount: b.student_account });
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
     },
@@ -125,7 +137,7 @@ export function createBookingPayments(input: BookingDeps) {
       if (!partner && b.starts_at && Date.parse(b.starts_at) <= deps.now())
         return fail("This session has already started, so it can't be cancelled for a refund. If something went wrong, report it from the booking and we'll look into it.", 409);
       try {
-        await deps.stripe().refunds.create({ payment_intent: b.payment_intent, refund_application_fee: true, metadata: { booking_id: b.id } },
+        await deps.stripe().refunds.create({ payment_intent: b.payment_intent, refund_application_fee: false, metadata: { booking_id: b.id } },
           { stripeAccount: b.student_account, idempotencyKey: `booking-refund-${b.id}` });
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
       const { error } = await setStatus(b.id, "refunded");
@@ -217,13 +229,14 @@ export function createBookingPayments(input: BookingDeps) {
       let charged = 0, failed = 0, skipped = 0;
       for (const d of (data ?? []) as DueSession[]) {
         // Only charge partners whose card_payments capability is active right now.
-        if (!d.account || !d.account_enabled || !(await deps.chargesReady(d.account))) { skipped++; continue; }
+        const t = d.account && d.account_enabled ? await terms(d.account) : null;
+        if (!d.account || !t?.ready) { skipped++; continue; }
         const { data: claimed } = await deps.rpc("server_mark_charge_attempt", { p_secret: deps.secret(), p_booking: d.id });
         if (!claimed) continue;
         try {
           const pi = await deps.stripe().paymentIntents.create({
             amount: Math.round(d.amount_cents), currency: "usd", customer: d.customer, payment_method: d.payment_method, off_session: true, confirm: true,
-            description: d.title, metadata: { booking_id: d.id, kind: "booking" }, ...applicationFee(d.amount_cents, d.fee_cents || PLATFORM_FEE_CENTS),
+            description: d.title, metadata: { booking_id: d.id, kind: "booking" }, ...feeFor(d.amount_cents, t.platformPaysFees),
           }, { stripeAccount: d.account, idempotencyKey: `series-charge-${d.id}` });
           if (pi.status === "succeeded") { await setStatus(d.id, "paid", { pi: pi.id }); charged++; }
           else { await deps.rpc("server_booking_charge_error", { p_secret: deps.secret(), p_booking: d.id, p_error: "Your card needs attention. Pay for this session to keep it." }); failed++; }
@@ -249,6 +262,7 @@ export function createBookingPayments(input: BookingDeps) {
 const service = createBookingPayments({
   stripe, rpc: (name, args) => db().rpc(name, args), secret: () => SECRET,
   chargesReady: async (accountId) => (await getChargeReadiness(accountId)).chargesEnabled,
+  chargeTerms: async (accountId) => { const r = await getChargeReadiness(accountId); return { ready: r.chargesEnabled, platformPaysFees: r.platformPaysFees }; },
   livemode: () => paymentMode().livemode,
   publishableKey: () => billingConfiguration().publishableKey,
 });

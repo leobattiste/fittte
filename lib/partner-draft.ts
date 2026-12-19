@@ -146,9 +146,9 @@ export function draftProblems(d: PartnerDraft, now = new Date(), opts: { allowDa
 }
 
 /* ───────── Stripe fee math, for the Pricing tab ───────── */
-/** Stripe's standard US card pricing: 2.9% + 30¢; international cards add 1.5%. fittte adds nothing. */
-export function stripeFee(amountCents: number, international = false) {
-  const fee = Math.round(amountCents * (international ? 0.044 : 0.029)) + 30;
+/** Stripe's standard US card fee, which partners cover on every payment: 2.9% + 30¢. fittte adds nothing. */
+export function stripeFee(amountCents: number) {
+  const fee = Math.round(amountCents * 0.029) + 30;
   return { feeCents: fee, netCents: Math.max(amountCents - fee, 0) };
 }
 

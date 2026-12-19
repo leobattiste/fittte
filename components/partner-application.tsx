@@ -593,7 +593,6 @@ function PricingSection({ draft, set, managed }: { managed: boolean | null; draf
   const rate = pc.rateCents ?? 2500;
   const session = Math.round(rate * pc.minHours);
   const domestic = stripeFee(session);
-  const intl = stripeFee(session, true);
   const outOfRange = pc.rateCents != null && (pc.rateCents < 500 || pc.rateCents > 100000);
   return (
     <>
@@ -623,22 +622,21 @@ function PricingSection({ draft, set, managed }: { managed: boolean | null; draf
           </div>
         </div>
       </Group>
-      {managed === null ? <p className="mt-4 text-subhead text-charcoal-60">Your earnings estimate will appear once we confirm your payout settings.</p> : <Group header="What you take home" footer={managed ? "Fittte covers card processing fees and takes no commission." : "Fittte takes no commission. Stripe deducts processing fees from each payment."}>
+      <Group header="What you take home" footer="fittte charges no booking fees and takes no commission. Stripe's standard processing fee (2.9% + 30¢) comes out of each payment.">
         <div className="row-card rounded-[20px] border border-line p-4">
           <p className="text-subhead text-charcoal-60">A {pc.minHours}-hour session at {money(rate)}/hr{pc.rateCents == null ? " (example)" : ""}</p>
           <dl className="mt-2 space-y-1 text-body tabular-nums">
             <div className="flex justify-between gap-3"><dt>Client pays</dt><dd>{money(session)}</dd></div>
             <div className="flex justify-between gap-3"><dt>fittte fee</dt><dd>$0.00</dd></div>
-            <div className="flex justify-between gap-3"><dt>Card processing</dt><dd>{managed ? "Covered by Fittte" : "−" + money(domestic.feeCents)}</dd></div>
-            <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold"><dt>You receive</dt><dd>{money(managed ? session : domestic.netCents)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Stripe fee (2.9% + 30¢)</dt><dd>−{money(domestic.feeCents)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold"><dt>You receive</dt><dd>{money(domestic.netCents)}</dd></div>
           </dl>
-          {!managed && <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
-            <li>International cards cost 1.5% more ({money(intl.netCents)} on this session).</li>
-            <li>If you refund a client, Stripe keeps its processing fee.</li>
-            <li>Stripe charges $15 for each payment dispute.</li>
-          </ul>}
+          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
+            <li>If you refund a client, the processing fee isn&apos;t returned.</li>
+            {managed === false && <li>Stripe charges $15 for each payment dispute.</li>}
+          </ul>
         </div>
-      </Group>}
+      </Group>
     </>
   );
 }

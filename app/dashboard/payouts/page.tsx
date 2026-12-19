@@ -98,7 +98,7 @@ export default function PayoutsPage() {
                     <div className="flex justify-between gap-3"><dt className="text-charcoal-60">Deposit schedule</dt><dd className="capitalize">{summary.payoutSchedule.interval}</dd></div>
                   </dl>
                 </section>
-                <p className="mt-2 px-1 text-footnote text-charcoal-60">{summary.platformManaged ? "Fittte covers card processing fees. Pending earnings are still settling; refunds and disputes may affect your balance." : "Pending earnings are still settling. Processing fees, refunds and disputes may affect your balance."}</p>
+                <p className="mt-2 px-1 text-footnote text-charcoal-60">Stripe&apos;s processing fee (2.9% + 30¢) comes out of each payment. Pending earnings are still settling; refunds and disputes may affect your balance.</p>
 
                 {!preview && session && (!summary.chargesEnabled || summary.requirementsDue || !summary.bank) && <StripePayouts key={session.user.id} userId={session.user.id} onboarding onExit={() => void refresh()} />}
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">

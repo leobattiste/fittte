@@ -55,10 +55,9 @@ test("old or damaged drafts load with every field present and at most 6 photos",
   assert.deepEqual(normalizeDraft(null), emptyDraft());
 });
 
-test("Stripe fee math: 2.9% + 30¢ domestic, 4.4% + 30¢ international, nothing for fittte", () => {
+test("Stripe fee math: 2.9% + 30¢ on every card, nothing for fittte", () => {
   assert.deepEqual(stripeFee(2500), { feeCents: 103, netCents: 2397 });
   assert.deepEqual(stripeFee(3750), { feeCents: 139, netCents: 3611 });
-  assert.deepEqual(stripeFee(2500, true), { feeCents: 140, netCents: 2360 });
 });
 
 test("problems map to their tabs", () => {

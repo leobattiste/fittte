@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type Stripe from "stripe";
-import { applicationFee, createBookingPayments, PLATFORM_FEE_CENTS } from "../lib/booking-payments";
+import { applicationFee, cardProcessingFee, createBookingPayments, PLATFORM_FEE_CENTS } from "../lib/booking-payments";
 
 type Call = { name: string; args: unknown[] };
 const BOOKING = { id: "11111111-1111-4111-8111-111111111111", client_id: "client", student_id: "partner", status: "accepted", amount_cents: 2200, fee_cents: 0,
   title: "Weightlifting", series_id: null as string | null, payment_intent: null as string | null, student_account: "acct_partner", student_enabled: true,
   starts_at: undefined as string | undefined, ends_at: undefined as string | undefined };
 
-function fixture(opts: { ready?: boolean; booking?: Partial<typeof BOOKING>; due?: unknown[]; piStatus?: string; piMeta?: Record<string, string> } = {}) {
+function fixture(opts: { ready?: boolean; partnerPaysStripe?: boolean; booking?: Partial<typeof BOOKING>; due?: unknown[]; piStatus?: string; piMeta?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const call = (name: string, ...args: unknown[]) => { calls.push({ name, args }); };
   const b = { ...BOOKING, ...opts.booking };
@@ -27,7 +27,8 @@ function fixture(opts: { ready?: boolean; booking?: Partial<typeof BOOKING>; due
     if (name === "server_mark_charge_attempt") return { data: true, error: null };
     return { data: null, error: null };
   };
-  const svc = createBookingPayments({ stripe: () => client, rpc, secret: () => "s", chargesReady: async () => opts.ready ?? true, livemode: () => false, publishableKey: () => "pk_test_x" });
+  const svc = createBookingPayments({ stripe: () => client, rpc, secret: () => "s", chargesReady: async () => opts.ready ?? true,
+    ...(opts.partnerPaysStripe ? { chargeTerms: async () => ({ ready: opts.ready ?? true, platformPaysFees: false }) } : {}), livemode: () => false, publishableKey: () => "pk_test_x" });
   return { svc, calls, b };
 }
 const ev = (type: string, object: unknown, account = "acct_partner") => ({ id: "evt", type, account, livemode: false, data: { object } } as unknown as Stripe.Event);
@@ -39,20 +40,22 @@ test("checkout is a direct charge on the partner's account with a server-compute
   assert.equal(res.status, 200);
   const [params, options] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams, Stripe.RequestOptions];
   assert.equal(options.stripeAccount, "acct_partner");
-  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded-v2`);
+  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded-v3`);
   assert.equal(params.ui_mode, "embedded_page", "checkout stays in the app");
   assert.equal(params.redirect_on_completion, "never");
   assert.equal("return_url" in params, false);
   assert.equal((await res.json()).clientSecret, "test_embedded_session");
   assert.equal("success_url" in params, false);
   assert.equal(params.line_items?.[0].price_data?.unit_amount, 2200);
-  assert.equal(params.payment_intent_data?.application_fee_amount, undefined, "no booking fee today");
+  assert.equal(params.payment_intent_data?.application_fee_amount, 94, "Stripe's card fee passed on: 2.9% of $22 + 30¢, no fittte cut");
   assert.equal("on_behalf_of" in (params.payment_intent_data ?? {}), false);
   assert.equal("transfer_data" in (params.payment_intent_data ?? {}), false);
   assert.equal(PLATFORM_FEE_CENTS, 0);
 });
 
-test("application fee is only fittte's cut and never more than the booking", () => {
+test("the application fee is Stripe's card fee (2.9% + 30¢) plus no fittte cut, never more than the booking", () => {
+  assert.equal(cardProcessingFee(2500), 103);
+  assert.deepEqual(applicationFee(2500), { application_fee_amount: 103 });
   assert.deepEqual(applicationFee(2200, 0), {});
   assert.deepEqual(applicationFee(2200, 300), { application_fee_amount: 300 });
   assert.deepEqual(applicationFee(2200, 9999), { application_fee_amount: 2200 });
@@ -86,12 +89,12 @@ test("completing a booking moves no money", async () => {
   assert.equal(calls.some((c) => c.name.includes("transfer")), false);
 });
 
-test("refunds run on the partner's account and refund the application fee", async () => {
+test("refunds run on the partner's account; the card fee isn't returned, just as Stripe keeps its fee", async () => {
   const { svc, calls, b } = fixture({ booking: { status: "paid", payment_intent: "pi_1" } });
   assert.equal((await svc.refund(b, "partner")).status, 200);
   const [params, options] = calls.find((c) => c.name === "refunds.create")!.args as [Stripe.RefundCreateParams, Stripe.RequestOptions];
   assert.equal(params.payment_intent, "pi_1");
-  assert.equal(params.refund_application_fee, true);
+  assert.equal(params.refund_application_fee, false);
   assert.deepEqual(options, { stripeAccount: "acct_partner", idempotencyKey: `booking-refund-${b.id}` });
 });
 
@@ -156,4 +159,11 @@ test("clients can't pay once the session's start time has passed", async () => {
   const late = fixture({ booking: { status: "accepted", starts_at: at(-HOUR), ends_at: at(0) } });
   assert.equal((await late.svc.checkout(late.b, "client")).status, 409);
   assert.equal(late.calls.some((c) => c.name === "checkout.create"), false);
+});
+
+test("older Stripe-managed accounts already pay Stripe's fee themselves, so no fee is passed on", async () => {
+  const { svc, calls, b } = fixture({ partnerPaysStripe: true, booking: { starts_at: at(48 * HOUR) } });
+  assert.equal((await svc.checkout(b, "client")).status, 200);
+  const [params] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams];
+  assert.equal(params.payment_intent_data?.application_fee_amount, undefined);
 });

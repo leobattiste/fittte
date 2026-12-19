@@ -9,7 +9,7 @@ fittte uses Stripe for booking payments (Connect, direct charges), the one-time 
 | API | Accounts v2 (`POST /v2/core/accounts`) |
 | Dashboard | `none`: partners use Connect embedded components inside fittte |
 | Configurations | `merchant` (card payments) and `customer` |
-| Fees | `fees_collector: application` — Fittte pays processing fees |
+| Fees | `fees_collector: application` — Stripe bills fittte; fittte passes the 2.9% + 30¢ card fee on as the application fee |
 | Losses | `losses_collector: application` — Fittte covers unrecovered negative balances |
 | Charge type | Direct charges on the partner's account (`Stripe-Account` header) |
 | Onboarding | Embedded (`account_onboarding` component) |
@@ -84,7 +84,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 
 ## Fees partners see
 
-fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). Existing Stripe-managed accounts retain their fee deductions and Stripe authentication. For new platform-managed accounts, check the returned requirements collector before disabling Stripe authentication. Require a verified Supabase session with an OTP or TOTP check within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
+fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). New partner accounts are platform-managed (`fees_collector: application`), so Stripe bills its processing fee to fittte; fittte passes exactly Stripe's standard US card fee on to the partner as the application fee (`cardProcessingFee`: 2.9% + 30¢). Partners' take-home matches the Pricing tab. Older Stripe-managed accounts (`fees_collector: stripe`) already pay Stripe directly, so they get no application fee. Refunds don't return the card fee (`refund_application_fee: false`), the same as Stripe keeping its fee. International-card surcharges and the $15 dispute fee are paid by fittte. Existing Stripe-managed accounts retain their fee deductions and Stripe authentication. For new platform-managed accounts, check the returned requirements collector before disabling Stripe authentication. Require a verified Supabase session with an OTP or TOTP check within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
 
 ## Partner earnings dashboard
 
