@@ -85,3 +85,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 ## Fees partners see
 
 fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). Existing Stripe-managed accounts retain their fee deductions and Stripe authentication. For new platform-managed accounts, check the returned requirements collector before disabling Stripe authentication. Require a verified Supabase session with an OTP or TOTP check within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
+
+## Partner earnings dashboard
+
+The Earnings page at `/dashboard/payouts` uses live, account-scoped balance and payout data. Available funds and pending earnings are distinct from completed booking totals. Partners open withdrawal, payment history, account details, financial document, balance and notification tools on separate Fittte routes. Each route requests only its matching Connect component. Bank and identity details are collected by secure embedded components, and platform-managed accounts require recent email verification before a session is created. Existing Stripe-managed accounts retain Stripe authentication and fee collection. Required Stripe compliance notices and agreements remain visible. No change to the existing direct-charge payment architecture.

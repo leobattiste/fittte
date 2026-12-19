@@ -227,7 +227,12 @@ test("site links request only the matching Stripe component for the owned accoun
     await service.accountSession(new Request("https://example.com/api/stripe/account-session?destination=" + destination));
     const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
     assert.equal(params.account, "acct_owned");
-    assert.deepEqual(params.components, { [destination]: { enabled: true } });
+    const expected = destination === "payouts"
+      ? { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true } }
+      : destination === "payments"
+        ? { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } }
+        : { enabled: true };
+    assert.deepEqual(params.components, { [destination]: expected });
   }
 });
 
@@ -296,4 +301,22 @@ test("individual onboarding hides only matching prefilled fields", async () => {
 test("Stripe corrections and required identity information remain editable", async () => {
   const { service } = fixture({ prefilled: true, dueFields: ["identity.entity_type", "configuration.merchant.mcc", "defaults.profile.business_url", "identity.individual.id_numbers.us_ssn"] });
   assert.deepEqual((await service.accountSession(request())).excludedFields, ["defaults.profile.product_description"]);
+});
+
+test("earnings summary discloses the correct fee arrangement", async () => {
+  for (const managed of [true, false]) {
+    const { service } = fixture({ managed });
+    assert.equal((await service.summary(request())).platformManaged, managed);
+  }
+});
+
+test("dedicated withdrawal page preserves email verification and payout controls", async () => {
+  const { service, calls } = fixture({ managed: true });
+  const req = new Request("https://example.com/api/stripe/account-session?destination=payouts");
+  await assert.rejects(service.accountSession(req), {status:428});
+  const claims = { sub: "partner_id", amr: [{ method: "otp", timestamp: Math.floor(Date.now()/1000) }] };
+  req.headers.set("Authorization", "Bearer test." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".test");
+  await service.accountSession(req);
+  const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
+  assert.deepEqual(params.components, { payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true, external_account_collection: true, disable_stripe_user_authentication: true } } });
 });

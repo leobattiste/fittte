@@ -61,7 +61,7 @@ function Dashboard() {
 
   return (
     <div className="min-w-0 pb-10">
-      <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Dashboard</h1></div>
+      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Dashboard</h1><Link href="/dashboard/payouts" className="pressable inline-flex min-h-[46px] items-center rounded-full border border-line px-5 text-body">Earnings</Link></div>
       {!me.payouts?.enabled && getSupabase() && (
         <div className="mx-4 mt-2 rounded-[20px] border border-[#F79009] bg-[#FFFAEB] p-4 lg:max-w-[720px]" role="status">
           <p className="text-headline">You&apos;re hidden from Partners</p>
@@ -162,7 +162,7 @@ function ProfileTab({ earned, jobs }: { earned: number; jobs: number }) {
       <div className="grid gap-2 sm:grid-cols-2">
         <Link href={profileHref({ username: me.username, id: me.id })} className={row}>View public profile<span aria-hidden>›</span></Link>
         <button type="button" onClick={() => setEditing(true)} className={row}>Edit profile<span aria-hidden>›</span></button>
-        <Link href="/dashboard/payouts" className={row}>Payouts<span aria-hidden>›</span></Link>
+        <Link href="/dashboard/payouts" className={row}>Earnings<span aria-hidden>›</span></Link>
         <Link href="/dashboard/companion" className={row}>Edit partner profile<span aria-hidden>›</span></Link>
       </div>
       <EditProfileSheet open={editing} onClose={() => setEditing(false)} />

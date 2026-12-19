@@ -1,5 +1,6 @@
 /** Stripe's connected-account balance. */
 export interface PayoutSummary {
+  platformManaged?: boolean;
   configured: boolean;
   connected: boolean;
   livemode: boolean;

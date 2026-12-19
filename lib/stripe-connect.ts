@@ -231,7 +231,7 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
       if (!account) return {
-        configured: true, connected: false, livemode: ctx.config.livemode, chargesEnabled: false, payoutsEnabled: false,
+        configured: true, connected: false, platformManaged: true, livemode: ctx.config.livemode, chargesEnabled: false, payoutsEnabled: false,
         requirementsDue: false, status: "not_connected", currency: "usd", balance: { availableCents: 0, pendingCents: 0 }, payoutSchedule: { interval: "daily" }, payouts: [],
       };
       const scope = { stripeAccount: account.accountId };
@@ -243,7 +243,7 @@ export function createConnectService(deps: Dependencies) {
       if (balance.livemode !== ctx.config.livemode) throw new ConnectError("This balance belongs to a different payment environment.", 409);
       const bank = availableBank(account.account);
       return {
-        configured: true, connected: true, livemode: account.livemode, chargesEnabled: account.chargesEnabled,
+        configured: true, connected: true, platformManaged: account.platformManaged, livemode: account.livemode, chargesEnabled: account.chargesEnabled,
         payoutsEnabled: account.payoutsEnabled, requirementsDue: account.requirementsDue, status: account.status, currency: "usd",
         balance: { availableCents: sumUsd(balance.available), pendingCents: sumUsd(balance.pending) },
         payoutSchedule: { interval: settings.payments.payouts?.schedule?.interval ?? "daily" },
@@ -265,8 +265,10 @@ export function createConnectService(deps: Dependencies) {
       const form = account.platformManaged
         ? { enabled: true, features: { external_account_collection: true, disable_stripe_user_authentication: true } }
         : { enabled: true };
+      const payoutForm = { enabled: true, features: { ...("features" in form ? form.features : {}), standard_payouts: true, edit_payout_schedule: true } };
+      const paymentForm = { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } };
       const direct = destination && ["notification_banner","account_management","payouts","payments","balances","documents"].includes(destination)
-        ? { [destination]: ["documents", "payments"].includes(destination) ? { enabled: true } : form } : null;
+        ? { [destination]: destination === "payouts" ? payoutForm : destination === "payments" ? paymentForm : destination === "documents" ? { enabled: true } : form } : null;
       const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled || !availableBank(account.account);
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
@@ -274,8 +276,8 @@ export function createConnectService(deps: Dependencies) {
           account_onboarding: form,
           notification_banner: form,
           account_management: form,
-          payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } },
-          payouts: { enabled: true, features: { ...("features" in form ? form.features : {}), standard_payouts: true, edit_payout_schedule: true } },
+          payments: paymentForm,
+          payouts: payoutForm,
         }),
       }, { idempotencyKey: `fittte-account-session-${randomUUID()}` }).catch((error: unknown) => {
         const e = error as { type?: string; requestId?: string; param?: string; message?: string };
