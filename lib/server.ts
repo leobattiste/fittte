@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 /*
  * Server helpers for API routes. The Supabase client sends the project's server-only secret
  * key, so privileged database functions are closed to the public roles. The key comes from
- * SUPABASE_SERVICE_ROLE_KEY when set; otherwise it is fetched once per server instance from
+ * SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY (synced by the Supabase integration) when set; otherwise it is fetched once per server instance from
  * the Supabase Management API with the access token already in the deployment
  * (SECRET_TOKEN / SUPABASE_ACCESS_TOKEN). It is held in memory only and never returned.
  * Privileged functions additionally require SERVER_SECRET.
@@ -17,8 +17,11 @@ export const SECRET = process.env.SERVER_SECRET ?? "";
 
 type ApiKey = { name?: string; type?: string | null; api_key?: string | null };
 
+/** Set by the Supabase ↔ Vercel integration; preferred over the Management API lookup. */
+const envSecretKey = () => process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+
 async function fetchSecretKey(): Promise<string | null> {
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) return process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (envSecretKey()) return envSecretKey();
   const ref = url ? new URL(url).hostname.split(".")[0] : "";
   const tokens = [process.env.SECRET_TOKEN, process.env.SUPABASE_ACCESS_TOKEN].filter((t): t is string => Boolean(t?.trim()));
   for (const token of tokens) {
@@ -56,9 +59,10 @@ const serverFetch: typeof fetch = async (input, init) => {
   return fetch(input, { ...init, headers });
 };
 
-/** Whether this instance is using the server-only key (never the key itself). */
-export async function usingServerKey() {
-  return Boolean(await serverKey());
+/** Whether this instance is using the server-only key and where it came from (never the key itself). */
+export async function serverKeyStatus() {
+  const key = await serverKey();
+  return { serverKey: Boolean(key), source: !key ? null : envSecretKey() ? "integration" : "access-token lookup" };
 }
 
 export function db() {
