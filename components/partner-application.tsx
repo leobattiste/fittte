@@ -3,12 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
-import { getSupabase } from "@/lib/supabase";
 import { Button, Group, Switch } from "./ui";
 import { Camera, ChevronRight, Plus, X } from "./hi";
 import { LocationInput } from "./location";
 import { Tabs, TabPanel } from "./tabs";
-import { StripePayouts } from "./stripe-payouts";
 import { InAppCheckout, type CheckoutSession } from "./in-app-checkout";
 import { postApi, useIdentityCheck } from "./identity-check";
 import { ACTIVITY_CATEGORIES, ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GOALS, INTENSITY, LANGUAGES, MAX_CATEGORIES, RULES, SAFETY_WARNING } from "@/lib/companions-catalog";
@@ -23,7 +21,6 @@ const FEE = "$39";
 const DEFAULT_HOURS: DayHours = { from: "10:00", to: "18:00" };
 type Tab = Section | "submit";
 type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
-interface PayoutStatus { platformPaysFees?: boolean; connected: boolean; complete: boolean }
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const maxBirthdate = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
@@ -31,7 +28,6 @@ const chip = (on: boolean) => clsx("pressable inline-flex h-[40px] items-center 
 const card = "row-card divide-y divide-line overflow-hidden rounded-[20px] border border-line";
 const pill = "row-card flex h-[46px] items-center gap-3 rounded-full border border-line px-4";
 
-async function token() { return (await getSupabase()?.auth.getSession())?.data.session?.access_token ?? ""; }
 
 /**
  * Become a partner: the whole application in tabs, saved to the account as a draft while you type.
@@ -39,7 +35,7 @@ async function token() { return (await getSupabase()?.auth.getSession())?.data.s
  * application, and only then does the profile appear on Partners.
  */
 export function PartnerApplication() {
-  const { me, refresh, showToast, uploadPhoto, markApplicationStarted, connectPayouts } = useApp();
+  const { me, refresh, showToast, uploadPhoto, markApplicationStarted } = useApp();
   const router = useRouter();
   const params = useSearchParams();
   const preview = isPreview();
@@ -49,12 +45,8 @@ export function PartnerApplication() {
   const [draft, setDraft] = useState<PartnerDraft | null>(null);
   const [tab, setTab] = useState<Tab>("personal");
   const [save, setSave] = useState<SaveState>("idle");
-  const [payouts, setPayouts] = useState<PayoutStatus | null>(null);
-  const statusRequest = useRef(0);
-  const [payoutError, setPayoutError] = useState("");
-  const [payoutOpen, setPayoutOpen] = useState(false);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
-  const [busy, setBusy] = useState<"payouts" | "fee" | "submit" | null>(null);
+  const [busy, setBusy] = useState<"fee" | "submit" | null>(null);
   const [confirming, setConfirming] = useState(params.get("step") === "paid");
 
   const latest = useRef<PartnerDraft | null>(null);
@@ -139,36 +131,6 @@ export function PartnerApplication() {
   const set = <K extends keyof PartnerDraft>(key: K, patch: Partial<PartnerDraft[K]> | PartnerDraft[K]) =>
     update((d) => ({ ...d, [key]: Array.isArray(patch) ? patch : { ...(d[key] as object), ...(patch as object) } }));
 
-  /* ── Payouts ── */
-  const checkPayouts = useCallback(async () => {
-    const request = ++statusRequest.current;
-    setPayoutError("");
-    if (preview) { setPayouts({ connected: Boolean(me.payouts?.connected), complete: Boolean(me.payouts?.connected) }); return; }
-    if (!started.current) { setPayouts({ connected: false, complete: false }); return; }
-    try {
-      const res = await fetch("/api/partner/payout-status", { headers: { Authorization: `Bearer ${await token()}` } });
-      const body = await res.json().catch(() => ({}));
-      if (request !== statusRequest.current) return;
-      if (!res.ok || typeof body.connected !== "boolean" || typeof body.complete !== "boolean" || typeof body.platformPaysFees !== "boolean") {
-        setPayouts(null);
-        setPayoutError(body.error || "Couldn't check payout status. Please try again.");
-        return;
-      }
-      setPayouts({ platformPaysFees: body.platformPaysFees, connected: body.connected, complete: body.complete });
-    } catch {
-      if (request !== statusRequest.current) return;
-      setPayouts(null);
-      setPayoutError("Couldn't check payout status. Check your connection and retry.");
-    }
-  }, [preview, me.payouts?.connected]);
-  useEffect(() => { if (app) void checkPayouts(); }, [app?.started, checkPayouts]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const saveBeforeDeposit = async () => {
-    if (!started.current) dirty.current = true;
-    await flush();
-    if (!started.current || dirty.current || saving.current) throw new Error("Save your changes before continuing.");
-  };
-
   /* ── Fee and submission ── */
   const pollUntilDone = useCallback(async () => {
     let last: ApplicationState | null = null;
@@ -231,15 +193,13 @@ export function PartnerApplication() {
   );
 
   const problems = draftProblems(draft, new Date(), { allowDataUrls: preview });
-  const missing = (s: Section) => s === "payouts" ? (payouts?.complete ? [] : ["payouts"]) : problems.filter((p) => sectionOf(p) === s);
+  const missing = (s: Section) => problems.filter((p) => sectionOf(p) === s);
   const done = SECTIONS.filter((s) => missing(s.value).length === 0).length;
-  const ready = done === SECTIONS.length && !payoutOpen;
+  const ready = done === SECTIONS.length;
   const tabs: { value: Tab; label: string; disabled?: boolean }[] = [...SECTIONS, { value: "submit", label: "Submit", disabled: !ready }];
   const go = (t: Tab) => {
     if (busy || confirming || checkout || (t === "submit" && !ready)) return;
-    if (t !== "payouts") setPayoutOpen(false);
     setTab(t);
-    if (t === "payouts" || t === "submit") void checkPayouts();
     window.scrollTo({ top: 0, behavior: "smooth" });
     // Keep the selected tab visible in the scrolling tab strip.
     requestAnimationFrame(() => document.getElementById(`apply-tab-${t}`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }));
@@ -365,44 +325,12 @@ export function PartnerApplication() {
 
       {/* 6. Pricing */}
       <TabPanel id="apply" value="pricing" selected={tab}>
-        <PricingSection managed={payouts ? payouts.platformPaysFees !== false : null} draft={draft} set={set} />
+        <PricingSection managed draft={draft} set={set} />
         {next("pricing")}
       </TabPanel>
 
-      {/* 7. Payout information */}
-      <TabPanel id="apply" value="payouts" selected={tab}>
-        <div className="px-4">
-          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Add your bank so clients’ payments reach you. Stripe, our payment partner, asks for a few personal details to verify it’s you. It takes about two minutes.</p>
-          {!payoutOpen && payoutError ? (
-            <div role="alert" className="mt-4 rounded-[20px] border border-line p-4">
-              <p className="text-body">{payoutError}</p>
-              <Button variant="tinted" className="mt-3" onClick={() => void checkPayouts()}>Retry payout check</Button>
-            </div>
-          ) : !payoutOpen && !payouts ? (
-            <p role="status" className="mt-4 text-subhead text-charcoal-60">Checking payout status…</p>
-          ) : payouts?.complete && !payoutOpen ? (
-            <div className="mt-4 rounded-[20px] border border-line p-4">
-              <p className="text-headline">Bank account connected</p>
-              <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Earnings.</p>
-            </div>
-          ) : preview ? (
-            <Button className="mt-4 w-full" onClick={async () => { await connectPayouts(); setPayouts({ connected:true, complete:true }); }}>Simulate bank connection</Button>
-          ) : null}
-        </div>
-        {!preview && tab === "payouts" && payouts && (!payouts.complete || payoutOpen) && (
-          <div className="px-4">
-            <StripePayouts userId={me.id} onboarding
-              prepare={!payouts.connected ? saveBeforeDeposit : undefined}
-              onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
-            {payoutOpen && <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Close setup</Button>}
-          </div>
-        )}
-        {!payoutOpen && payouts?.complete && next("payouts")}
-      </TabPanel>
-
-      {/* 8. Submit */}
+      {/* 7. Submit */}
       <TabPanel id="apply" value="submit" selected={tab}>
-        {payoutError && <div role="alert" className="mx-4 mt-4 text-body">{payoutError}<Button variant="tinted" className="mt-3 w-full" onClick={() => go("payouts")}>Review payout setup</Button></div>}
         <SubmitSection app={app} ready={ready} busy={busy} confirming={confirming} onEdit={go} onPay={() => void payFee()} onSubmit={() => void submit()} />
       </TabPanel>
 
@@ -685,7 +613,7 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
               {app.feeRefunded && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">Your application fee was refunded, so your profile was taken off Partners. Your application is still saved. Pay the fee again to relist.</p>}
               {app.feePaidTest && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">A test-mode payment was received. Test payments never list a profile; pay on the live site to go live.</p>}
               <Button className="mt-4 w-full" disabled={!ready || busy !== null} onClick={onPay}>{busy === "fee" ? "Opening…" : `Pay ${FEE} and submit`}</Button>
-              <p className="mt-2 text-footnote text-charcoal-60">Payment submits your application. Your profile can appear on Partners once your account can accept payments. A full refund or lost dispute removes your listing. If the payment doesn&apos;t go through, your draft stays saved.</p>
+              <p className="mt-2 text-footnote text-charcoal-60">Payment submits your application. Then set up payouts in Dashboard → Earnings (about two minutes) and your profile appears on Partners. A full refund or lost dispute removes your listing. If the payment doesn&apos;t go through, your draft stays saved.</p>
             </>)}
         </div>
       </Group>

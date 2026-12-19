@@ -22,7 +22,7 @@ const features = [
 const useCases = ACTIVITY_CATEGORIES.map((c) => [c.name, c.activities.slice(0, 4).join(", ") + (c.activities.length > 4 ? " and more." : ".")]);
 const journeys = [
   { name: "For partners", steps: [
-    ["Apply and join", "Fill in your partner profile, connect payouts and pay a one-time $39 fee. Add an optional ID check for a verified badge."],
+    ["Apply and join", "Fill in your partner profile and pay a one-time $39 fee, then connect payouts. Add an optional ID check for a verified badge."],
     ["Set up your profile", "Pick up to 3 categories, your activities, your hourly rate and when you're free."],
     ["Get booked and paid", "Accept requests, meet in person and get paid to your bank. No booking fees."],
   ] },

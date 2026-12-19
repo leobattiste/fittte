@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type Stripe from "stripe";
-import { ConnectError, createConnectService } from "../lib/stripe-connect";
+import { ConnectError, createConnectService, prefillIndividual } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fittte.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean; personal?: Record<string, string> } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
@@ -41,6 +41,7 @@ function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boole
     if (name === "server_payout_account") return { data: options.persistError || options.noAccount ? null : { account: "acct_owned", legacy: options.legacy ?? false }, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_payout_owner") return { data: options.owner ? { user_id: "partner_id" } : null, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_update_account_status") return { data: null, error: options.syncError ? { message: "retry this event" } : null };
+    if (name === "server_partner_personal") return { data: options.personal ?? null, error: null };
     if (name === "server_set_payout_account") return { data: null, error: options.persistError ? { message: "private db error" } : null };
     throw new Error(`Unexpected RPC ${name}`);
   } };
@@ -137,7 +138,8 @@ test("new sandbox accounts are Stripe-managed Express accounts with fittte prici
   assert.equal(params.identity.entity_type, "individual");
   assert.equal(params.configuration.merchant.mcc, "7999");
   assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" });
-  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", url: "https://fittte.example/@partner_id" });
+  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", phone: "+13212362250", url: "https://fittte.example/@partner_id" });
+  assert.deepEqual(params.identity.individual, { email: "partner@example.com" });
   assert.equal(params.defaults.profile.business_url, "https://fittte.example/@partner_id");
   assert.match(params.defaults.profile.product_description, /fitness companionship/);
   assert.equal("type" in params, false, "never the v1 type parameter");
@@ -329,4 +331,19 @@ test("opening a payout account needs no extra email code; Stripe verifies the pa
   const { service, calls } = fixture({ noAccount: true });
   await service.onboarding(new Request("https://example.com/api/stripe/connect", { method: "POST" }));
   assert.equal(calls.filter((c) => c.name === "v2.create").length, 1);
+});
+
+test("new accounts are prefilled with the partner application's personal details", async () => {
+  const { service, calls } = fixture({ noAccount: true, personal: { fullName: "Ana Maria Lopez", birthdate: "1995-04-09", phone: "(407) 555-0100", city: "Orlando", state: "fl" } });
+  await service.onboarding(request());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspecting a deep Stripe request body
+  const params = calls.find((c) => c.name === "v2.create")?.args[0] as Record<string, any>;
+  assert.deepEqual(params.identity.individual, {
+    email: "partner@example.com", given_name: "Ana Maria", surname: "Lopez",
+    date_of_birth: { year: 1995, month: 4, day: 9 }, phone: "+14075550100", address: { country: "US", city: "Orlando", state: "FL" },
+  });
+});
+
+test("malformed application details are left for Stripe to ask", () => {
+  assert.deepEqual(prefillIndividual({ fullName: "Cher", birthdate: "09/04/1995", phone: "12345", city: " ", state: "Florida" }), {});
 });

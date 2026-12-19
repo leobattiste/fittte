@@ -52,7 +52,7 @@ export async function startIdentity(req: Request) {
   return json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
 }
 
-/** Application fee: payable once every required section is complete and payouts are connected. Paying it submits the application. */
+/** Application fee: payable once every required section is complete. Paying it submits the application. Payouts are set up after approval. */
 export async function payFee(req: Request) {
   const user = await userFrom(req); if (!user) return fail("Sign in first", 401);
   const billing = billingConfiguration();
@@ -61,9 +61,6 @@ export async function payFee(req: Request) {
   if (!app?.started_at) return fail("Start your partner application first.", 409);
   if (app.problems?.length) return fail("Finish every required section before paying the application fee.", 409);
   if (app.fee_paid_at && app.fee_livemode === billing.livemode) return json({ paid: true, submitted: Boolean(app.submitted_at) });
-  let payouts;
-  try { payouts = await connectService.applicationPayoutStatus(req); } catch { return fail("We couldn't check your payout account. Try again.", 502); }
-  if (!payouts.connected || !payouts.complete) return fail("Connect your payout account before paying the application fee.", 409);
   const live = billing.livemode;
   const reserve = async (attempt?: string, session?: string, expired = false) => {
     const { data, error } = await db().rpc("server_fee_checkout", {

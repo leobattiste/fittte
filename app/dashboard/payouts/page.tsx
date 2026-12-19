@@ -68,7 +68,7 @@ export default function PayoutsPage() {
 
 
   if (!hydrated || loading || !signedIn) return <><NavBar title="Earnings" /><div className="px-4 pt-3"><PayoutSkeleton /></div></>;
-  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">Payouts are set up as part of the partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
+  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">You can set up payouts after you submit your partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
 
   return (
     <>

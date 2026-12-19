@@ -68,10 +68,10 @@ export function normalizeDraft(raw: unknown): PartnerDraft {
   };
 }
 
-export type Section = "personal" | "profile" | "activities" | "services" | "availability" | "pricing" | "payouts";
+export type Section = "personal" | "profile" | "activities" | "services" | "availability" | "pricing";
 export const SECTIONS: { value: Section; label: string }[] = [
   { value: "personal", label: "Personal information" }, { value: "profile", label: "Create your profile" }, { value: "activities", label: "Activities" },
-  { value: "services", label: "Services" }, { value: "availability", label: "Availability" }, { value: "pricing", label: "Pricing" }, { value: "payouts", label: "Payout information" },
+  { value: "services", label: "Services" }, { value: "availability", label: "Availability" }, { value: "pricing", label: "Pricing" },
 ];
 
 /** What each problem key means to the person filling in the form. */
@@ -96,11 +96,10 @@ export const PROBLEM_TEXT: Record<string, string> = {
   "pricing.rate": "Set an hourly rate between $5 and $1,000",
   "pricing.minHours": "Choose a minimum booking length",
   "pricing.notice": "Choose how much notice you need",
-  payouts: "Connect your payout account",
   draft: "Something in your application couldn't be read. Check each section.",
   fee: "Pay the application fee",
 };
-export const sectionOf = (problem: string): Section => (problem === "payouts" ? "payouts" : (problem.split(".")[0] as Section));
+export const sectionOf = (problem: string): Section => problem.split(".")[0] as Section;
 
 const age = (birthdate: string, now = new Date()) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthdate);

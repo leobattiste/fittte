@@ -52,6 +52,29 @@ export interface ChargeReadiness {
 }
 interface Snapshot extends ChargeReadiness { excludedFields: string[]; closed: boolean; platformManaged: boolean; account: Stripe.Account }
 
+/** fittte's public support line, shown to clients on partner accounts. */
+export const SUPPORT_PHONE = "+13212362250";
+
+type Personal = { fullName?: string | null; birthdate?: string | null; phone?: string | null; city?: string | null; state?: string | null };
+/** Turns the partner application's personal details into Stripe identity fields; anything malformed is left for Stripe to ask. */
+export function prefillIndividual(p: Personal | null | undefined, email?: string) {
+  const out: Record<string, unknown> = {};
+  if (email) out.email = email;
+  if (!p) return out;
+  const names = (p.fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  if (names.length >= 2) { out.given_name = names.slice(0, -1).join(" "); out.surname = names[names.length - 1]; }
+  const dob = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.birthdate ?? "");
+  if (dob) out.date_of_birth = { year: Number(dob[1]), month: Number(dob[2]), day: Number(dob[3]) };
+  const digits = (p.phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10) out.phone = `+1${digits}`;
+  else if (digits.length === 11 && digits.startsWith("1")) out.phone = `+${digits}`;
+  const state = (p.state ?? "").trim().toUpperCase();
+  if (p.city?.trim() || /^[A-Z]{2}$/.test(state)) {
+    out.address = { country: "US", ...(p.city?.trim() ? { city: p.city.trim() } : {}), ...(/^[A-Z]{2}$/.test(state) ? { state } : {}) };
+  }
+  return out;
+}
+
 const SERVICE_DESCRIPTION = "In-person fitness companionship and workout accountability booked through Fittte";
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
@@ -83,7 +106,7 @@ export function createConnectService(deps: Dependencies) {
     const config = configured();
     const database = deps.database();
     // Approved partners (is_student is the legacy name) and people with a partner application in progress
-    // can set up payouts; connecting payouts is a step of the application.
+    // can set up payouts (partners normally do it from Dashboard → Earnings after submitting).
     const { data: partner, error } = await database.rpc("is_student", { uid: user.id });
     if (error) throw new ConnectError("We couldn't check your partner status. Try again.");
     if (!partner) {
@@ -209,16 +232,19 @@ export function createConnectService(deps: Dependencies) {
       if (existing) {
         return { connected: true, enabled: existing.chargesEnabled };
       }
+      // Details the partner already gave in their application, so Stripe's form asks for less. Best effort.
+      const { data: personal } = await ctx.database.rpc("server_partner_personal", { p_secret: deps.secret(), p_user: ctx.user.id });
+      const individual = prefillIndividual(personal as Personal | null, ctx.user.email);
       const account = await ctx.client.v2.core.accounts.create({
         contact_email: ctx.user.email,
         dashboard: ACCOUNT_CONFIG.dashboard,
-        identity: { country: "US", entity_type: "individual" },
+        identity: { country: "US", entity_type: "individual", individual },
         configuration: {
           merchant: {
             mcc: "7999", capabilities: { card_payments: { requested: true } },
             // Prefilled so onboarding doesn't ask for them: clients see fittte on statements and contact fittte support.
             statement_descriptor: { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" },
-            support: { email: "support@fittte.com", url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
+            support: { email: "support@fittte.com", phone: SUPPORT_PHONE, url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
           },
           customer: {},
         },

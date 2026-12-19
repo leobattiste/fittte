@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftProblems, emptyDraft, normalizeDraft, stripeFee, sectionOf, type PartnerDraft } from "../lib/partner-draft";
+import { draftProblems, emptyDraft, normalizeDraft, stripeFee, sectionOf, SECTIONS, type PartnerDraft } from "../lib/partner-draft";
 
 const now = new Date("2026-12-19T12:00:00");
 const good = (): PartnerDraft => ({
@@ -63,5 +63,5 @@ test("Stripe fee math: 2.9% + 30¢ on every card, nothing for fittte", () => {
 test("problems map to their tabs", () => {
   assert.equal(sectionOf("personal.phone"), "personal");
   assert.equal(sectionOf("activities"), "activities");
-  assert.equal(sectionOf("payouts"), "payouts");
+  assert.equal(SECTIONS.some((s) => (s.value as string) === "payouts"), false, "payouts are set up from the dashboard after approval");
 });
