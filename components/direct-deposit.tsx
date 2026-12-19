@@ -38,6 +38,14 @@ export function DirectDeposit({ userId, prepare, prefill, verify, fallback, onEx
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+  // After an email check interrupts a step, pick that step back up instead of asking for another tap.
+  const [resume, setResume] = useState(false);
+  const submitRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    if (!resume || challenge) return;
+    setResume(false);
+    void submitRef.current();
+  }, [resume, challenge]);
   const useFallback = useRef(fallback);
   useFallback.current = fallback;
   useEffect(() => {
@@ -137,7 +145,7 @@ export function DirectDeposit({ userId, prepare, prefill, verify, fallback, onEx
       submitted = true;
       const res = await call(userId, { identity: identity.token.id, bank: bank.token.id, accepted: true, ...(setup.support ? { support: phone } : {}) });
       const result = await res.json();
-      if (res.status === 428) { setReview(undefined); setChallenge(true); return; }
+      if (res.status === 428) { setChallenge(true); return; }
       if (res.status >= 500 || res.status === 409) { setUncertain(true); return; }
       if (!res.ok) return setError(result.error || "Reopen setup to check your details.");
       el.reset();
@@ -147,8 +155,9 @@ export function DirectDeposit({ userId, prepare, prefill, verify, fallback, onEx
     } catch { if (submitted) setUncertain(true); else setError("We couldn’t connect to secure verification. Check your connection and retry."); }
     finally { sending.current = false; setBusy(false); }
   };
+  submitRef.current = submit;
   return <>
-    {challenge && verify(() => { setChallenge(false); setError("Email verified. Review your details to continue."); })}
+    {challenge && verify(() => { setChallenge(false); setResume(true); })}
     <form hidden={challenge} ref={form} className="mt-5 space-y-4 sentry-block" autoComplete="off" data-sentry-block="" data-private="true" onSubmit={e=>{e.preventDefault(); void submit();}}>
     <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4">
       <legend className="text-title3 font-semibold">Personal information</legend>
