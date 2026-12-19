@@ -3,6 +3,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { partnerCta } from "@/lib/links";
 import { UserCircle, LayoutDashboard, MessageCircle, Bell, Menu, Settings2, LogOut, Info, ChevronRight, ChevronLeft, CalendarDays, UserMultiple, Images, Layers } from "@/components/hi";
 import { useApp } from "@/lib/store";
 import { Toast, Sheet } from "./ui";
@@ -65,7 +66,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const PRIVATE = ["/messages", "/profile", "/notifications", "/bookings", "/dashboard"];
   // Dashboard is for approved partners: bookings with them, customers, reviews, profile.
   const seller = signedIn && me.partner;
-  const tabs = (signedIn ? TABS : TABS.filter((t) => !PRIVATE.includes(t.href))).map((t) => t.href === "/dashboard" && !seller ? { ...t, label: "Become a partner" } : t);
+  const tabs = (signedIn ? TABS : TABS.filter((t) => !PRIVATE.includes(t.href))).map((t) => t.href === "/dashboard" && !seller ? { ...t, label: partnerCta(me) } : t);
   const sepAfter = signedIn ? ["/posts", "/messages", "/profile"] : ["/posts"];
   const [about, setAbout] = useState(false);
   // Sign in / create account opens as a modal sheet anywhere in the app (also via requireAccount).
@@ -95,11 +96,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</span>
             </Link>
             <nav className="hidden items-center border-b border-line lg:flex" aria-label="Primary">
-              {[{ href: "/partners", label: "Partners" }, { href: "/categories", label: "Categories" }, { href: "/posts", label: "Posts" }, ...(signedIn ? [{ href: "/bookings", label: "Bookings" }, { href: "/messages", label: "Messages" }] : []), ...(signedIn ? [{ href: "/dashboard", label: seller ? "Dashboard" : "Become a partner" }] : [])].map((l) => {
+              {[{ href: "/partners", label: "Partners" }, { href: "/categories", label: "Categories" }, { href: "/posts", label: "Posts" }, ...(signedIn ? [{ href: "/bookings", label: "Bookings" }, { href: "/messages", label: "Messages" }] : []), ...(signedIn ? [{ href: "/dashboard", label: seller ? "Dashboard" : partnerCta(me) }] : [])].map((l) => {
                 const on = path === l.href || path.startsWith(l.href + "/");
                 return (
                   <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-                    className={clsx("relative flex h-[46px] w-32 flex-none items-center justify-center border-b py-2 text-body -mb-px", on ? "border-black text-black" : "border-transparent text-charcoal/60 hover:text-forest")}>
+                    className={clsx("relative flex h-[46px] min-w-24 xl:min-w-32 flex-none items-center justify-center whitespace-nowrap border-b px-3 py-2 text-body -mb-px", on ? "border-black text-black" : "border-transparent text-charcoal/60 hover:text-forest")}>
                     {l.label}
                     {l.href === "/messages" && unread > 0 && <span className="absolute right-1.5 top-2 h-2 w-2 rounded-full bg-alert" />}
                   </Link>

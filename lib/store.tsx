@@ -107,6 +107,8 @@ interface Store extends Data {
   uploadPhoto: (file: File) => Promise<string | null>;
   connectPayouts: () => Promise<void>;
   refreshPayouts: () => Promise<void>;
+  /** The partner application now has a saved draft: switch "Become a partner" to "Continue partner application" right away. */
+  markApplicationStarted: () => void;
   updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "allowRequests" | "isPrivate"> & ProfileDetails>) => Promise<boolean>;
   sendMessage: (peerId: string, text: string) => Promise<string | null>;
   openThread: (id: string) => Promise<void>;
@@ -176,7 +178,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         allowRequests: a.allow_requests !== false, isPrivate: Boolean(a.is_private), isAdmin: Boolean(a.is_admin),
         payouts: (a.payouts as Me["payouts"]) ?? null,
         testBilling: Boolean(a.test_billing),
-        application: a.application ? { identity: ((a.application as Row).identity as NonNullable<Me["application"]>["identity"]) ?? "none", identityError: ((a.application as Row).identity_error as string) ?? null, feePaid: Boolean((a.application as Row).fee_paid) } : null,
+        application: a.application ? {
+          identity: ((a.application as Row).identity as NonNullable<Me["application"]>["identity"]) ?? "none", identityError: ((a.application as Row).identity_error as string) ?? null,
+          feePaid: Boolean((a.application as Row).fee_paid), started: Boolean((a.application as Row).started), submitted: Boolean((a.application as Row).submitted),
+        } : null,
         prefs: { ...GUEST.prefs, ...((a.notification_prefs as Partial<NotificationPrefs>) ?? {}) },
         unreadNotifications: Number(a.unread_notifications ?? 0),
       },
@@ -322,6 +327,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await loadAccount(session);
       } catch { showToast("Couldn't connect to payout setup. Try again."); }
     },
+
+    markApplicationStarted: () => set((d) => d.me.application?.started ? d : ({
+      ...d, me: { ...d.me, application: { identity: "none", identityError: null, feePaid: false, submitted: false, ...d.me.application, started: true } },
+    })),
 
     refreshPayouts: async () => {
       if (!LIVE) return;

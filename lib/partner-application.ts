@@ -1,6 +1,7 @@
 import "server-only";
 import type Stripe from "stripe";
 import { billingConfiguration, db, json, origin, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
+import { connectErrorResponse, connectResponse, connectService } from "@/lib/stripe-connect";
 
 /** One-time fee to become a partner, in cents. */
 export const PARTNER_FEE_CENTS = 3900;
@@ -8,23 +9,37 @@ const fail = (error: string, status = 400) => json({ error }, status);
 
 async function application(userId: string) {
   const { data } = await db().rpc("server_partner_application", { p_secret: SECRET, p_user: userId });
-  return (data ?? null) as { identity_status?: string; identity_session?: string | null; fee_paid_at?: string | null } | null;
+  return (data ?? null) as {
+    identity_status?: string; identity_session?: string | null; identity_livemode?: boolean | null;
+    fee_paid_at?: string | null; fee_livemode?: boolean | null; started_at?: string | null; submitted_at?: string | null;
+    problems?: string[]; approved?: boolean;
+  } | null;
 }
 
-async function setIdentity(user: string, session: string, status: string, error: string | null = null) {
-  const r = await db().rpc("server_set_identity", { p_secret: SECRET, p_user: user, p_session: session, p_status: status, p_error: error });
+async function setIdentity(user: string, session: string, status: string, livemode: boolean, error: string | null = null) {
+  const r = await db().rpc("server_set_identity", { p_secret: SECRET, p_user: user, p_session: session, p_status: status, p_error: error, p_livemode: livemode });
   if (r.error) throw new Error("Couldn't record ID check");
 }
 
-/** Step 1: start (or resume) a Stripe Identity check — government ID plus a matching selfie. */
+/** Optional ID check (Stripe Identity: government ID plus a matching selfie). Open to applicants and partners, from the application or Settings. */
 export async function startIdentity(req: Request) {
   const user = await userFrom(req); if (!user) return fail("Sign in first", 401);
-  if (!billingConfiguration().configured) return fail("ID checks aren't set up yet.", 503);
+  const billing = billingConfiguration();
+  if (!billing.configured || billing.livemode === null) return fail("ID checks aren't set up yet.", 503);
+  const livemode = billing.livemode;
   const app = await application(user.id);
-  if (app?.identity_status === "verified") return json({ verified: true });
-  if (app?.identity_session && app.identity_status === "pending") {
-    const old = await stripe().identity.verificationSessions.retrieve(app.identity_session);
-    if (old.status === "requires_input" && old.client_secret) return json({ clientSecret: old.client_secret, publishableKey: billingConfiguration().publishableKey });
+  // Approved partners from before applications were saved may have no application row yet.
+  const approved = app?.approved ?? Boolean((await db().rpc("is_student", { uid: user.id })).data);
+  if (!app?.started_at && !approved) return fail("Start your partner application first.", 403);
+  const sameMode = app?.identity_livemode === livemode || app?.identity_livemode == null;
+  if (app?.identity_status === "verified" && sameMode) return json({ verified: true });
+  if (app?.identity_session && app.identity_status === "pending" && sameMode) {
+    try {
+      const old = await stripe().identity.verificationSessions.retrieve(app.identity_session);
+      if (old.status === "verified") { await setIdentity(user.id, old.id, "verified", livemode); return json({ verified: true }); }
+      if (old.status === "processing") return json({ processing: true });
+      if (old.status === "requires_input" && old.client_secret) return json({ clientSecret: old.client_secret, publishableKey: billing.publishableKey });
+    } catch { /* session from another environment or gone: start a new one */ }
   }
   const s = await stripe().identity.verificationSessions.create({
     type: "document",
@@ -32,31 +47,43 @@ export async function startIdentity(req: Request) {
     metadata: { user_id: user.id, kind: "partner_identity" },
     client_reference_id: user.id,
   }, { idempotencyKey: `partner-identity-${user.id}-${Date.now()}` });
-  await setIdentity(user.id, s.id, "pending");
+  await setIdentity(user.id, s.id, "pending", livemode);
   // Opened in Stripe's modal over fittte (stripe.verifyIdentity), not a redirect.
-  return json({ clientSecret: s.client_secret, publishableKey: billingConfiguration().publishableKey });
+  return json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
 }
 
-/** Step 2: pay the $39 partner fee (only after the ID check passes). */
+/** Application fee: payable once every required section is complete and payouts are connected. Paying it submits the application. */
 export async function payFee(req: Request) {
   const user = await userFrom(req); if (!user) return fail("Sign in first", 401);
-  if (!billingConfiguration().configured) return fail("Payments aren't set up yet.", 503);
+  const billing = billingConfiguration();
+  if (!billing.configured || billing.livemode === null) return fail("Payments aren't set up yet.", 503);
   const app = await application(user.id);
-  if (app?.identity_status !== "verified") return fail("Verify your ID first.", 409);
-  if (app.fee_paid_at) return json({ paid: true });
+  if (!app?.started_at) return fail("Start your partner application first.", 409);
+  if (app.problems?.length) return fail("Finish every required section before paying the application fee.", 409);
+  if (app.fee_paid_at && app.fee_livemode === billing.livemode) return json({ paid: true, submitted: Boolean(app.submitted_at) });
+  let payouts;
+  try { payouts = await connectService.applicationPayoutStatus(req); } catch { return fail("We couldn't check your payout account. Try again.", 502); }
+  if (!payouts.connected || !payouts.complete) return fail("Connect your payout account before paying the application fee.", 409);
   const site = origin(req);
   const s = await stripe().checkout.sessions.create({
     mode: "payment",
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: PARTNER_FEE_CENTS, product_data: { name: "Partner application fee" } } }],
+    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: PARTNER_FEE_CENTS, product_data: { name: "fittte partner application fee", description: "One-time. No booking fees or commissions." } } }],
     metadata: { kind: "partner_fee", user_id: user.id },
-    payment_intent_data: { metadata: { kind: "partner_fee", user_id: user.id } },
+    payment_intent_data: { metadata: { kind: "partner_fee", user_id: user.id }, description: "fittte partner application fee" },
     client_reference_id: user.id,
     customer_email: user.email ?? undefined,
     ui_mode: "embedded_page",
     redirect_on_completion: "if_required",
     return_url: `${site}/dashboard?step=paid`,
-  }, { idempotencyKey: `partner-fee-${user.id}-${PARTNER_FEE_CENTS}-${new Date().toISOString().slice(0, 13)}-embedded` });
-  return json({ clientSecret: s.client_secret, publishableKey: billingConfiguration().publishableKey });
+  }, { idempotencyKey: `partner-fee-${user.id}-${PARTNER_FEE_CENTS}-${billing.livemode ? "live" : "test"}-${new Date().toISOString().slice(0, 13)}-embedded` });
+  return json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
+}
+
+/** Payout step status for the application (connected and nothing Stripe currently needs). */
+export async function payoutStatus(req: Request) {
+  const user = await userFrom(req); if (!user) return fail("Sign in first", 401);
+  try { return connectResponse(await connectService.applicationPayoutStatus(req)); }
+  catch (error) { return connectErrorResponse(error); }
 }
 
 const REASONS: Record<string, string> = {
@@ -71,18 +98,21 @@ export async function handlePartnerEvent(event: Stripe.Event): Promise<boolean> 
   if (event.type.startsWith("identity.verification_session.")) {
     const s = event.data.object as Stripe.Identity.VerificationSession;
     const user = s.metadata?.user_id; if (!user || s.metadata?.kind !== "partner_identity") return true;
-    if (event.type === "identity.verification_session.verified") await setIdentity(user, s.id, "verified");
+    const mode = event.livemode;
+    if (event.type === "identity.verification_session.verified") await setIdentity(user, s.id, "verified", mode);
     else if (event.type === "identity.verification_session.requires_input") {
       const code = s.last_error?.code ?? "";
-      await setIdentity(user, s.id, code === "consent_declined" || !s.last_error ? "pending" : "failed", REASONS[code] ?? (s.last_error ? "We couldn't verify your ID." : null));
-    } else if (event.type === "identity.verification_session.canceled") await setIdentity(user, s.id, "none");
+      await setIdentity(user, s.id, code === "consent_declined" || !s.last_error ? "pending" : "failed", mode, REASONS[code] ?? (s.last_error ? "We couldn't verify your ID." : null));
+    } else if (event.type === "identity.verification_session.canceled") await setIdentity(user, s.id, "none", mode);
     return true;
   }
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const s = event.data.object as Stripe.Checkout.Session;
     if (s.metadata?.kind !== "partner_fee" || !s.metadata.user_id) return false;
     if (s.payment_status !== "paid") return true;
-    const r = await db().rpc("server_mark_partner_fee", { p_secret: SECRET, p_user: s.metadata.user_id, p_session: s.id });
+    // Only the exact fee counts; anything else is recorded nowhere and needs a look in Stripe.
+    if (s.amount_total !== PARTNER_FEE_CENTS || s.currency !== "usd") { console.error("partner fee amount mismatch", s.id); return true; }
+    const r = await db().rpc("server_mark_partner_fee", { p_secret: SECRET, p_user: s.metadata.user_id, p_session: s.id, p_livemode: event.livemode, p_amount: s.amount_total });
     if (r.error) throw new Error("Couldn't record partner fee");
     return true;
   }

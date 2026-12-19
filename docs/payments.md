@@ -16,12 +16,16 @@ fittte uses Stripe for booking payments (Connect, direct charges), the one-time 
 
 `application_fee_amount` is only fittte's cut (`PLATFORM_FEE_CENTS` in `lib/booking-payments.ts`, currently 0, so it isn't sent).
 
-## Partner setup
+## Partner setup (the partner application)
 
-1. Stripe Identity checks the partner's ID (`lib/partner-application.ts`, on fittte's platform account).
-2. The partner pays the one-time $39 fee with embedded Checkout inside the app (platform account).
-3. In Dashboard › Payouts, fittte creates their connected account (`POST /api/stripe/connect`) with the settings above and saves the account ID against their user on the server. The browser never sends an account ID.
-4. `POST /api/stripe/account-session` returns only an Account Session client secret. The page mounts embedded onboarding until the account is ready, then Payments, Payouts, Account management and the notification banner.
+Non-partners see the application on `/dashboard` (`components/partner-application.tsx`). It is saved as a draft on the account (`save_partner_application`, autosaved 800ms after each change) and checked by the same rules in the browser (`lib/partner-draft.ts`) and the database (`private.partner_draft_problems`).
+
+1. Tabs 1–6 (personal information, profile, activities, services, availability, pricing) fill the draft. Full name, date of birth and phone number stay in `private.partner_applications`; nothing in the draft is public.
+2. Payout information: fittte creates the applicant's connected account (`POST /api/stripe/connect`, allowed once an application is started) and mounts embedded onboarding. `GET /api/partner/payout-status` reports whether it's connected and nothing is currently due.
+3. Submit opens once every section is complete. Photo ID verification is optional (Stripe Identity, platform account; also in Settings). It shows an "ID verified" badge only when it passed in live mode.
+4. The one-time $39 application fee (`POST /api/partner/fee`, embedded Checkout on the platform account) is refused until the draft is complete and payouts are connected. The webhook records it with `server_mark_partner_fee` only when `amount_total` is 3900 USD, and records whether it was a live payment.
+5. Recording a live fee runs `finalize_partner_application`: it copies the draft to the public profile and partner profile and lists the partner. Test-mode fees and test-mode ID checks are kept but never list anyone. If the draft changed and is incomplete when the fee lands, the partner finishes it and taps Submit (`submit_partner_application`).
+6. `POST /api/stripe/account-session` returns only an Account Session client secret. The browser never sends an account ID.
 
 A partner can take payments only when `configuration.merchant.capabilities.card_payments.status` is `active` (Accounts v2). The app never relies on `charges_enabled` or on reaching a return URL.
 
@@ -42,7 +46,7 @@ Each deployment registers its own destinations with `GET /api/stripe/webhook-set
 
 | Destination | Secret | Events |
 | --- | --- | --- |
-| Platform (snapshot) | `STRIPE_WEBHOOK_SECRET` | `identity.verification_session.*`, `checkout.session.completed` / `async_payment_succeeded` (partner fee) |
+| Platform (snapshot) | `STRIPE_WEBHOOK_SECRET` | `identity.verification_session.*`, `checkout.session.completed` / `async_payment_succeeded` (application fee, which also submits the application) |
 | Connected accounts (snapshot) | `STRIPE_CONNECT_WEBHOOK_SECRET` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.created`, `payout.failed`, `account.updated` |
 | Connected accounts (thin, v2) | `STRIPE_THIN_WEBHOOK_SECRET` | `v2.core.account.updated`, `v2.core.account[requirements].updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[configuration.customer].capability_status_updated` |
 
@@ -77,3 +81,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 4. Pay another booking with `4000 0000 0000 0259`; the dispute marks the booking Disputed.
 
 `node scripts/stripe-sandbox-smoke.mjs` checks sandbox key access and refuses live keys.
+
+## Fees partners see
+
+fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). The Pricing tab shows what a partner takes home on their minimum booking: Stripe's standard US pricing of 2.9% + 30¢ per card payment, 1.5% more for international cards, Stripe keeps its fee on refunds, and $15 per dispute. Partners pay these from their connected account (`fees_collector: stripe`).

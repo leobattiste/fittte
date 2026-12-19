@@ -1,8 +1,10 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dumbbell, Edit, Mail, Lock, LayoutDashboard } from "@/components/hi";
+import { Dumbbell, Edit, Mail, Lock, LayoutDashboard, ShieldCheck } from "@/components/hi";
 import { useApp } from "@/lib/store";
+import { partnerCta } from "@/lib/links";
+import { useIdentityCheck } from "@/components/identity-check";
 import { Group, Row } from "@/components/ui";
 import { EditProfileSheet } from "@/components/edit-profile-sheet";
 
@@ -26,10 +28,19 @@ function AccountSettings() {
       <Group header="Partner" footer={me.partner ? "Your partner profile, bookings, customers, reviews and payouts are in Dashboard." : undefined}>
         {me.partner
           ? <Row icon={<LayoutDashboard className="h-6 w-6" />} label="Dashboard" href="/dashboard" />
-          : <Row icon={<Dumbbell className="h-6 w-6" />} label="Become a partner" sub="ID check and a one-time $39 fee" href="/dashboard" />}
+          : <Row icon={<Dumbbell className="h-6 w-6" />} label={partnerCta(me)} sub={me.application?.started ? "Your draft is saved. Pick up where you left off." : "Set up your profile, connect payouts and pay a one-time $39 fee"} href="/dashboard" />}
+        {(me.partner || me.application?.started) && <IdentityRow />}
       </Group>
 
       <EditProfileSheet open={edit} onClose={() => setEdit(false)} />
     </>
   );
+}
+
+/** Optional photo ID check, available anytime after starting the partner application. */
+function IdentityRow() {
+  const id = useIdentityCheck();
+  return <Row icon={<ShieldCheck className="h-6 w-6" />} label={id.status === "verified" ? "ID verified" : "Verify your identity"}
+    sub={id.status === "verified" ? "Clients see an ID-verified badge on your profile." : id.label}
+    onClick={id.action && !id.busy && !id.checking ? () => void id.start() : undefined} chevron={Boolean(id.action)} />;
 }

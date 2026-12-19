@@ -12,7 +12,7 @@ import { METHOD_LABEL } from "@/lib/companions-catalog";
 import { profileHref } from "@/lib/links";
 import { dollars } from "@/lib/format";
 import { EditProfileSheet } from "@/components/edit-profile-sheet";
-import { BecomePartner } from "@/components/become-partner";
+import { PartnerApplication } from "@/components/partner-application";
 
 type Tab = "bookings" | "companion" | "customers" | "reviews" | "profile";
 const TABS: { value: Tab; label: string }[] = [
@@ -56,7 +56,7 @@ function Dashboard() {
   }, [list]);
 
   if (!signedIn) return <div className="px-4"><h1 className="text-largetitle font-bold">Dashboard</h1><p className="mt-2 text-body text-charcoal-60"><button type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))} className="underline underline-offset-4">Sign in</button> to see your dashboard.</p></div>;
-  if (!me.partner) return <BecomePartner />;
+  if (!me.partner) return <PartnerApplication />;
 
   return (
     <div className="min-w-0 pb-10">

@@ -256,7 +256,7 @@ function PartnerCard({ c }: { c: Companion }) {
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-headline font-semibold">{p.name}</h3>
         <p className="line-clamp-2 text-body text-charcoal">{categoriesOf(c.activities).join(", ")}</p>
-        <p className="truncate text-[12px] leading-4 text-charcoal-60">{dollarsPerHour(fromRate(c.rates))}{where ? ` · ${where}` : ""}</p>
+        <p className="truncate text-[12px] leading-4 text-charcoal-60">{dollarsPerHour(fromRate(c.rates))}{where ? ` · ${where}` : ""}{c.idVerified ? " · ID verified" : ""}</p>
       </div>
     </Link>
   );

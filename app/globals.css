@@ -86,6 +86,7 @@ body {
   color: #000; border-bottom-color: #000;
 }
 .text-tab:hover { color: #000; }
+.text-tab[aria-disabled="true"] { color: rgba(26,26,26,.32); cursor: not-allowed; }
 .text-tabs:has(> .text-tab:last-child:nth-child(-n+3)) > .text-tab { flex-basis: 0; min-width: 0; }
 
 /* iOS-style materials */

@@ -7,7 +7,16 @@ import { useApp } from "@/lib/store";
 import { Tabs } from "@/components/tabs";
 import { NavBar, Button, Empty } from "@/components/ui";
 
-type Tab = "reports";
+type Tab = "reports" | "applications" | "payments";
+interface AdminApplication {
+  user_id: string; name: string | null; username: string | null; started_at: string | null; updated_at: string; submitted_at: string | null;
+  identity: string; identity_live: boolean; fee_paid: boolean; fee_live: boolean; fee_amount: number | null; missing: number; payouts: boolean | null; approved: boolean;
+}
+interface AdminPayment {
+  id: string; status: string; amount_cents: number; fee_cents: number; starts_at: string; paid_at: string | null; charge_error: string | null;
+  payment_intent: string | null; client: string | null; partner: string | null;
+}
+const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 interface AdminReport {
   id: string; reason: string; details: string | null; status: string; created_at: string;
   subject: { id: string; name: string; username: string | null }; reporter: string;
@@ -17,13 +26,16 @@ export default function Admin() {
   const { showToast, mode, me } = useApp();
   const [tab, setTab] = useState<Tab>("reports");
   const [reports, setReports] = useState<AdminReport[]>([]);
+  const [apps, setApps] = useState<AdminApplication[] | null>(null);
+  const [payments, setPayments] = useState<AdminPayment[] | null>(null);
   const sb = getSupabase();
 
   const load = useCallback(async () => {
     if (mode !== "live") return;
-    const { data, error } = await sb!.rpc("admin_reports");
-    if (error) return showToast(errText(error));
-    setReports((data ?? []) as AdminReport[]);
+    const [r, a, p] = await Promise.all([sb!.rpc("admin_reports"), sb!.rpc("admin_partner_applications"), sb!.rpc("admin_booking_payments")]);
+    if (r.error) showToast(errText(r.error)); else setReports((r.data ?? []) as AdminReport[]);
+    if (a.error) { showToast(errText(a.error)); setApps([]); } else setApps((a.data ?? []) as AdminApplication[]);
+    if (p.error) { showToast(errText(p.error)); setPayments([]); } else setPayments((p.data ?? []) as AdminPayment[]);
   }, [mode, sb, showToast]);
   useEffect(() => { load(); }, [load]);
 
@@ -40,8 +52,41 @@ export default function Admin() {
       <NavBar title="Admin" />
       <div className="mx-4"><Tabs id="admin" label="Admin" value={tab} onChange={setTab} options={[
         { value: "reports", label: `Reports${reports.length ? ` (${reports.length})` : ""}` },
+        { value: "applications", label: "Applications" },
+        { value: "payments", label: "Payments" },
       ]} /></div>
       <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+
+      {tab === "applications" && (
+        <div className="flex flex-col gap-3 px-4 pt-4">
+          {apps === null ? <p className="text-subhead text-charcoal-60">Loading…</p> : !apps.length && <p className="text-subhead text-charcoal-60">No partner applications yet.</p>}
+          {apps?.map((a) => (
+            <article key={a.user_id} className="rounded-[20px] border border-line p-4">
+              <p className="text-footnote text-charcoal-60">Updated {new Date(a.updated_at).toLocaleString()}</p>
+              <p className="mt-1 text-headline font-semibold"><Link className="underline-offset-4 hover:underline" href={`/@${a.username ?? a.user_id}`}>{a.name || "Member"}</Link></p>
+              <p className="text-subhead">{a.approved ? "Listed partner" : a.submitted_at ? "Submitted" : a.missing ? `Draft · ${a.missing} ${a.missing === 1 ? "item" : "items"} missing` : "Draft · ready to submit"}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">
+                Fee {a.fee_paid ? `${usd(a.fee_amount ?? 0)} paid${a.fee_live ? "" : " (test)"}` : "unpaid"} · Payouts {a.payouts ? "ready" : a.payouts === false ? "in setup" : "not connected"} · ID {a.identity === "verified" ? (a.identity_live ? "verified" : "verified (test)") : a.identity}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {tab === "payments" && (
+        <div className="flex flex-col gap-3 px-4 pt-4">
+          {payments === null ? <p className="text-subhead text-charcoal-60">Loading…</p> : !payments.length && <p className="text-subhead text-charcoal-60">No booking payments yet.</p>}
+          {payments?.map((b) => (
+            <article key={b.id} className="rounded-[20px] border border-line p-4">
+              <p className="text-footnote text-charcoal-60">Session {new Date(b.starts_at).toLocaleString()}</p>
+              <p className="mt-1 text-headline font-semibold tabular-nums">{usd(b.amount_cents)} <span className="font-normal text-charcoal-60">· {b.status}</span></p>
+              <p className="text-subhead">{b.client ?? "Client"} → {b.partner ?? "Partner"}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">{b.paid_at ? `Paid ${new Date(b.paid_at).toLocaleDateString()}` : "Not paid"} · fittte fee {usd(b.fee_cents)}{b.payment_intent ? ` · ${b.payment_intent}` : ""}</p>
+              {b.charge_error && <p className="mt-1 text-subhead text-[#D92D20]">{b.charge_error}</p>}
+            </article>
+          ))}
+        </div>
+      )}
 
       {tab !== "reports" ? null : (
         <div className="flex flex-col gap-3 px-4 pt-4">

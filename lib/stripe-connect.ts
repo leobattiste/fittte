@@ -58,10 +58,15 @@ export function createConnectService(deps: Dependencies) {
     if (!user) throw new ConnectError("Sign in first", 401);
     const config = configured();
     const database = deps.database();
-    // is_student is the legacy name: it is true for approved partners (ID check + fee).
+    // Approved partners (is_student is the legacy name) and people with a partner application in progress
+    // can set up payouts; connecting payouts is a step of the application.
     const { data: partner, error } = await database.rpc("is_student", { uid: user.id });
     if (error) throw new ConnectError("We couldn't check your partner status. Try again.");
-    if (!partner) throw new ConnectError("Finish your partner application first", 403);
+    if (!partner) {
+      const { data: app, error: appError } = await database.rpc("server_partner_application", { p_secret: deps.secret(), p_user: user.id });
+      if (appError) throw new ConnectError("We couldn't check your partner application. Try again.");
+      if (!(app as { started_at?: string | null } | null)?.started_at) throw new ConnectError("Start your partner application first", 403);
+    }
     return { user, config, database, client: deps.client() };
   };
   const snapshot = async (accountId: string, client: Stripe, expectedMode: boolean): Promise<Snapshot> => {
@@ -136,6 +141,13 @@ export function createConnectService(deps: Dependencies) {
         p_secret: deps.secret(), p_account: accountId, p_livemode: config.livemode, p_enabled: readiness.chargesEnabled,
       });
       if (error) throw new ConnectError("We couldn't update payout account readiness. Try again.");
+    },
+    /** Payout step of the partner application: connected, and Stripe has everything it currently needs. */
+    async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; chargesEnabled: boolean }> {
+      const ctx = await context(req);
+      const account = await ownedAccount(ctx);
+      if (!account) return { connected: false, complete: false, chargesEnabled: false };
+      return { connected: true, complete: !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
     },
     /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {

@@ -8,12 +8,13 @@ import { ChevronRight } from "@/components/hi";
 import { LocationInput } from "@/components/location";
 import { ACTIVITY_CATEGORIES, MAX_CATEGORIES, ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GENDERS, GOALS, INTENSITY, METHODS, RULES, SAFETY_WARNING, type Method } from "@/lib/companions-catalog";
 import { DAYS, DAY_NAME, HOUR_OPTIONS, getCompanion, saveCompanion, type CompanionInput, type Day, type DayHours } from "@/lib/companions";
+import { MIN_HOURS, NOTICE_HOURS, SERVICES } from "@/lib/partner-draft";
 
 const DEFAULT_HOURS: DayHours = { from: "10:00", to: "18:00" };
 const EMPTY: CompanionInput = {
   status: "draft", rates: { in_person: null, video: null, audio: null }, recurring: true,
   availability: { days: [], hours: {}, note: "" }, city: null, state: null, lat: null, lng: null, radiusMiles: 10, activities: [],
-  experience: null, goals: [], intensity: null, environments: [], gender: null,
+  experience: null, goals: [], intensity: null, environments: [], gender: null, services: [], minHours: 1, noticeHours: 1,
 };
 
 /**
@@ -36,7 +37,8 @@ export default function CompanionEditor() {
     getCompanion(me.id).then((c) => {
       if (c) {
         setF({ status: c.status, rates: c.rates, recurring: c.recurring, availability: c.availability, city: c.city, state: c.state, lat: c.lat, lng: c.lng, radiusMiles: c.radiusMiles, activities: c.activities,
-          experience: c.experience, goals: c.goals, intensity: c.intensity, environments: c.environments, gender: c.gender });
+          experience: c.experience, goals: c.goals, intensity: c.intensity, environments: c.environments, gender: c.gender,
+          services: c.services, minHours: c.minHours, noticeHours: c.noticeHours });
         setRate({ in_person: c.rates.in_person ? String(c.rates.in_person / 100) : "", video: c.rates.video ? String(c.rates.video / 100) : "", audio: c.rates.audio ? String(c.rates.audio / 100) : "" });
       }
       setLoaded(true);
@@ -75,6 +77,7 @@ export default function CompanionEditor() {
     !f.experience && "Pick your experience level",
     !f.intensity && "Pick your usual intensity",
     f.environments.length === 0 && "Pick where you like to work out",
+    f.services.length === 0 && "Pick at least one service",
   ].filter(Boolean) as string[];
 
   const save = async (status: "active" | "draft" | "paused") => {
@@ -137,6 +140,12 @@ export default function CompanionEditor() {
         </div>
       </Group>
 
+      <Group header="Services" footer="What clients can book you for.">
+        <div className={card}>
+          <Picker label="Services" multi options={SERVICES} value={f.services as (typeof SERVICES)[number]["value"][]} onChange={(v) => up({ services: v })} chip={chip} />
+        </div>
+      </Group>
+
       <Group header="Rate" footer="Sessions are in person. No booking fees; Stripe's processing fee comes out of each payment.">
         <div className={card}>
           {METHODS.map((m) => (
@@ -152,6 +161,14 @@ export default function CompanionEditor() {
               )}
             </div>
           ))}
+          <div className="px-4 py-3">
+            <p className="text-body">Minimum booking</p>
+            <div className="mt-2 flex flex-wrap gap-2">{MIN_HOURS.map((h) => <button key={h} type="button" aria-pressed={f.minHours === h} onClick={() => up({ minHours: h })} className={chip(f.minHours === h)}>{h} {h === 1 ? "hour" : "hours"}</button>)}</div>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-body">Notice you need</p>
+            <div className="mt-2 flex flex-wrap gap-2">{NOTICE_HOURS.map((n) => <button key={n.value} type="button" aria-pressed={f.noticeHours === n.value} onClick={() => up({ noticeHours: n.value })} className={chip(f.noticeHours === n.value)}>{n.label}</button>)}</div>
+          </div>
           <div className={row}>
             <span className="min-w-0 flex-1">
               <span className="block text-body">Weekly bookings</span>

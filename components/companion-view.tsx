@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { useApp } from "@/lib/store";
 import { Button, Segmented, Sheet } from "@/components/ui";
 import { ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GOALS, INTENSITY, labelOf, METHOD_LABEL, RULES, SAFETY_WARNING, type Method } from "@/lib/companions-catalog";
+import { NOTICE_HOURS, SERVICE_LABEL, type Service } from "@/lib/partner-draft";
 import { DAYS, HOUR_OPTIONS, availabilityLabel, dollarsPerHour, groupActivities, methodsOf, type CompanionDetail } from "@/lib/companions";
 import { requestBooking, totalFor } from "@/lib/bookings-api";
 import { dollars } from "@/lib/format";
@@ -42,12 +43,21 @@ export function CompanionTab({ c, mine, onBook }: { c: CompanionDetail; mine: bo
         </section>
       )}
 
+      {c.services.length > 0 && (
+        <section aria-label="Services">
+          <h2 className="mb-3 text-headline">Book {c.person.name.split(" ")[0] || "them"} for</h2>
+          <ul className="flex flex-wrap gap-2">{c.services.map((x) => <li key={x} className="inline-flex h-9 items-center rounded-full border border-line px-3 text-subhead">{SERVICE_LABEL[x as Service] ?? x}</li>)}</ul>
+        </section>
+      )}
+
       <section aria-label="Rates">
         <h2 className="mb-3 text-headline">Rates</h2>
         <dl className="divide-y divide-line rounded-[20px] border border-line">
           {methodsOf(c.rates).map((m) => (
             <div key={m} className="flex min-h-[46px] items-center justify-between px-4"><dt className="text-body">{METHOD_LABEL[m]}</dt><dd className="text-body font-semibold">{dollarsPerHour(c.rates[m]!)}</dd></div>
           ))}
+          <div className="flex min-h-[46px] items-center justify-between gap-3 px-4"><dt className="text-body text-charcoal-60">Minimum booking</dt><dd className="text-body">{c.minHours} {c.minHours === 1 ? "hour" : "hours"}</dd></div>
+          <div className="flex min-h-[46px] items-center justify-between gap-3 px-4"><dt className="text-body text-charcoal-60">Notice needed</dt><dd className="text-body">{noticeLabel(c.noticeHours)}</dd></div>
         </dl>
       </section>
 
@@ -75,6 +85,8 @@ export function CompanionTab({ c, mine, onBook }: { c: CompanionDetail; mine: bo
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const possessive = (t: string) => (t.endsWith("s") ? `${t}'` : `${t}'s`);
+const noticeLabel = (h: number) => NOTICE_HOURS.find((n) => n.value === h)?.label ?? `${h} ${h === 1 ? "hour" : "hours"}`;
 const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Book an activity: pick it, how to meet, when, how long, and one time or weekly. */
@@ -82,12 +94,14 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
   const { me, signedIn, requireAccount, showToast } = useApp();
   const router = useRouter();
   const methods = methodsOf(c.rates);
-  const tomorrow = isoDate(new Date(Date.now() + 864e5));
+  const tomorrow = isoDate(new Date(Date.now() + Math.max(864e5, (Math.max(c.noticeHours || 1, 1) + 1) * 3600e3)));
   const [activity, setActivity] = useState(c.activities[0] ?? "");
   const [method] = useState<Method>(methods[0] ?? "in_person");
   const [date, setDate] = useState(tomorrow);
   const [time, setTime] = useState("10:00");
-  const [hours, setHours] = useState(1);
+  const hourOptions = [1, 1.5, 2, 2.5, 3, 4, 5, 6].filter((h) => h >= (c.minHours || 1));
+  const [hours, setHours] = useState(hourOptions[0] ?? 1);
+  const notice = Math.max(c.noticeHours || 1, 1);
   const [weekly, setWeekly] = useState(false);
   const [location, setLocation] = useState("");
   const [note, setNote] = useState("");
@@ -104,7 +118,7 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
   const submit = async () => {
     if (!signedIn) { requireAccount(); return; }
     if (!activity) { showToast("Pick a workout"); return; }
-    if (startsAt.getTime() < Date.now() + 3600e3) { showToast("Pick a time at least an hour from now"); return; }
+    if (startsAt.getTime() < Date.now() + notice * 3600e3) { showToast(`${c.person.name.split(" ")[0] || "This partner"} needs at least ${possessive(noticeLabel(notice))} notice`); return; }
     if (method === "in_person" && !location.trim()) { showToast("Add a public place to meet"); return; }
     if (flagged && !understood) { showToast("Read and confirm the safety note"); return; }
     setBusy(true);
@@ -138,7 +152,7 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
 
         <label className="block"><span className="mb-2 block text-headline">How long</span>
           <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className={field}>
-            {[1, 1.5, 2, 2.5, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{h} {h === 1 ? "hour" : "hours"}</option>)}
+            {hourOptions.map((h) => <option key={h} value={h}>{h} {h === 1 ? "hour" : "hours"}</option>)}
           </select></label>
 
         {c.recurring && (

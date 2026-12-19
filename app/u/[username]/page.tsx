@@ -65,7 +65,7 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
         <div className="mt-4 flex items-center gap-1.5 lg:mt-0">
           <h1 className="text-largetitle font-bold">{p.name}</h1>
         </div>
-        {p.username && <p className="text-subhead text-charcoal-60">@{p.username}</p>}
+        {p.username && <p className="text-subhead text-charcoal-60">@{p.username}{companion?.idVerified ? " · ID verified" : ""}</p>}
         </div>
       </div>
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { partnerCta } from "@/lib/links";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { Button, NavBar, Skeleton } from "@/components/ui";
@@ -64,7 +65,7 @@ export default function PayoutsPage() {
   };
 
   if (!hydrated || loading || !signedIn) return <><NavBar title="Payouts" /><div className="px-4 pt-3"><PayoutSkeleton /></div></>;
-  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">Become a partner before setting up payouts.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">Become a partner</Link></div></>;
+  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">Payouts are set up as part of the partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
 
   return (
     <>

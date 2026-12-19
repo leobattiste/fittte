@@ -2,7 +2,7 @@
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-fittte is a marketplace for booking fitness partners: people who train with you, in person. Partners are training buddies, not personal trainers; they give no medical, injury or diet advice. Anyone 18+ can become a partner by passing an ID check and paying a one-time $39 fee. The look is calm, flat and monochrome. It is a website that feels like a native phone app.
+fittte is a marketplace for booking fitness partners: people who train with you, in person. Partners are training buddies, not personal trainers; they give no medical, injury or diet advice. Anyone 18+ can become a partner by completing the partner application, connecting payouts and paying a one-time $39 fee. The ID check is optional and earns an "ID verified" note. The look is calm, flat and monochrome. It is a website that feels like a native phone app.
 
 ---
 
@@ -136,7 +136,7 @@ Shared pieces live in `components/`. Use them instead of rebuilding.
 - Every control needs an accessible name: a visible label linked with `aria-labelledby`, or `aria-label`.
 
 ### Cards
-- **Partner card** (`PartnerCard` in `app/partners/page.tsx`): bordered card with photo, name, main categories, and a 12px meta line ("$22/hr · Orlando, FL").
+- **Partner card** (`PartnerCard` in `app/partners/page.tsx`): bordered card with photo, name, main categories, and a 12px meta line ("$22/hr · Orlando, FL", plus " · ID verified" when the live ID check passed).
 - **Post card** (`components/post-card.tsx`): bordered 20px card, 12px padding, photos with 14px corners.
 - **Booking card** (`components/booking-list.tsx`): bordered card with status line, amount and the actions for that status.
 - Other cards: `rounded-[20px] border border-line p-4`, white.
@@ -175,7 +175,6 @@ Utilities are in `components/motion.tsx` and the keyframes in `globals.css`.
 
 | Moment | How |
 |---|---|
-| Step done (Become a partner) | `CheckDraw`, the stroke draws in |
 | Like / bookmark | Icon pops (`animate-pop`) and fills |
 | Follow / Following | Color eases (`transition-colors duration-300 ease-ios`) |
 | Toast | `animate-toast` slides up |
@@ -198,14 +197,14 @@ Rules:
 | Partners (`/partners`) | Title, one line, search pill + filter button (count badge) + sort button. The filter sheet opens with Category (a row of 76px name-only tiles, selected = dark fill), the chosen category's activities as a checklist, then Location, Time of day, Experience, Fitness goal, Intensity, Environment, Gender ("No preference") and Hourly rate min/max. `/students` redirects here. |
 | Categories (`/categories`) | One bordered card per category (1 column on phones, 2 from 640px, 3 on desktop): 48px round outlined icon, bold name, one-line description. Links to `/partners?c=slug`. |
 | Posts (`/posts`) | Max-width 560, one-line description under the title, tabs For you / Saved. Approved partners get a round + button to post. Post cards: "@username · time" header, 4:5 photos with round prev/next arrows and a pill indicator, Like / Comment / Share / Bookmark. `/p/[id]` shows the post and comments with a fixed comment bar. |
-| Profile (`/@username`) | Buttons Book, Message, ··· (Follow lives in ···). Tabs Training (activities, rate, when and where, reviews), Posts (3-column 4:5 grid), About (About you, Links). |
-| Booking sheet | Workout, "In person · $X/hr", date and time, how long (1–6 hours), one time or every week (if the partner takes weekly), where to meet, note. Flagged activities show a safety note. |
+| Profile (`/@username`) | Buttons Book, Message, ··· (Follow lives in ···). "@username · ID verified" under the name when the live ID check passed. Tabs Training (activities, fitness style, "Book X for" services, rates with minimum booking and notice needed, when and where, reviews), Posts (3-column 4:5 grid), About (About you, Links). |
+| Booking sheet | Workout, "In person · $X/hr", date and time, how long (from the partner's minimum booking up to 6 hours), one time or every week (if the partner takes weekly), where to meet, note. Times inside the partner's notice window are refused with a toast. Flagged activities show a safety note. |
 | Bookings (`/bookings`) | What you booked as a client. Upcoming / Past tabs, booking cards with actions Pay, Mark complete, Leave a review, Cancel. |
-| Dashboard (`/dashboard`) | Non-partners see Become a partner: two bordered cards, 1) Verify your ID (Stripe Identity), 2) Pay $39 (locked until the ID check passes), with a check mark when done. Partners see stats, then tabs Bookings (Accept / Decline), Partner (summary, Edit, Pause / Go live), Customers, Reviews, Profile. Partner profile editor at `/dashboard/companion`; payouts at `/dashboard/payouts`. |
+| Dashboard (`/dashboard`) | Non-partners see the partner application (`components/partner-application.tsx`): title "Become a partner" (or "Partner application" once a draft exists), one line, then "N of 7 sections complete · Draft saved", then text tabs Personal information, Create your profile, Activities, Services, Availability, Pricing, Payout information, Submit. Submit is a disabled tab (30% text) until every section is complete. Each panel ends with a "Still needed" bordered box (or "This section is complete.") and Back / Next buttons. Pricing has a "What you take home" card (client pays, fittte fee $0.00, Stripe fee, you receive). Submit has the section checklist, the optional Photo ID card, the $39 application fee card ("Pay $39 and submit") and Ground rules. Partners see stats, then tabs Bookings (Accept / Decline), Partner (summary, Edit, Pause / Go live), Customers, Reviews, Profile. Partner profile editor at `/dashboard/companion`; payouts at `/dashboard/payouts`. |
 | Payouts (`/dashboard/payouts`) | Partners have no Stripe Dashboard. Until their account can take card payments, the page shows Stripe's embedded onboarding. After that: balance card (Available and Pending, then Bank and Payout schedule rows), the notification banner, and three equal buttons Payments / Payouts / Account switching between Connect embedded components styled with fittte's tokens. Preview and sandbox notes are one quiet footnote line. |
 | Notifications | Grouped Today / This week / Earlier. New items get a black border and an `alert` dot for the whole visit. |
 | Messages | Inbox / Requests text tabs. Conversation: header card (avatar, name, status line, ···), messages in a bordered card, fully rounded bubbles, a three-dot button per message. |
-| Settings (`/profile`) | Account (Edit profile, email, Change password), Partner (Become a partner or Dashboard), plus Notifications, Privacy and Settings tabs. |
+| Settings (`/profile`) | Account (Edit profile, email, Change password), Partner (Become a partner, Continue partner application or Dashboard; plus Verify your identity once an application exists), plus Notifications, Privacy and Settings tabs. |
 | Sign in | Opens as a modal sheet; `/sign-in` also works as a page. Password sign-in plus an outlined "Email me a sign-in code" option. 60-second resend cooldown. |
 | 404 | Plain title, two buttons. |
 
@@ -248,6 +247,8 @@ Email confirmation and email sign-in use six-digit codes, not action links. Pass
 ## Navigation
 
 - Menu: Partners, Categories, Posts | Bookings, Messages | Dashboard, Settings | About (opens its own sheet with a back chevron and centered title: About us, Contact us, Help Center, Legal, Trust & safety). Sign in is in the header, not the menu; the last separator shows only when signed in.
+- The partner entry point is labeled by `partnerCta()` in `lib/links.ts`: Become a partner, Continue partner application (a draft exists) or Dashboard. Desktop header items are at least 96px (128px from `xl`) and never wrap.
+- Tabs can be disabled (`disabled` on an option): 30% text, not focusable with arrow keys, no click.
 - All navigation tabs use `components/tabs.tsx`: centered words in equal-width items, no pills or icons, a continuous 1px `line` underline with only the selected segment black. Narrow screens scroll the tab strip horizontally.
 - Type scale: regular text is 16px. Every page title uses `text-largetitle`: 35px on phones, 45px from 768px up. Section titles stay 22px, sheet titles 20px.
 - Edit profile: About you = City, State, Fitness goals, Favorite activities (up to 25, from the activity catalog), Languages (up to 10). Links = Instagram, Strava, Website (only http(s) links are saved or shown).

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useApp } from "@/lib/store";
+import { partnerCta } from "@/lib/links";
 import { Hero04 } from "@/components/ui/hero-04";
 import { ScrollCarousel } from "@/components/ui/scroll-carousel";
 import { FeatureUIRow, ServicesVisual, MessagesVisual, PostsVisual, VisualPanel, PartnerJourneyVisual, ClientJourneyVisual } from "@/components/ui/feature-ui-row";
@@ -43,12 +44,12 @@ const faqs = [
 ];
 
 export function Landing() {
-  const { signedIn, finishOnboarding } = useApp();
+  const { signedIn, finishOnboarding, me } = useApp();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [feedback, setFeedback] = useState("");
   const [invalid, setInvalid] = useState(false);
-  const start = signedIn ? "/dashboard?tab=companion" : "/sign-in?mode=up";
+  const start = signedIn ? "/dashboard" : "/sign-in?mode=up";
   const enter = () => finishOnboarding();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,7 +80,7 @@ export function Landing() {
   }
 
   const footerLinks: { title: string; links: [string, string][] }[] = [
-    { title: "fittte", links: [["How it works", "/#how-it-works"], ["Find a partner", "/partners"], ["Become a partner", start], [signedIn ? "Open app" : "Sign in", signedIn ? "/partners" : "/sign-in"]] },
+    { title: "fittte", links: [["How it works", "/#how-it-works"], ["Find a partner", "/partners"], [signedIn && !me.partner ? partnerCta(me) : "Become a partner", start], [signedIn ? "Open app" : "Sign in", signedIn ? "/partners" : "/sign-in"]] },
     { title: "Support", links: [["Help", "/help"], ["Guidelines", "/legal/guidelines"]] },
     { title: "Legal", links: [["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"]] },
   ];

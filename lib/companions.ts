@@ -43,11 +43,15 @@ export interface Companion {
   city: string | null; state: string | null; lat: number | null; lng: number | null; radiusMiles: number;
   activities: string[];
   experience: Experience | null; goals: Goal[]; intensity: Intensity | null; environments: Environment[]; gender: Gender | null;
+  /** What clients can book them for (partner_services slugs), shortest booking in hours, and notice needed in hours. */
+  services: string[]; minHours: number; noticeHours: number;
+  /** Passed the optional Stripe ID check (live mode). */
+  idVerified: boolean;
   distanceMiles: number | null; rating: number | null; reviews: number; jobs: number; joined: string;
 }
 export interface Review { rating: number; body: string; author: string; createdAt: string }
 export interface CompanionDetail extends Companion { reviewList: Review[] }
-export type CompanionInput = Pick<Companion, "status" | "rates" | "recurring" | "availability" | "city" | "state" | "lat" | "lng" | "radiusMiles" | "activities" | "experience" | "goals" | "intensity" | "environments" | "gender">;
+export type CompanionInput = Pick<Companion, "status" | "rates" | "recurring" | "availability" | "city" | "state" | "lat" | "lng" | "radiusMiles" | "activities" | "experience" | "goals" | "intensity" | "environments" | "gender" | "services" | "minHours" | "noticeHours">;
 
 /** Lowest hourly rate across meeting methods. */
 export const fromRate = (r: Rates) => r.in_person ?? Infinity;
@@ -75,6 +79,7 @@ const toCompanion = (r: Row): CompanionDetail => {
     radiusMiles: Number(r.radius_miles ?? 10), activities: (r.activities as string[]) ?? [],
     experience: (r.experience as Experience) ?? null, goals: (r.goals as Goal[]) ?? [], intensity: (r.intensity as Intensity) ?? null,
     environments: (r.environments as Environment[]) ?? [], gender: (r.gender as Gender) ?? null,
+    services: (r.services as string[]) ?? [], minHours: Number(r.min_hours ?? 1), noticeHours: Number(r.notice_hours ?? 1), idVerified: Boolean(r.id_verified),
     distanceMiles: r.distance_miles == null ? null : Number(r.distance_miles), rating: r.rating == null ? null : Number(r.rating),
     reviews: Number(r.reviews ?? 0), jobs: Number(r.jobs ?? 0), joined: String(r.joined ?? ""),
     reviewList: ((r.review_list as Row[]) ?? []).map((x) => ({ rating: Number(x.rating), body: String(x.body ?? ""), author: String(x.author ?? ""), createdAt: String(x.created_at) })),
@@ -85,7 +90,8 @@ const toCompanion = (r: Row): CompanionDetail => {
 const KEY = "fittte:partners:v3";
 const wk = (from: string, to: string, days: Day[]): Availability => ({ days, hours: Object.fromEntries(days.map((d) => [d, { from, to }])), note: "" });
 const seed = (): CompanionDetail[] => {
-  const base = { status: "active" as CompanionStatus, recurring: true, radiusMiles: 15, distanceMiles: null, joined: "2026-12-01T12:00:00Z", reviewList: [] as Review[] };
+  const base = { status: "active" as CompanionStatus, recurring: true, radiusMiles: 15, distanceMiles: null, joined: "2026-12-01T12:00:00Z", reviewList: [] as Review[],
+    services: ["companionship", "motivation"], minHours: 1, noticeHours: 2, idVerified: false };
   const person = (id: string, name: string, username: string, languages: string[], bio: string): CompanionPerson =>
     ({ id, name, username, avatarUrl: null, bio, languages });
   return [
@@ -101,7 +107,7 @@ const seed = (): CompanionDetail[] => {
   ];
 };
 const loadDemo = (): CompanionDetail[] => {
-  try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s) as CompanionDetail[]; } catch { /* ignore */ }
+  try { const s = localStorage.getItem(KEY); if (s) return (JSON.parse(s) as CompanionDetail[]).map((c) => ({ ...{ services: [] as string[], minHours: 1, noticeHours: 1, idVerified: false }, ...c })); } catch { /* ignore */ }
   const s = seed(); saveDemo(s); return s;
 };
 const saveDemo = (s: CompanionDetail[]) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } };
@@ -133,13 +139,14 @@ export async function saveCompanion(me: CompanionPerson, input: CompanionInput):
   const sb = getSupabase();
   if (!sb) {
     const list = loadDemo(); const prev = list.find((c) => c.userId === me.id);
-    const next: CompanionDetail = { ...(prev ?? { rating: null, reviews: 0, jobs: 0, joined: new Date().toISOString(), distanceMiles: null, reviewList: [] }), ...input, userId: me.id, person: me };
+    const next: CompanionDetail = { ...(prev ?? { rating: null, reviews: 0, jobs: 0, joined: new Date().toISOString(), distanceMiles: null, reviewList: [], idVerified: false }), ...input, userId: me.id, person: me };
     saveDemo([next, ...list.filter((c) => c.userId !== me.id)]); return;
   }
   const { error } = await sb.rpc("save_companion", {
     p: { status: input.status, rate_in_person: input.rates.in_person, rate_video: null, rate_audio: null, recurring: input.recurring,
       availability: input.availability, city: input.city, state: input.state, lat: input.lat, lng: input.lng, radius_miles: input.radiusMiles,
-      experience: input.experience, goals: input.goals, intensity: input.intensity, environments: input.environments, gender: input.gender },
+      experience: input.experience, goals: input.goals, intensity: input.intensity, environments: input.environments, gender: input.gender,
+      services: input.services ?? [], min_hours: input.minHours ?? 1, notice_hours: input.noticeHours ?? 1 },
     p_activities: input.activities,
   });
   if (error) throw new Error(errText(error));

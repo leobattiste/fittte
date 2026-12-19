@@ -51,8 +51,8 @@ export interface Me extends ProfileDetails {
   isPrivate: boolean;
   isAdmin: boolean;
   payouts: { connected: boolean; enabled: boolean } | null;
-  /** Partner application: ID check status and whether the $39 fee is paid. */
-  application: { identity: "none" | "pending" | "verified" | "failed"; identityError: string | null; feePaid: boolean } | null;
+  /** Partner application: optional ID check, the application fee, and whether a draft was started or submitted. */
+  application: { identity: "none" | "pending" | "verified" | "failed"; identityError: string | null; feePaid: boolean; started: boolean; submitted: boolean } | null;
   testBilling: boolean;
   prefs: NotificationPrefs;
   unreadNotifications: number;

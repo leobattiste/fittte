@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { user?: boolean; partner?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
@@ -33,6 +33,7 @@ function fixture(options: { user?: boolean; partner?: boolean; configured?: bool
   const database = { rpc: async (name: string, args: Record<string, unknown>) => {
     call(name, args);
     if (name === "is_student") return { data: options.partner ?? true, error: null };
+    if (name === "server_partner_application") return { data: options.applicant ? { started_at: "2026-12-19T00:00:00Z" } : null, error: null };
     if (name === "server_payout_account") return { data: options.persistError || options.noAccount ? null : { account: "acct_owned", legacy: options.legacy ?? false }, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_payout_owner") return { data: options.owner ? { user_id: "partner_id" } : null, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_update_account_status") return { data: null, error: options.syncError ? { message: "retry this event" } : null };
@@ -53,10 +54,17 @@ test("authentication rejects before touching account data", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("partner approval is required for every payout tool", async () => {
+test("payout tools need an approved partner or a started partner application", async () => {
   const { service, calls } = fixture({ partner: false });
   await assert.rejects(service.accountSession(request()), (error) => error instanceof ConnectError && error.status === 403);
-  assert.deepEqual(calls.map((c) => c.name), ["is_student"]);
+  assert.deepEqual(calls.map((c) => c.name), ["is_student", "server_partner_application"]);
+});
+
+test("applicants can connect payouts during their application and see whether the step is complete", async () => {
+  const { service } = fixture({ partner: false, applicant: true });
+  assert.deepEqual(await service.applicationPayoutStatus(request()), { connected: true, complete: true, chargesEnabled: true });
+  const none = fixture({ partner: false, applicant: true, noAccount: true });
+  assert.deepEqual(await none.service.applicationPayoutStatus(request()), { connected: false, complete: false, chargesEnabled: false });
 });
 
 test("misconfigured billing fails without exposing configuration or requesting Stripe data", async () => {
