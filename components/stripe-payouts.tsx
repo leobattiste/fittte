@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadConnectAndInitialize, type StripeConnectInstance } from "@stripe/connect-js/pure";
-import { ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
+import { ConnectBalances, ConnectDocuments, ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
 import { Button, Skeleton } from "./ui";
 
 /**
@@ -10,7 +10,10 @@ import { Button, Skeleton } from "./ui";
  * account-session secret. Partners have no Stripe Dashboard, so onboarding, payments, payouts and account
  * details all live here. `onboarding` shows the onboarding flow until the account can take card payments.
  */
-export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken: string; onboarding: boolean; onExit: () => void }) {
+const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
+
+export function StripePayouts({ accessToken, onboarding, onExit, destination }: { destination?: keyof typeof destinations; accessToken: string; onboarding: boolean; onExit: () => void }) {
+  const Direct = destination ? destinations[destination] : null;
   const [instance, setInstance] = useState<StripeConnectInstance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -22,7 +25,7 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
     setInstance(null);
     setError(null);
     const createSession = async () => {
-      const res = await fetch(onboarding ? "/api/stripe/account-session?view=onboarding" : "/api/stripe/account-session", {
+      const res = await fetch(destination ? `/api/stripe/account-session?destination=${destination}` : onboarding ? "/api/stripe/account-session?view=onboarding" : "/api/stripe/account-session", {
         method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
       });
       const body = await res.json().catch(() => ({}));
@@ -55,7 +58,7 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
     return () => { canceled = true; if (current) void current.logout().catch(() => {}); };
-  }, [accessToken, attempt, onboarding]);
+  }, [accessToken, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {
     const type = error?.type;
@@ -66,10 +69,10 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
 
   return (
     <section className="mt-7">
-      <h2 className="text-title3 font-semibold">{onboarding ? "Set up payments" : "Manage your money"}</h2>
+      {!Direct && <><h2 className="text-title3 font-semibold">{onboarding ? "Set up payments" : "Manage your money"}</h2>
       <p className="mt-1 text-subhead text-charcoal-60">{onboarding
         ? "Stripe needs a few details about you and your bank before clients can pay you. It only takes a few minutes."
-        : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p>
+        : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
       {error ? (
         <div className="mt-3 rounded-[20px] border border-line p-4" role="alert">
           <p className="text-subhead">{error}</p>
@@ -83,7 +86,7 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
         </div>
       ) : (
         <ConnectComponentsProvider connectInstance={instance}>
-          {onboarding ? (
+          {Direct ? <Direct onLoadError={loadError} /> : onboarding ? (
             <div className="mt-4"><ConnectAccountOnboarding onExit={onExit} onLoadError={loadError} /></div>
           ) : (<>
             <div className="mt-3"><ConnectNotificationBanner onLoadError={loadError} /></div>

@@ -230,16 +230,19 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       if (!ctx.config.publishableKey) throw new ConnectError("Payout tools are not configured yet.");
       const account = await requireAccount(ctx);
+      const destination = new URL(req.url).searchParams.get("destination");
+      const direct = destination && ["notification_banner","account_management","payouts","payments","balances","documents"].includes(destination)
+        ? { [destination]: { enabled: true } } : null;
       const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled;
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
-        components: setup ? { account_onboarding: { enabled: true } } : {
+        components: direct ?? (setup ? { account_onboarding: { enabled: true } } : {
           account_onboarding: { enabled: true },
           notification_banner: { enabled: true },
           account_management: { enabled: true },
           payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } },
           payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true } },
-        },
+        }),
       }, { idempotencyKey: `fittte-account-session-${randomUUID()}` }).catch((error: unknown) => {
         const e = error as { type?: string; requestId?: string; param?: string; message?: string };
         if (e?.type !== "StripeInvalidRequestError") throw error;

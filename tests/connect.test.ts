@@ -216,3 +216,13 @@ test("legacy customer tax alone does not block onboarding, bank requirements sti
     assert.equal((await service.applicationPayoutStatus(request())).complete, dueFields.length === 1);
   }
 });
+
+test("site links request only the matching Stripe component for the owned account", async () => {
+  for (const destination of ["notification_banner","account_management","payouts","payments","balances","documents"]) {
+    const { service, calls } = fixture({ cardStatus: "restricted" });
+    await service.accountSession(new Request("https://example.com/api/stripe/account-session?destination=" + destination));
+    const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
+    assert.equal(params.account, "acct_owned");
+    assert.deepEqual(params.components, { [destination]: { enabled: true } });
+  }
+});
