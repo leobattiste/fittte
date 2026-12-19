@@ -236,6 +236,7 @@ export function PartnerApplication() {
   const ready = done === SECTIONS.length;
   const tabs: { value: Tab; label: string; disabled?: boolean }[] = [...SECTIONS, { value: "submit", label: "Submit", disabled: !ready }];
   const go = (t: Tab) => {
+    if (t !== "payouts") setPayoutOpen(false);
     setTab(t);
     if (t === "payouts" || t === "submit") void checkPayouts();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -392,13 +393,13 @@ export function PartnerApplication() {
             </div>
           )}
         </div>
-        {payoutOpen && (
+        {payoutOpen && tab === "payouts" && (
           <div className="px-4">
             <StripePayouts userId={me.id} prefill={draft.personal} onboarding onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
-            <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Done</Button>
+            <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Close setup</Button>
           </div>
         )}
-        {next("payouts")}
+        {!payoutOpen && next("payouts")}
       </TabPanel>
 
       {/* 8. Submit */}

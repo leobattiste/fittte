@@ -347,3 +347,12 @@ test("existing bank, submitted and Stripe-managed accounts cannot be overwritten
     assert.ok(!calls.some(c=>c.name==="update"));
   }
 });
+
+test("a replay of the same bank token uses the same Stripe idempotency key",async()=>{
+  const {service,calls}=fixture(fresh);
+  await service.directDeposit(deposit(tokens));
+  await service.directDeposit(deposit(tokens));
+  const updates=calls.filter(c=>c.name==="update");
+  assert.equal(updates.length,2);
+  assert.deepEqual(updates[0].args[2],updates[1].args[2]);
+});

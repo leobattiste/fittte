@@ -31,6 +31,11 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
   const [extra, setExtra] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const sending = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const useFallback = useRef(fallback);
   useFallback.current = fallback;
   useEffect(() => {
@@ -69,7 +74,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       if ([...el.querySelectorAll<HTMLInputElement>("input[required]")].some(i=>!i.value.trim())) return setError("Complete all required fields.");
       if (/^0+$/.test(routing) || [...routing].reduce((n,d,i)=>n+Number(d)*[3,7,1][i%3],0)%10) return setError("Check your nine-digit routing number.");
       if (account !== v("repeat")) return setError("The account numbers don’t match.");
-      setReview([v("first")+" "+v("last"), v("dob"), phone, [v("street"),v("unit"),v("city"),v("state").toUpperCase(),v("zip")].filter(Boolean).join(", "), v("holder"), v("kind")+" •••• "+account.slice(-4)]);
+      setReview([v("first")+" "+v("last"), v("dob"), phone, [v("street"),v("unit"),v("city"),v("state").toUpperCase(),v("zip")].filter(Boolean).join(", "), v("holder"), v("kind")+" •••• "+account.slice(-Math.min(4,account.length-2))]);
       return;
     }
     if (!el.querySelector<HTMLInputElement>("[data-consent]")?.checked) return setError("Confirm the agreement to continue.");
@@ -91,12 +96,14 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       const bankData = { country: "US", currency: "usd", account_holder_type: "individual" as const, account_holder_name: v("holder"), routing_number: routing, account_number: account, account_type: v("kind").toLowerCase() as "checking" | "savings" };
       const bank = await stripe.createToken("bank_account", bankData);
       if (!bank.token) return setError("Check your bank details and try again.");
+      if (!mounted.current) return;
       const res = await call(userId, { identity: identity.token.id, bank: bank.token.id, accepted: true, ...(setup.support ? { support: phone } : {}) });
       const result = await res.json();
       if (res.status === 428) { setReview(undefined); setSetup(undefined); setChallenge(true); return; }
       if (!res.ok) return setError(result.error || "Reopen setup to check your details.");
       el.reset();
       setReview(undefined);
+      if (!mounted.current) return;
       if (result.complete) onExit(); else setExtra(true);
     } catch { setError("We couldn’t confirm your details. Reopen setup to check your status."); }
     finally { sending.current = false; setBusy(false); }
