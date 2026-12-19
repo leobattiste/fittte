@@ -64,7 +64,30 @@ export async function payFee(req: Request) {
   let payouts;
   try { payouts = await connectService.applicationPayoutStatus(req); } catch { return fail("We couldn't check your payout account. Try again.", 502); }
   if (!payouts.connected || !payouts.complete) return fail("Connect your payout account before paying the application fee.", 409);
-  const s = await stripe().checkout.sessions.create({
+  const live = billing.livemode;
+  const reserve = async (attempt?: string, session?: string, expired = false) => {
+    const { data, error } = await db().rpc("server_fee_checkout", {
+      p_secret: SECRET, p_user: user.id, p_live: live,
+      p_attempt: attempt ?? null, p_session: session ?? null, p_expired: expired,
+    });
+    if (error || !data) throw new Error("Could not confirm checkout state");
+    return data as { attempt: string; session?: string; paid?: boolean; submitted?: boolean };
+  };
+  let state = await reserve();
+  if (state.paid) return json({ paid: true, submitted: !!state.submitted });
+  const checkout = stripe().checkout.sessions;
+  if (state.session) {
+    const current = await checkout.retrieve(state.session);
+    if (current.livemode !== live || current.metadata?.user_id !== user.id || current.metadata?.kind !== "partner_fee" ||
+        current.amount_total !== PARTNER_FEE_CENTS || current.currency !== "usd") return fail("Unable to confirm this checkout. Contact support.",409);
+    if (current.payment_status === "paid" || current.status === "complete") return json({ confirming: true });
+    if (current.status === "open" && current.client_secret) return connectResponse({ clientSecret:current.client_secret, publishableKey:billing.publishableKey });
+    if (current.status !== "expired") return fail("We’re checking your previous payment. Try again shortly.",409);
+    state = await reserve(state.attempt, state.session, true);
+    if (state.paid) return json({ paid: true, submitted: !!state.submitted });
+    if (state.session) return fail("Your checkout changed. Please reopen it.",409);
+  }
+  const s = await checkout.create({
     mode: "payment",
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: PARTNER_FEE_CENTS, product_data: { name: "fittte partner application fee", description: "One-time. No booking fees or commissions." } } }],
     metadata: { kind: "partner_fee", user_id: user.id },
@@ -73,8 +96,11 @@ export async function payFee(req: Request) {
     customer_email: user.email ?? undefined,
     ui_mode: "embedded_page",
     redirect_on_completion: "never",
-  }, { idempotencyKey: `partner-fee-${user.id}-${PARTNER_FEE_CENTS}-${billing.livemode ? "live" : "test"}-${new Date().toISOString().slice(0, 13)}-embedded-v2` });
-  return json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
+  }, { idempotencyKey: "partner-fee-" + state.attempt });
+  const saved = await reserve(state.attempt, s.id);
+  if (saved.paid) return json({paid:true, submitted:!!saved.submitted});
+  if (saved.session !== s.id || !s.client_secret) return fail("Please reopen the application fee checkout.",409);
+  return connectResponse({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
 }
 
 /** Payout step status for the application (connected and nothing Stripe currently needs). */
@@ -123,7 +149,12 @@ export async function handlePartnerEvent(event: Stripe.Event): Promise<boolean> 
     if (event.type === "charge.refunded" && charge.amount_refunded < charge.amount) return true;
     const user = await feeOwner(charge);
     if (!user) return false;
-    const r = await db().rpc("server_revoke_partner_fee", { p_secret: SECRET, p_user: user, p_livemode: event.livemode });
+    const payment = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+    if (!payment) throw new Error("Missing application fee payment reference");
+    const sessions = await stripe().checkout.sessions.list({ payment_intent: payment, limit: 1 });
+    const original = sessions.data[0];
+    if (!original || original.metadata?.kind !== "partner_fee" || original.metadata.user_id !== user || original.livemode !== event.livemode) throw new Error("Unable to match application fee reversal");
+    const r = await db().rpc("server_reverse_fee_session", { p_secret: SECRET, p_user: user, p_live: event.livemode, p_session: original.id });
     if (r.error) throw new Error("Couldn't record the refunded partner fee");
     return true;
   }

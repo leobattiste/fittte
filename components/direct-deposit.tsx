@@ -28,6 +28,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<string[]>();
+  const [uncertain, setUncertain] = useState(false);
   const [extra, setExtra] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const sending = useRef(false);
@@ -53,6 +54,10 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
     return () => { active = false; };
   }, [attempt, userId]);
   if (challenge) return verify(() => { setChallenge(false); retry(n => n+1); });
+  if (uncertain) return <div role="status" className="mt-5 space-y-3">
+    <p className="text-body">We couldn’t confirm whether your details were saved. Check your account before entering them again.</p>
+    <Button className="w-full" onClick={() => { setUncertain(false); setSetup(undefined); setReview(undefined); retry(n=>n+1); }}>Check deposit status</Button>
+  </div>;
   if (extra) return <div className="mt-5"><p className="text-body">Your details were submitted. Complete any remaining verification to finish setup.</p><Button className="mt-3 w-full" onClick={fallback}>Continue verification</Button></div>;
   if (!setup) return <div className="mt-4 text-body" role="status">{error || "Checking your payout account…"}{error && <Button className="mt-3 w-full" onClick={() => retry(n=>n+1)}>Retry</Button>}</div>;
 
@@ -74,10 +79,14 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       if ([...el.querySelectorAll<HTMLInputElement>("input[required]")].some(i=>!i.value.trim())) return setError("Complete all required fields.");
       if (/^0+$/.test(routing) || [...routing].reduce((n,d,i)=>n+Number(d)*[3,7,1][i%3],0)%10) return setError("Check your nine-digit routing number.");
       if (account !== v("repeat")) return setError("The account numbers don’t match.");
-      setReview([v("first")+" "+v("last"), v("dob"), phone, [v("street"),v("unit"),v("city"),v("state").toUpperCase(),v("zip")].filter(Boolean).join(", "), v("holder"), v("kind")+" •••• "+account.slice(-Math.min(4,account.length-2))]);
+      if (latest.toISOString().slice(0,10) < v("dob") || Number(v("dob").slice(0,4)) < 1900) return setError("Check your birth date. Partners must be 18 or older.");
+      if (!" AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI ".includes(" "+v("state").toUpperCase()+" ")) return setError("Enter a valid two-letter US state or territory code.");
+      setReview([v("first")+" "+v("last"), v("dob"), phone, [v("street"),v("unit"),v("city"),v("state").toUpperCase(),v("zip")].filter(Boolean).join(", "), v("holder"), "••••• "+routing.slice(-4), v("kind")+" •••• "+account.slice(-Math.min(4,account.length-2))]);
       return;
     }
+    if (account !== v("repeat") || !/^[0-9]{4,17}$/.test(account) || !/^[0-9]{9}$/.test(routing)) { setReview(undefined); return setError("Review your bank details again."); }
     if (!el.querySelector<HTMLInputElement>("[data-consent]")?.checked) return setError("Confirm the agreement to continue.");
+    let submitted = false;
     sending.current = true;
     setBusy(true);
     try {
@@ -97,24 +106,26 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       const bank = await stripe.createToken("bank_account", bankData);
       if (!bank.token) return setError("Check your bank details and try again.");
       if (!mounted.current) return;
+      submitted = true;
       const res = await call(userId, { identity: identity.token.id, bank: bank.token.id, accepted: true, ...(setup.support ? { support: phone } : {}) });
       const result = await res.json();
       if (res.status === 428) { setReview(undefined); setSetup(undefined); setChallenge(true); return; }
+      if (res.status >= 500 || res.status === 409) { setUncertain(true); return; }
       if (!res.ok) return setError(result.error || "Reopen setup to check your details.");
       el.reset();
       setReview(undefined);
       if (!mounted.current) return;
       if (result.complete) onExit(); else setExtra(true);
-    } catch { setError("We couldn’t confirm your details. Reopen setup to check your status."); }
+    } catch { if (submitted) setUncertain(true); else setError("We couldn’t connect to secure verification. Check your connection and retry."); }
     finally { sending.current = false; setBusy(false); }
   };
   return <form ref={form} className="mt-5 space-y-4 sentry-block" autoComplete="off" data-sentry-block="" data-private="true" onSubmit={e=>{e.preventDefault(); void submit();}}>
-    <fieldset hidden={!!review} disabled={busy} className="min-w-0 space-y-4">
+    <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4">
       <legend className="text-title3 font-semibold">Personal information</legend>
       <p className="text-body text-charcoal-60">Use your legal name and home address. Your bank details stay off your public profile.</p>
       {field("first","First name",names[0])}
       {field("last","Last name",names.slice(1).join(" "))}
-      {field("dob","Date of birth",prefill?.birthdate,{type:"date",max:latest.toISOString().slice(0,10)})}
+      {field("dob","Date of birth",prefill?.birthdate,{type:"date",min:"1900-01-01",max:latest.toISOString().slice(0,10)})}
       {field("phone","Phone number",prefill?.phone,{type:"tel"})}
       {setup.support && <p className="text-body text-charcoal-60">This number will also be used for customer support and may appear on receipts.</p>}
       {field("street","Street address")}
@@ -132,7 +143,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
     </fieldset>
     {review && <div className="space-y-4">
       <h2 className="text-title3 font-semibold">Review direct deposit</h2>
-      <dl className="divide-y divide-line">{review.map((item,i)=><div key={i} className="flex justify-between gap-3 py-3 text-body"><dt className="text-charcoal-60">{["Legal name","Date of birth","Phone","Address","Account holder","Bank account"][i]}</dt><dd className="min-w-0 break-words text-right">{item}</dd></div>)}</dl>
+      <dl className="divide-y divide-line">{review.map((item,i)=><div key={i} className="flex justify-between gap-3 py-3 text-body"><dt className="text-charcoal-60">{["Legal name","Date of birth","Phone","Address","Account holder","Routing number","Bank account"][i]}</dt><dd className="min-w-0 break-words text-right">{item}</dd></div>)}</dl>
       <label className="flex items-start gap-3 text-body"><input type="checkbox" data-consent required disabled={busy} className="mt-1 h-5 w-5 shrink-0" /><span>I confirm these details are accurate and agree to the <a className="underline" href="https://stripe.com/connect-account/legal" target="_blank" rel="noopener noreferrer">Stripe Connected Account Agreement</a>. See the <a className="underline" href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
       <Button type="button" variant="tinted" className="w-full" disabled={busy} onClick={()=>{setReview(undefined);setError("");}}>Edit details</Button>
     </div>}

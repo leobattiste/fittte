@@ -59,6 +59,8 @@ export function PartnerApplication() {
 
   const latest = useRef<PartnerDraft | null>(null);
   const dirty = useRef(false);
+  const saving = useRef(false);
+  const submitting = useRef(false);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const started = useRef(false);
 
@@ -92,6 +94,7 @@ export function PartnerApplication() {
     chain.current = chain.current.then(async () => {
       if (!dirty.current || !latest.current) return;
       dirty.current = false;
+      saving.current = true;
       setSave("saving");
       try {
         const problems = await saveApplication(latest.current);
@@ -101,7 +104,7 @@ export function PartnerApplication() {
       } catch {
         dirty.current = true;
         setSave("error");
-      }
+      } finally { saving.current = false; }
     });
     return chain.current;
   }, [markApplicationStarted]);
@@ -118,7 +121,7 @@ export function PartnerApplication() {
   // Save right away when the tab is hidden, and warn before leaving with unsaved changes.
   useEffect(() => {
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
-    const leave = (e: BeforeUnloadEvent) => { if (dirty.current) { void flush(); e.preventDefault(); } };
+    const leave = (e: BeforeUnloadEvent) => { if (dirty.current || saving.current) { void flush(); e.preventDefault(); } };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("beforeunload", leave);
     return () => { document.removeEventListener("visibilitychange", hide); window.removeEventListener("beforeunload", leave); void flush(); };
@@ -164,7 +167,9 @@ export function PartnerApplication() {
     setBusy("payouts");
     try {
       if (preview) { await connectPayouts(); setPayouts({ connected: true, complete: true }); return; }
-      if (!started.current) { dirty.current = true; await flush(); }
+      if (!started.current) dirty.current = true;
+      await flush();
+      if (dirty.current) { showToast("Save your changes before starting direct deposit."); return; }
       if (!started.current) { showToast("Couldn't save your application. Check your connection and try again."); return; }
       const res = await fetch("/api/stripe/connect", { method: "POST", headers: { Authorization: `Bearer ${await token()}` } });
       const body = await res.json().catch(() => ({}));
@@ -185,33 +190,40 @@ export function PartnerApplication() {
       await new Promise((r) => setTimeout(r, 2500));
     }
     setConfirming(false);
-    if (last?.submitted) { showToast("Application submitted. You're listed on Partners."); router.replace("/dashboard?tab=companion"); }
+    if (last?.submitted) { showToast("Application submitted. Check your dashboard for listing status."); router.replace("/dashboard?tab=companion"); }
     else if (!last?.feePaid && !last?.feePaidTest) showToast("We're still confirming your payment. Check back in a minute.");
     await refresh();
   }, [load, refresh, router, showToast]);
   useEffect(() => { if (confirming && app) void pollUntilDone(); }, [confirming, !app]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const payFee = async () => {
+    if (submitting.current || confirming || checkout) return;
+    submitting.current = true;
     setBusy("fee");
     try {
-      if (dirty.current) await flush();
+      await flush();
+      if (dirty.current || saving.current) { showToast("Your latest changes haven’t saved. Please retry."); return; }
       if (preview) { demoPayFee(); await submitApplication(); await load(); showToast("Application submitted (preview)"); return; }
-      const r = await postApi<{ clientSecret?: string; publishableKey?: string; paid?: boolean; submitted?: boolean }>("/api/partner/fee");
+      const r = await postApi<{ clientSecret?: string; publishableKey?: string; paid?: boolean; confirming?: boolean; submitted?: boolean }>("/api/partner/fee");
+      if (r.confirming) { setConfirming(true); return; }
       if (r.paid) { await load(); await refresh(); return; }
       if (r.clientSecret && r.publishableKey) setCheckout({ clientSecret: r.clientSecret, publishableKey: r.publishableKey });
     } catch (e) { showToast((e as Error).message); }
-    finally { setBusy(null); }
+    finally { submitting.current = false; setBusy(null); }
   };
   const submit = async () => {
+    if (submitting.current || confirming || checkout) return;
+    submitting.current = true;
     setBusy("submit");
     try {
-      if (dirty.current) await flush();
+      await flush();
+      if (dirty.current || saving.current) { showToast("Your latest changes haven’t saved. Please retry."); return; }
       const r = await submitApplication();
-      if (r.submitted) { showToast("Application submitted. You're listed on Partners."); await refresh(); router.push("/dashboard?tab=companion"); }
+      if (r.submitted) { showToast("Application submitted. Check your dashboard for listing status."); await refresh(); router.push("/dashboard?tab=companion"); }
       else if (r.problems.length) { showToast(PROBLEM_TEXT[r.problems[0]] ?? "Finish every required section first"); if (r.problems[0] !== "fee") setTab(sectionOf(r.problems[0])); }
       await load();
     } catch (e) { showToast((e as Error).message); }
-    finally { setBusy(null); }
+    finally { submitting.current = false; setBusy(null); }
   };
 
   /* ── Render ── */
@@ -233,9 +245,10 @@ export function PartnerApplication() {
   const problems = draftProblems(draft, new Date(), { allowDataUrls: preview });
   const missing = (s: Section) => s === "payouts" ? (payouts?.complete ? [] : ["payouts"]) : problems.filter((p) => sectionOf(p) === s);
   const done = SECTIONS.filter((s) => missing(s.value).length === 0).length;
-  const ready = done === SECTIONS.length;
+  const ready = done === SECTIONS.length && !payoutOpen;
   const tabs: { value: Tab; label: string; disabled?: boolean }[] = [...SECTIONS, { value: "submit", label: "Submit", disabled: !ready }];
   const go = (t: Tab) => {
+    if (busy || confirming || checkout || (t === "submit" && !ready)) return;
     if (t !== "payouts") setPayoutOpen(false);
     setTab(t);
     if (t === "payouts" || t === "submit") void checkPayouts();
@@ -404,11 +417,12 @@ export function PartnerApplication() {
 
       {/* 8. Submit */}
       <TabPanel id="apply" value="submit" selected={tab}>
+        {payoutError && <div role="alert" className="mx-4 mt-4 text-body">{payoutError}<Button variant="tinted" className="mt-3 w-full" onClick={() => go("payouts")}>Review direct deposit</Button></div>}
         <SubmitSection app={app} ready={ready} busy={busy} confirming={confirming} onEdit={go} onPay={() => void payFee()} onSubmit={() => void submit()} />
       </TabPanel>
 
       <InAppCheckout session={checkout} title="Application fee" onClose={() => setCheckout(null)}
-        onComplete={() => { setCheckout(null); setConfirming(true); showToast("Payment received. Submitting your application…"); }} />
+        onComplete={() => { setCheckout(null); setConfirming(true); showToast("Confirming your payment…"); }} />
     </div>
   );
 }
@@ -678,17 +692,17 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
         <div className="row-card rounded-[20px] border border-line p-4">
           <p className="text-title3 font-semibold">{FEE} <span className="text-body font-normal text-charcoal-60">one time</span></p>
           <p className="mt-1 text-body">Helps support fittte&apos;s infrastructure and operations. We don&apos;t charge booking fees or take commissions from your earnings.</p>
-          {app.submitted ? <p className="mt-3 text-body font-semibold">Paid. Your application is submitted and you&apos;re listed on Partners.</p>
+          {app.submitted ? <p className="mt-3 text-body font-semibold">Payment received. Check your dashboard for your listing status.</p>
             : confirming ? <p className="mt-3 text-body" role="status">Confirming your payment…</p>
             : feeLive ? (<>
-              <p className="mt-3 text-body">Fee paid. Submit to go live.</p>
+              <p className="mt-3 text-body">Fee paid. Submit your application.</p>
               <Button className="mt-3 w-full" disabled={!ready || busy !== null} onClick={onSubmit}>{busy === "submit" ? "Submitting…" : "Submit application"}</Button>
             </>)
             : (<>
               {app.feeRefunded && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">Your application fee was refunded, so your profile was taken off Partners. Your application is still saved. Pay the fee again to relist.</p>}
               {app.feePaidTest && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">A test-mode payment was received. Test payments never list a profile; pay on the live site to go live.</p>}
               <Button className="mt-4 w-full" disabled={!ready || busy !== null} onClick={onPay}>{busy === "fee" ? "Opening…" : `Pay ${FEE} and submit`}</Button>
-              <p className="mt-2 text-footnote text-charcoal-60">Paying submits your application and lists your profile on Partners right away. If the fee is ever refunded or charged back, your profile comes off Partners. If the payment doesn&apos;t go through, your draft stays saved.</p>
+              <p className="mt-2 text-footnote text-charcoal-60">Payment submits your application. Your profile can appear on Partners once your account can accept payments. A full refund or lost dispute removes your listing. If the payment doesn&apos;t go through, your draft stays saved.</p>
             </>)}
         </div>
       </Group>
