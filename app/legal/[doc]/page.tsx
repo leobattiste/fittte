@@ -71,7 +71,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   contact: {
     title: "Contact us",
     body: [
-      ["Email", "Write to support@fellowsheap.com. We usually reply within 1–2 business days."],
+      ["Email", "Write to support@fittte.com. We usually reply within 1–2 business days."],
       ["Something unsafe", "If you're in danger, call 911 first. Then report the person or booking in the app from its ··· menu, so we can review it quickly."],
       ["Bookings and payments", "Include the booking date and the other person's username. Never share your card number or password, by email or anywhere else."],
       ["Partners", "Questions about the partner application, the ID check, the $39 fee or payouts? Email us from the address on your account."],

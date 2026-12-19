@@ -97,8 +97,8 @@ export default function Help() {
 
       <div className="mx-4 mt-6 rounded-[20px] border border-line p-4">
         <p className="text-body font-semibold">Still need help?</p>
-        <p className="mt-1 text-subhead text-charcoal-60">Email support@fellowsheap.com and we&apos;ll get back to you within a day.</p>
-        <Link href="mailto:support@fellowsheap.com" className="mt-3 block"><Button variant="tinted" className="w-full">Email support</Button></Link>
+        <p className="mt-1 text-subhead text-charcoal-60">Email support@fittte.com and we&apos;ll get back to you within a day.</p>
+        <Link href="mailto:support@fittte.com" className="mt-3 block"><Button variant="tinted" className="w-full">Email support</Button></Link>
       </div>
 
     </div>

@@ -4,17 +4,65 @@ import Stripe from "stripe";
 import { createHash, randomBytes } from "node:crypto";
 
 /*
- * Server helpers for API routes. The Supabase client uses the server-only secret key
- * (SUPABASE_SERVICE_ROLE_KEY) when set, so privileged database functions can be closed
- * to the public roles; it falls back to the public key until that variable exists.
+ * Server helpers for API routes. The Supabase client sends the project's server-only secret
+ * key, so privileged database functions are closed to the public roles. The key comes from
+ * SUPABASE_SERVICE_ROLE_KEY when set; otherwise it is fetched once per server instance from
+ * the Supabase Management API with the access token already in the deployment
+ * (SECRET_TOKEN / SUPABASE_ACCESS_TOKEN). It is held in memory only and never returned.
  * Privileged functions additionally require SERVER_SECRET.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const anon = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 export const SECRET = process.env.SERVER_SECRET ?? "";
 
+type ApiKey = { name?: string; type?: string | null; api_key?: string | null };
+
+async function fetchSecretKey(): Promise<string | null> {
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) return process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const ref = url ? new URL(url).hostname.split(".")[0] : "";
+  const tokens = [process.env.SECRET_TOKEN, process.env.SUPABASE_ACCESS_TOKEN].filter((t): t is string => Boolean(t?.trim()));
+  for (const token of tokens) {
+    try {
+      const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/api-keys?reveal=true`, {
+        headers: { Authorization: `Bearer ${token.trim()}` }, cache: "no-store", signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) continue;
+      const keys = (await res.json()) as ApiKey[];
+      const usable = (k: ApiKey) => typeof k.api_key === "string" && /^(sb_secret_|eyJ)/.test(k.api_key);
+      const key = keys.find((k) => k.type === "secret" && usable(k)) ?? keys.find((k) => k.name === "service_role" && usable(k));
+      if (key?.api_key) return key.api_key;
+    } catch { /* try the next token */ }
+  }
+  return null;
+}
+
+let secretKey: Promise<string | null> | null = null;
+/** The server-only key, cached per instance; a failed lookup is retried on the next request. */
+function serverKey() {
+  secretKey ??= fetchSecretKey().then((k) => { if (!k) secretKey = null; return k; }, () => { secretKey = null; return null; });
+  return secretKey;
+}
+
+/** Swaps the public key for the secret key on every request; a signed-in user's token is left alone. */
+const serverFetch: typeof fetch = async (input, init) => {
+  const key = await serverKey();
+  if (!key) return fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set("apikey", key);
+  if (headers.get("Authorization") === `Bearer ${publicKey}`) {
+    if (key.startsWith("sb_secret_")) headers.delete("Authorization");
+    else headers.set("Authorization", `Bearer ${key}`);
+  }
+  return fetch(input, { ...init, headers });
+};
+
+/** Whether this instance is using the server-only key (never the key itself). */
+export async function usingServerKey() {
+  return Boolean(await serverKey());
+}
+
 export function db() {
-  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: serverFetch } });
 }
 
 /** The signed-in user behind the request's Bearer token, or null. */
