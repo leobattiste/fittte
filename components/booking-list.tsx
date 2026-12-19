@@ -64,7 +64,7 @@ export function BookingList({ side, list, load, highlight }: { side: "client" | 
                 <div className="flex items-start gap-3">
                   {b.peer && <Link href={`/@${b.peer.username || b.peer.id}`} aria-label={b.peer.name}><Avatar person={{ id: b.peer.id, name: b.peer.name, avatarUrl: b.peer.avatarUrl }} size={44} /></Link>}
                   <div className="min-w-0 flex-1">
-                    <p className="text-subhead text-charcoal-60">{client ? "You booked" : "Booked by"} {b.peer?.name}</p>
+                    <p className="text-subhead text-charcoal-60">{client ? "You booked" : "Booked by"} {b.peer?.name || "a former member"}</p>
                     <p className="text-headline font-semibold">{b.activity}</p>
                     <p className="mt-1 text-body">{when(b.startsAt)} · {b.hours} hr · {METHOD_LABEL[b.method]}</p>
                     {b.seriesId && <p className="text-subhead text-charcoal-60">{b.seriesStatus === "ended" ? "Weekly series, stopped" : b.seriesStatus === "requested" ? "Weekly, starts once accepted" : client && b.cardSaved ? "Every week · card charged about a day before" : "Every week"}</p>}

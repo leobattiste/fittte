@@ -1,3 +1,0 @@
--- Rent a College Student: services, service_bookings, service_reviews (applied live as racs_services_bookings).
--- Old companionship-era tables `bookings` and `reviews` are left untouched.
--- See the live migration for the full body; kept here for history.

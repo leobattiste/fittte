@@ -1,3 +1,0 @@
--- Applied to production as "list_only_payable_partners": partners are listed, viewable by others, requestable and able to
--- accept only when their live payout account can take card payments (public.partner_can_be_paid).
--- See the database for the full function bodies (browse_companions, companion_detail, request_companion_booking, respond_companion_booking).

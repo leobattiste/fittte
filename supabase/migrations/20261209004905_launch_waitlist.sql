@@ -1,3 +1,4 @@
+-- Applied to production as migration 20261209004905 "launch_waitlist" (exported from supabase_migrations.schema_migrations).
 begin;
 create table if not exists private.launch_waitlist (
   email text primary key check (email = lower(btrim(email)) and length(email) <= 254),
