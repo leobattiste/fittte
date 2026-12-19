@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { randomUUID } from "node:crypto";
+import * as Sentry from "@sentry/nextjs";
 import { billingConfiguration, db, json, origin, SECRET, stripe, userFrom } from "@/lib/server";
 
 export class ConnectError extends Error {
@@ -29,6 +30,8 @@ interface Dependencies {
   user: (req: Request) => Promise<{ id: string; email?: string } | null>;
   secret: () => string;
   origin: (req: Request) => string;
+  /** Error monitoring for problems a person can't fix by retrying. */
+  report?: (error: Error, extra: Record<string, unknown>) => void;
 }
 interface Context { user: { id: string; email?: string }; config: Configuration & { livemode: boolean }; database: Database; client: Stripe }
 export interface ChargeReadiness {
@@ -113,7 +116,12 @@ export function createConnectService(deps: Dependencies) {
     const { error } = await ctx.database.rpc("server_set_payout_account", {
       p_secret: deps.secret(), p_user: ctx.user.id, p_account: accountId, p_enabled: enabled, p_livemode: ctx.config.livemode,
     });
-    if (error) throw new ConnectError("We couldn't save your payout account. Try again to continue setup.");
+    if (error) {
+      // The Stripe account exists but isn't linked to the member yet. Stripe only reuses it for retries within 24 hours,
+      // so report it with the IDs needed to link it by hand.
+      deps.report?.(new Error("Payout account created but not saved"), { account: accountId, user: ctx.user.id, livemode: ctx.config.livemode, reason: (error as { message?: string }).message });
+      throw new ConnectError("We couldn't save your payout account. Try again to continue setup.");
+    }
   };
   const requireAccount = async (ctx: Context) => {
     const account = await ownedAccount(ctx);
@@ -234,6 +242,7 @@ const service = createConnectService({
   configuration: billingConfiguration,
   database: () => ({ rpc: (name, args) => db().rpc(name, args) }),
   client: stripe, user: userFrom, secret: () => SECRET, origin,
+  report: (error, extra) => Sentry.captureException(error, { tags: { area: "stripe-connect" }, extra }),
 });
 export const getChargeReadiness = service.getChargeReadiness;
 export const syncKnownPayoutAccount = service.syncKnownPayoutAccount;

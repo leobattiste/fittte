@@ -204,6 +204,7 @@ Rules:
 | Payouts (`/dashboard/payouts`) | Partners have no Stripe Dashboard. Until their account can take card payments, the page shows Stripe's embedded onboarding. After that: balance card (Available and Pending, then Bank and Payout schedule rows), the notification banner, and three equal buttons Payments / Payouts / Account switching between Connect embedded components styled with fittte's tokens. Preview and sandbox notes are one quiet footnote line. |
 | Notifications | Grouped Today / This week / Earlier. New items get a black border and an `alert` dot for the whole visit. |
 | Messages | Inbox / Requests text tabs. Conversation: header card (avatar, name, status line, ···), messages in a bordered card, fully rounded bubbles, a three-dot button per message. |
+| Notification settings (`/profile/notifications`) | Notifications page toggles (Message requests, New messages, New followers) and an Email me toggle. Emails go out for bookings, payments, message requests, new messages (never the text) and reviews. |
 | Settings (`/profile`) | Account (Edit profile, email, Change password), Partner (Become a partner, Continue partner application or Dashboard; plus Verify your identity once an application exists), plus Notifications, Privacy and Settings tabs. |
 | Sign in | Opens as a modal sheet; `/sign-in` also works as a page. Email and password only (no "email me a code" button). "Forgot password?" emails a one-time sign-in code so you can get in and change your password in Settings; 60-second resend cooldown. |
 | 404 | Plain title, two buttons. |

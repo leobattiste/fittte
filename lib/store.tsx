@@ -36,7 +36,7 @@ const GUEST: Me = {
   ...NO_DETAILS,
   id: "", email: "", name: "", username: null, bio: "", avatarUrl: null,
   partner: false, allowRequests: true, isPrivate: false, isAdmin: false, payouts: null, application: null, testBilling: true,
-  prefs: { requests: true, follows: true }, unreadNotifications: 0,
+  prefs: { requests: true, follows: true, messages: true, email: true }, unreadNotifications: 0,
 };
 
 interface Data {

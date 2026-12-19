@@ -2,7 +2,7 @@ import { stateCode, type Place } from "@/lib/geo";
 
 /*
  * Location lookups, server-side so the key stays private and providers can be swapped.
- * GET /api/geo?q=orlando        -> suggestions (Geoapify autocomplete; Nominatim search as a fallback)
+ * GET /api/geo?q=orlando        -> suggestions (Geoapify autocomplete; Photon, which allows type-ahead search, as a fallback)
  * GET /api/geo?lat=..&lng=..    -> the place at a point (reverse geocoding)
  * US only. Set GEOAPIFY_API_KEY in Vercel to use Geoapify.
  */
@@ -15,12 +15,12 @@ const fromGeoapify = (p: GeoapifyProps): Place => {
   const state = p.state_code ? p.state_code.toUpperCase() : stateCode(p.state);
   return { label: p.formatted ?? [city, state].filter(Boolean).join(", "), city, state, lat: p.lat, lng: p.lon };
 };
-type NomAddr = { city?: string; town?: string; village?: string; hamlet?: string; state?: string };
-const fromNominatim = (r: { display_name: string; lat: string; lon: string; address?: NomAddr }): Place => {
-  const a = r.address ?? {};
-  const city = a.city ?? a.town ?? a.village ?? a.hamlet ?? null;
-  const state = stateCode(a.state);
-  return { label: [city, state].filter(Boolean).join(", ") || r.display_name, city, state, lat: Number(r.lat), lng: Number(r.lon) };
+type PhotonFeature = { geometry: { coordinates: [number, number] }; properties: { name?: string; city?: string; district?: string; county?: string; state?: string; countrycode?: string; type?: string } };
+const fromPhoton = (f: PhotonFeature): Place => {
+  const p = f.properties;
+  const city = (p.type === "city" || p.type === "locality" || p.type === "district" ? p.name : p.city ?? p.name) ?? null;
+  const state = stateCode(p.state);
+  return { label: [city, state].filter(Boolean).join(", "), city, state, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
 };
 
 const ok = (places: Place[]) => Response.json({ places }, { headers: { "Cache-Control": "public, max-age=86400" } });
@@ -41,13 +41,15 @@ export async function GET(req: Request) {
       const data = (await r.json()) as { results?: GeoapifyProps[] };
       return ok((data.results ?? []).map(fromGeoapify));
     }
+    // Photon (komoot, OpenStreetMap data) is built for search-as-you-type, unlike Nominatim, whose policy forbids autocomplete.
     const url = reverse
-      ? `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=10&addressdetails=1`
-      : `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&countrycodes=us&format=json&addressdetails=1&limit=5`;
-    const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "en" }, next: { revalidate: 86400 } });
+      ? `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`
+      : `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lang=en&limit=8&layer=city&layer=district&layer=locality&layer=county&bbox=-179.2,18.9,-66.9,71.4`;
+    const r = await fetch(url, { headers: { "User-Agent": UA }, next: { revalidate: 86400 } });
     if (!r.ok) throw new Error(String(r.status));
-    const data = await r.json();
-    return ok((Array.isArray(data) ? data : data?.lat ? [data] : []).map(fromNominatim));
+    const data = (await r.json()) as { features?: PhotonFeature[] };
+    const places = (data.features ?? []).filter((f) => f.properties.countrycode === "US").map(fromPhoton);
+    return ok(places.filter((p, i) => places.findIndex((x) => x.label === p.label) === i).slice(0, 6));
   } catch {
     return Response.json({ places: [], error: "Location lookup isn't available right now." }, { status: 502 });
   }

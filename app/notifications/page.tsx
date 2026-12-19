@@ -22,6 +22,7 @@ function describe(n: AppNotification): { text: React.ReactNode; href: string } {
   const who = n.actor?.name ?? "Someone";
   switch (n.kind) {
     case "request": return { text: <><b>{who}</b> sent you a message request.</>, href: n.threadId ? `/messages/${n.threadId}` : "/messages" };
+    case "message": return { text: <><b>{who}</b> sent you a message.</>, href: n.threadId ? `/messages/${n.threadId}` : "/messages" };
     case "follow": return { text: <><b>{who}</b> started following you.</>, href: n.actor ? `/@${n.actor.username ?? n.actor.id}` : "/notifications" };
     case "booking": {
       const [status, svc, id] = (n.body ?? "").split("|");

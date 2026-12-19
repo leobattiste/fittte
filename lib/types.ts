@@ -58,11 +58,11 @@ export interface Me extends ProfileDetails {
   unreadNotifications: number;
 }
 
-export interface NotificationPrefs { requests: boolean; follows: boolean }
+export interface NotificationPrefs { requests: boolean; follows: boolean; messages: boolean; email: boolean }
 
 export interface AppNotification {
   id: string;
-  kind: "request" | "follow" | "booking" | "review" | "service_approved" | "service_rejected";
+  kind: "request" | "message" | "follow" | "booking" | "review";
   createdAt: string;
   read: boolean;
   amountCents: number | null;
