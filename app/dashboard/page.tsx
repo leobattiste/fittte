@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/store";
+import { getSupabase } from "@/lib/supabase";
 import { Avatar } from "@/components/ui";
 import { Tabs, TabPanel } from "@/components/tabs";
 import { BookingList } from "@/components/booking-list";
@@ -61,6 +62,13 @@ function Dashboard() {
   return (
     <div className="min-w-0 pb-10">
       <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Dashboard</h1></div>
+      {!me.payouts?.enabled && getSupabase() && (
+        <div className="mx-4 mt-2 rounded-[20px] border border-[#F79009] bg-[#FFFAEB] p-4 lg:max-w-[720px]" role="status">
+          <p className="text-headline">You&apos;re hidden from Partners</p>
+          <p className="mt-1 text-body">Clients can&apos;t find or book you until your payout account can take payments.</p>
+          <Link href="/dashboard/payouts" className="mt-3 inline-flex h-[40px] items-center rounded-full bg-forest px-4 text-body text-cream">{me.payouts?.connected ? "Finish payout setup" : "Set up payouts"}</Link>
+        </div>
+      )}
       <div className="mt-2 grid grid-cols-3 gap-2 px-4 lg:max-w-[720px]">
         <Stat label="This month" value={list ? dollars(stats.thisMonth) : "—"} note="earned" />
         <Stat label="Upcoming" value={list ? String(stats.upcoming) : "—"} note={stats.requests ? `${stats.requests} to answer` : undefined} />
