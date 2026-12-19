@@ -18,6 +18,6 @@ export default function StripeDestination() {
   if (!valid || !hydrated || loading || !signedIn || !session?.access_token) return <NavBar title="Payouts" />;
   const destination = section as keyof typeof titles;
   return <><NavBar title={titles[destination]} /><div className="mx-auto max-w-3xl px-4 pb-10">
-    <StripePayouts key={section} destination={destination} accessToken={session.access_token} onboarding={false} onExit={() => router.push("/dashboard/payouts")} />
+    <StripePayouts key={section} destination={destination} userId={session.user.id} onboarding={false} onExit={() => router.push("/dashboard/payouts")} />
   </div></>;
 }

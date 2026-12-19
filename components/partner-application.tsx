@@ -50,7 +50,9 @@ export function PartnerApplication() {
   const [tab, setTab] = useState<Tab>("personal");
   const [save, setSave] = useState<SaveState>("idle");
   const [payouts, setPayouts] = useState<PayoutStatus | null>(null);
-  const [payoutToken, setPayoutToken] = useState<string | null>(null);
+  const statusRequest = useRef(0);
+  const [payoutError, setPayoutError] = useState("");
+  const [payoutOpen, setPayoutOpen] = useState(false);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
   const [busy, setBusy] = useState<"payouts" | "fee" | "submit" | null>(null);
   const [confirming, setConfirming] = useState(params.get("step") === "paid");
@@ -136,14 +138,25 @@ export function PartnerApplication() {
 
   /* ── Payouts ── */
   const checkPayouts = useCallback(async () => {
+    const request = ++statusRequest.current;
+    setPayoutError("");
     if (preview) { setPayouts({ connected: Boolean(me.payouts?.connected), complete: Boolean(me.payouts?.connected) }); return; }
     if (!started.current) { setPayouts({ connected: false, complete: false }); return; }
     try {
       const res = await fetch("/api/partner/payout-status", { headers: { Authorization: `Bearer ${await token()}` } });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) setPayouts({ platformManaged: body.platformManaged, connected: Boolean(body.connected), complete: Boolean(body.complete) });
-      else setPayouts((p) => p ?? { connected: false, complete: false });
-    } catch { setPayouts((p) => p ?? { connected: false, complete: false }); }
+      if (request !== statusRequest.current) return;
+      if (!res.ok || typeof body.connected !== "boolean" || typeof body.complete !== "boolean" || typeof body.platformManaged !== "boolean") {
+        setPayouts(null);
+        setPayoutError(body.error || "Couldn't check payout status. Please try again.");
+        return;
+      }
+      setPayouts({ platformManaged: body.platformManaged, connected: body.connected, complete: body.complete });
+    } catch {
+      if (request !== statusRequest.current) return;
+      setPayouts(null);
+      setPayoutError("Couldn't check payout status. Check your connection and retry.");
+    }
   }, [preview, me.payouts?.connected]);
   useEffect(() => { if (app) void checkPayouts(); }, [app?.started, checkPayouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -156,7 +169,9 @@ export function PartnerApplication() {
       const res = await fetch("/api/stripe/connect", { method: "POST", headers: { Authorization: `Bearer ${await token()}` } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) { showToast(body.error ?? "Couldn't start payout setup. Try again."); return; }
-      setPayoutToken(await token());
+      ++statusRequest.current;
+      setPayoutError("");
+      setPayoutOpen(true);
     } catch { showToast("Couldn't connect to payout setup. Try again."); }
     finally { setBusy(null); }
   };
@@ -348,7 +363,7 @@ export function PartnerApplication() {
 
       {/* 6. Pricing */}
       <TabPanel id="apply" value="pricing" selected={tab}>
-        <PricingSection managed={payouts?.platformManaged !== false} draft={draft} set={set} />
+        <PricingSection managed={payouts ? payouts.platformManaged !== false : null} draft={draft} set={set} />
         {next("pricing")}
       </TabPanel>
 
@@ -356,13 +371,20 @@ export function PartnerApplication() {
       <TabPanel id="apply" value="payouts" selected={tab}>
         <div className="px-4">
           <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Clients pay you directly through Stripe, our payments partner. Stripe asks for your legal name, the last 4 digits of your SSN and a bank account, then sends your earnings to your bank.</p>
-          {payouts?.complete && !payoutToken ? (
+          {!payoutOpen && payoutError ? (
+            <div role="alert" className="mt-4 rounded-[20px] border border-line p-4">
+              <p className="text-body">{payoutError}</p>
+              <Button variant="tinted" className="mt-3" onClick={() => void checkPayouts()}>Retry payout check</Button>
+            </div>
+          ) : !payoutOpen && !payouts ? (
+            <p role="status" className="mt-4 text-subhead text-charcoal-60">Checking payout status…</p>
+          ) : payouts?.complete && !payoutOpen ? (
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">Payout account connected</p>
               <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Payouts.</p>
               {!preview && <Button variant="tinted" className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>Review details</Button>}
             </div>
-          ) : !payoutToken && (
+          ) : !payoutOpen && (
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">{payouts?.connected ? "Finish your payout setup" : "Connect your payout account"}</p>
               <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? (payouts.platformManaged ? "Finish entering your details here on Fittte." : "Stripe may open a separate window to verify your account.") : "Set up payouts securely here on Fittte."}</p>
@@ -370,10 +392,10 @@ export function PartnerApplication() {
             </div>
           )}
         </div>
-        {payoutToken && (
+        {payoutOpen && (
           <div className="px-4">
-            <StripePayouts accessToken={payoutToken} onboarding onExit={() => { setPayoutToken(null); void checkPayouts(); }} />
-            <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutToken(null); void checkPayouts(); }}>Done</Button>
+            <StripePayouts userId={me.id} onboarding onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
+            <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Done</Button>
           </div>
         )}
         {next("payouts")}
@@ -558,7 +580,7 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
   );
 }
 
-function PricingSection({ draft, set, managed }: { managed: boolean; draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
+function PricingSection({ draft, set, managed }: { managed: boolean | null; draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
   const pc = draft.pricing;
   const [text, setText] = useState(pc.rateCents ? String(pc.rateCents / 100) : "");
   const onRate = (v: string) => {
@@ -600,7 +622,7 @@ function PricingSection({ draft, set, managed }: { managed: boolean; draft: Part
           </div>
         </div>
       </Group>
-      <Group header="What you take home" footer={managed ? "Fittte covers card processing fees and takes no commission." : "Fittte takes no commission. Stripe deducts processing fees from each payment."}>
+      {managed === null ? <p className="mt-4 text-subhead text-charcoal-60">Your earnings estimate will appear once we confirm your payout settings.</p> : <Group header="What you take home" footer={managed ? "Fittte covers card processing fees and takes no commission." : "Fittte takes no commission. Stripe deducts processing fees from each payment."}>
         <div className="row-card rounded-[20px] border border-line p-4">
           <p className="text-subhead text-charcoal-60">A {pc.minHours}-hour session at {money(rate)}/hr{pc.rateCents == null ? " (example)" : ""}</p>
           <dl className="mt-2 space-y-1 text-body tabular-nums">
@@ -615,7 +637,7 @@ function PricingSection({ draft, set, managed }: { managed: boolean; draft: Part
             <li>Stripe charges $15 for each payment dispute.</li>
           </ul>}
         </div>
-      </Group>
+      </Group>}
     </>
   );
 }

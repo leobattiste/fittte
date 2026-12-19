@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { partnerCta } from "@/lib/links";
@@ -25,6 +25,7 @@ const PREVIEW: PayoutSummary = {
 export default function PayoutsPage() {
   const { mode, session, me, hydrated, loading, signedIn, connectPayouts } = useApp();
   const router = useRouter();
+  const requestId = useRef(0);
   const [summary, setSummary] = useState<PayoutSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -33,10 +34,11 @@ export default function PayoutsPage() {
   const accessToken = session?.access_token;
 
   useEffect(() => {
-    if (hydrated && !loading && !signedIn) router.replace("/sign-in?next=%2Fprofile%2Fpayouts");
+    if (hydrated && !loading && !signedIn) router.replace("/sign-in?next=%2Fdashboard%2Fpayouts");
   }, [hydrated, loading, signedIn, router]);
 
   const refresh = useCallback(async () => {
+    const request = ++requestId.current;
     if (preview) { setSummary(PREVIEW); return; }
     if (!accessToken || !me.partner) return;
     setRefreshing(true);
@@ -45,11 +47,16 @@ export default function PayoutsPage() {
       const res = await fetch("/api/stripe/payouts", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "We couldn't load your payout details. Please try again.");
-      setSummary(body as PayoutSummary);
-    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't load your payout details."); }
-    finally { setRefreshing(false); }
+      if (request === requestId.current) setSummary(body as PayoutSummary);
+    } catch (e) { if (request === requestId.current) setError(e instanceof Error ? e.message : "We couldn't load your payout details."); }
+    finally { if (request === requestId.current) setRefreshing(false); }
   }, [preview, accessToken, me.partner]);
 
+  useEffect(() => {
+    setSummary(null);
+    setError(null);
+    return () => { ++requestId.current; };
+  }, [session?.user.id]);
   useEffect(() => { if (hydrated && !loading && signedIn) void refresh(); }, [hydrated, loading, signedIn, refresh]);
   useEffect(() => {
     if (preview || !hydrated || loading || !signedIn) return;
@@ -97,7 +104,7 @@ export default function PayoutsPage() {
                 </section>
                 <p className="mt-2 px-1 text-footnote text-charcoal-60">Clients pay you directly through Stripe. Pending funds are still settling, and Stripe's processing fee comes out of each payment, so balances can differ from booking totals.</p>
 
-                {preview ? <p className="mt-4 text-subhead text-charcoal-60">In the live app, Stripe's secure tools let you withdraw available funds, choose a payout schedule and manage your bank account.</p> : accessToken && <StripePayouts accessToken={accessToken} onboarding={!summary.chargesEnabled || summary.requirementsDue} onExit={() => void refresh()} />}
+                {preview ? <p className="mt-4 text-subhead text-charcoal-60">In the live app, Stripe's secure tools let you withdraw available funds, choose a payout schedule and manage your bank account.</p> : session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding={!summary.chargesEnabled || summary.requirementsDue || !summary.bank} onExit={() => void refresh()} />}
                 {!preview && accessToken && <div className="mt-4 flex flex-wrap gap-4 text-body">
                   <Link className="underline underline-offset-4" href="/dashboard/payouts/balances">Balance details</Link>
                   <Link className="underline underline-offset-4" href="/dashboard/payouts/documents">Documents</Link>

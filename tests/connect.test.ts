@@ -4,15 +4,15 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
     id: "acct_owned", object: "account", payouts_enabled: options.payoutsEnabled ?? true,
     charges_enabled: true, details_submitted: true, requirements: { currently_due: [], past_due: [], pending_verification: [] },
-    external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: "verified", bank_name: "Example Bank", last4: "6789" }] },
+    external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: options.bankStatus ?? "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { defaults: { responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+  const accountV2 = { closed: options.closed ?? false, defaults: { responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
     summary: { minimum_deadline: { status: "past_due" } },
     entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
@@ -251,4 +251,33 @@ test("new live accounts assign fees and losses to Fittte", async () => {
   await service.onboarding(request());
   const data = calls.find(c=>c.name==="v2.create")?.args[0] as {defaults:{responsibilities:unknown}};
   assert.deepEqual(data.defaults.responsibilities,{fees_collector:"application",losses_collector:"application"});
+});
+
+test("missing and failed bank accounts keep the fee locked and request onboarding", async () => {
+  for (const options of [{ bank: false }, { bankStatus: "errored" }, { bankStatus: "verification_failed" }]) {
+    const { service, calls } = fixture(options);
+    assert.equal((await service.applicationPayoutStatus(request())).complete, false);
+    assert.equal((await service.accountSession(request())).onboarding, true);
+    const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
+    assert.deepEqual(params.components, { account_onboarding: { enabled: true } });
+  }
+});
+
+test("bank review without outstanding requirements permits completed applications", async () => {
+  const { service } = fixture({ payoutsEnabled: false });
+  assert.equal((await service.applicationPayoutStatus(request())).complete, true);
+});
+
+test("returning partners persist readiness once and never create a second account", async () => {
+  const { service, calls } = fixture();
+  await service.onboarding(request());
+  assert.equal(calls.filter(c => c.name === "server_set_payout_account").length, 1);
+  assert.equal(calls.some(c => c.name === "v2.create"), false);
+});
+
+test("closed accounts cannot open sessions or silently re-register", async () => {
+  const { service, calls } = fixture({ closed: true, legacy: true });
+  await assert.rejects(service.onboarding(request()), { status: 410 });
+  await assert.rejects(service.accountSession(request()), { status: 410 });
+  assert.equal(calls.some(c => c.name === "v2.create" || c.name === "session"), false);
 });

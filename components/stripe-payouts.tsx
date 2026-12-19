@@ -14,10 +14,9 @@ import { Button, Skeleton } from "./ui";
  */
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
-export function StripePayouts({ accessToken, onboarding, onExit, destination }: { destination?: keyof typeof destinations; accessToken: string; onboarding: boolean; onExit: () => void }) {
+export function StripePayouts({ userId, onboarding, onExit, destination }: { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void }) {
   const [challenge, setChallenge] = useState(false);
-  const [verified, setVerified] = useState<{ original: string; token: string } | null>(null);
-  const token = verified?.original === accessToken ? verified.token : accessToken;
+  const [needsSetup, setNeedsSetup] = useState(onboarding);
   const Direct = destination ? destinations[destination] : null;
   const [instance, setInstance] = useState<StripeConnectInstance | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,28 +26,41 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
   useEffect(() => {
     let canceled = false;
     let current: StripeConnectInstance | null = null;
+    const controller = new AbortController();
+    setChallenge(false);
     setInstance(null);
     setError(null);
     const createSession = async () => {
+      const session = (await getSupabase()?.auth.getSession())?.data.session;
+      if (!session || session.user.id !== userId) throw new Error("Your session changed. Sign in again to continue.");
+      const token = session.access_token;
       const res = await fetch(destination ? `/api/stripe/account-session?destination=${destination}` : onboarding ? "/api/stripe/account-session?view=onboarding" : "/api/stripe/account-session", {
-        method: "POST", headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal, method: "POST", headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.status === 428 && !canceled) setChallenge(true);
+      if (!canceled) setChallenge(res.status === 428);
       const body = await res.json().catch(() => ({}));
       if (!res.ok || typeof body.clientSecret !== "string" || typeof body.publishableKey !== "string") {
         throw new Error(body.error ?? "We couldn't open the secure payout tools. Please try again.");
       }
-      return body as { clientSecret: string; publishableKey: string };
+      return body as { onboarding?: boolean; clientSecret: string; publishableKey: string };
     };
     createSession().then((first) => {
       if (canceled) return;
+      setNeedsSetup(first.onboarding ?? onboarding);
       let initialSecret: string | null = first.clientSecret;
       current = loadConnectAndInitialize({
         publishableKey: first.publishableKey,
         fetchClientSecret: async () => {
           if (canceled) throw new Error("Payout session closed");
           if (initialSecret) { const secret = initialSecret; initialSecret = null; return secret; }
-          try { return (await createSession()).clientSecret; }
+          try {
+            const next = await createSession();
+            if (next.onboarding !== first.onboarding) {
+              if (!canceled) setAttempt(n => n + 1);
+              throw new Error("Payout status changed. Refreshing…");
+            }
+            return next.clientSecret;
+          }
           catch (e) {
             if (!canceled) setError(e instanceof Error ? e.message : "Your secure payout session needs to be reopened.");
             throw e;
@@ -63,26 +75,25 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
     }).catch((e) => {
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
-    return () => { canceled = true; if (current) void current.logout().catch(() => {}); };
-  }, [token, attempt, onboarding, destination]);
+    return () => { canceled = true; controller.abort(); if (current) void current.logout().catch(() => {}); };
+  }, [userId, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {
     const type = error?.type;
-    setError(type === "authentication_error" ? "Reopen payment setup and complete Stripe sign-in." :
+    setError(type === "authentication_error" ? "Your secure session ended. Retry to continue." :
       type === "api_connection_error" ? "Couldn't reach Stripe. Check your connection and retry." :
       "Stripe couldn't load the form. Retry or open Fittte in a full browser.");
   };
 
   return (
     <section className="mt-7">
-      {!Direct && <><h2 className="text-title3 font-semibold">{onboarding ? "Set up payments" : "Manage your money"}</h2>
-      <p className="mt-1 text-subhead text-charcoal-60">{onboarding
+      {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up payments" : "Manage your money"}</h2>
+      <p className="mt-1 text-subhead text-charcoal-60">{needsSetup
         ? "Stripe needs a few details about you and your bank before clients can pay you. It only takes a few minutes."
         : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
-      {challenge ? <PayoutVerification key={accessToken} original={accessToken} onVerified={(fresh) => {
+      {challenge ? <PayoutVerification key={userId} userId={userId} onVerified={() => {
         setChallenge(false);
         setError(null);
-        setVerified({ original: accessToken, token: fresh });
         setAttempt(n => n + 1);
       }} /> : error ? (
         <div className="mt-3 rounded-[20px] border border-line p-4" role="alert">
@@ -97,7 +108,7 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
         </div>
       ) : (
         <ConnectComponentsProvider connectInstance={instance}>
-          {Direct ? <Direct onLoadError={loadError} /> : onboarding ? (
+          {Direct ? <Direct onLoadError={loadError} /> : needsSetup ? (
             <div className="mt-4"><ConnectAccountOnboarding onExit={onExit} onLoadError={loadError} /></div>
           ) : (<>
             <div className="mt-3"><ConnectNotificationBanner onLoadError={loadError} /></div>
@@ -114,7 +125,7 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
   );
 }
 
-function PayoutVerification({ original, onVerified }: { original: string; onVerified: (token: string) => void }) {
+function PayoutVerification({ userId, onVerified }: { userId: string; onVerified: () => void }) {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -126,8 +137,8 @@ function PayoutVerification({ original, onVerified }: { original: string; onVeri
     try {
       const sb = getSupabase();
       if (!sb) throw new Error();
-      const { data: { user } } = await sb.auth.getUser(original);
-      if (!user?.email) return setError("Sign in again to verify your email.");
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user?.email || user.id !== userId) return setError("Sign in again to verify your email.");
       if (send) {
         const result = await requestEmailCode(sb.auth, user.email);
         if (result.error) return setError("Unable to send a code. Wait a minute and try again.");
@@ -139,7 +150,7 @@ function PayoutVerification({ original, onVerified }: { original: string; onVeri
       if (result.error || result.user?.id !== user.id) return setError(result.error || "Sign in again.");
       const session = (await sb.auth.getSession()).data.session;
       if (!session || session.user.id !== user.id) throw new Error();
-      onVerified(session.access_token);
+      onVerified();
     } catch { setError("We couldn't verify your email. Try again."); }
     finally { setBusy(false); }
   };

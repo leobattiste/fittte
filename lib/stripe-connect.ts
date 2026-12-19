@@ -42,7 +42,7 @@ export interface ChargeReadiness {
   requirementsDue: boolean;
   status: "restricted" | "pending" | "ready";
 }
-interface Snapshot extends ChargeReadiness { platformManaged: boolean; account: Stripe.Account }
+interface Snapshot extends ChargeReadiness { closed: boolean; platformManaged: boolean; account: Stripe.Account }
 
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
@@ -88,7 +88,7 @@ export function createConnectService(deps: Dependencies) {
     // Readiness comes only from Accounts v2: the merchant card_payments capability must be active.
     const accountV2 = await client.v2.core.accounts.retrieve(accountId, { include: ["defaults", "configuration.merchant", "requirements"] });
     if (accountV2.livemode !== expectedMode) throw new ConnectError("This payout account belongs to a different payment environment.", 409);
-    // The v1 read is only for bank and payout display details.
+    // Read bank and payout details from v1.
     const account = await client.accounts.retrieve(accountId);
     if (account.deleted) throw new ConnectError("This payout account is no longer available.", 409);
     const livemode = accountV2.livemode;
@@ -106,6 +106,7 @@ export function createConnectService(deps: Dependencies) {
     const payoutsEnabled = !accountV2.closed && account.payouts_enabled && Boolean(availableBank(account));
     const restricted = cardStatus === "restricted" || Boolean(accountV2.closed);
     return {
+      closed: Boolean(accountV2.closed),
       platformManaged: accountV2.defaults?.responsibilities?.requirements_collector === "application",
       accountId, account, livemode, chargesEnabled, payoutsEnabled, requirementsDue,
       status: restricted ? "restricted" : chargesEnabled && payoutsEnabled && !requirementsDue ? "ready" : "pending",
@@ -125,6 +126,7 @@ export function createConnectService(deps: Dependencies) {
       const result = await snapshot(row.account, ctx.client, ctx.config.livemode);
       // Refresh cached readiness after returning from onboarding, even before its webhook.
       await persist(ctx, result.accountId, result.chargesEnabled);
+      if (result.closed) throw new ConnectError("This payout account is closed. Contact Fittte support.", 410);
       return result;
     } catch (error) {
       // Only the unscoped legacy mapping may legitimately belong to another mode.
@@ -175,14 +177,13 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
       if (!account) return { connected: false, platformManaged: true, complete: false, chargesEnabled: false };
-      return { connected: true, platformManaged: account.platformManaged, complete: !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
+      return { connected: true, platformManaged: account.platformManaged, complete: Boolean(availableBank(account.account)) && !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
     },
     /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {
       const ctx = await context(req);
       const existing = await ownedAccount(ctx);
       if (existing) {
-        await persist(ctx, existing.accountId, existing.chargesEnabled);
         return { connected: true, enabled: existing.chargesEnabled };
       }
       const account = await ctx.client.v2.core.accounts.create({
@@ -210,7 +211,6 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
       if (!account) return { enabled: false, payoutsEnabled: false, connected: false, requirementsDue: false, status: "not_connected", livemode: ctx.config.livemode };
-      await persist(ctx, account.accountId, account.chargesEnabled);
       return { enabled: account.chargesEnabled, payoutsEnabled: account.payoutsEnabled, connected: true, requirementsDue: account.requirementsDue, status: account.status, livemode: account.livemode };
     },
     async summary(req: Request) {
@@ -253,7 +253,7 @@ export function createConnectService(deps: Dependencies) {
         : { enabled: true };
       const direct = destination && ["notification_banner","account_management","payouts","payments","balances","documents"].includes(destination)
         ? { [destination]: ["documents", "payments"].includes(destination) ? { enabled: true } : form } : null;
-      const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled;
+      const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled || !availableBank(account.account);
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
         components: direct ?? (setup ? { account_onboarding: form } : {
@@ -273,7 +273,7 @@ export function createConnectService(deps: Dependencies) {
         console.error("Stripe account session rejected", { ref, param, terms });
         throw new ConnectError("Stripe couldn't open the payout form. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".", 502);
       });
-      return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey };
+      return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey, onboarding: !direct && setup };
     },
   };
 }
