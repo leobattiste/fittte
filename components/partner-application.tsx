@@ -23,7 +23,7 @@ const FEE = "$39";
 const DEFAULT_HOURS: DayHours = { from: "10:00", to: "18:00" };
 type Tab = Section | "submit";
 type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
-interface PayoutStatus { connected: boolean; complete: boolean }
+interface PayoutStatus { platformManaged?: boolean; connected: boolean; complete: boolean }
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const maxBirthdate = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
@@ -141,7 +141,7 @@ export function PartnerApplication() {
     try {
       const res = await fetch("/api/partner/payout-status", { headers: { Authorization: `Bearer ${await token()}` } });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) setPayouts({ connected: Boolean(body.connected), complete: Boolean(body.complete) });
+      if (res.ok) setPayouts({ platformManaged: body.platformManaged, connected: Boolean(body.connected), complete: Boolean(body.complete) });
       else setPayouts((p) => p ?? { connected: false, complete: false });
     } catch { setPayouts((p) => p ?? { connected: false, complete: false }); }
   }, [preview, me.payouts?.connected]);
@@ -348,7 +348,7 @@ export function PartnerApplication() {
 
       {/* 6. Pricing */}
       <TabPanel id="apply" value="pricing" selected={tab}>
-        <PricingSection draft={draft} set={set} />
+        <PricingSection managed={payouts?.platformManaged !== false} draft={draft} set={set} />
         {next("pricing")}
       </TabPanel>
 
@@ -365,7 +365,7 @@ export function PartnerApplication() {
           ) : !payoutToken && (
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">{payouts?.connected ? "Finish your payout setup" : "Connect your payout account"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? "Stripe still needs a few details." : "Set up payouts here on Fittte. Stripe may open a security check in a separate window."}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? (payouts.platformManaged ? "Finish entering your details here on Fittte." : "Stripe may open a separate window to verify your account.") : "Set up payouts securely here on Fittte."}</p>
               <Button className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>{busy === "payouts" ? "Opening…" : payouts?.connected ? "Continue setup" : "Set up payouts"}</Button>
             </div>
           )}
@@ -558,7 +558,7 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
   );
 }
 
-function PricingSection({ draft, set }: { draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
+function PricingSection({ draft, set, managed }: { managed: boolean; draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
   const pc = draft.pricing;
   const [text, setText] = useState(pc.rateCents ? String(pc.rateCents / 100) : "");
   const onRate = (v: string) => {
@@ -600,20 +600,20 @@ function PricingSection({ draft, set }: { draft: PartnerDraft; set: <K extends k
           </div>
         </div>
       </Group>
-      <Group header="What you take home" footer="fittte charges no booking fees and takes no commission. Stripe's standard processing fees come out of each payment.">
+      <Group header="What you take home" footer={managed ? "Fittte covers card processing fees and takes no commission." : "Fittte takes no commission. Stripe deducts processing fees from each payment."}>
         <div className="row-card rounded-[20px] border border-line p-4">
           <p className="text-subhead text-charcoal-60">A {pc.minHours}-hour session at {money(rate)}/hr{pc.rateCents == null ? " (example)" : ""}</p>
           <dl className="mt-2 space-y-1 text-body tabular-nums">
             <div className="flex justify-between gap-3"><dt>Client pays</dt><dd>{money(session)}</dd></div>
             <div className="flex justify-between gap-3"><dt>fittte fee</dt><dd>$0.00</dd></div>
-            <div className="flex justify-between gap-3"><dt>Stripe fee (2.9% + 30¢)</dt><dd>−{money(domestic.feeCents)}</dd></div>
-            <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold"><dt>You receive</dt><dd>{money(domestic.netCents)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Card processing</dt><dd>{managed ? "Covered by Fittte" : "−" + money(domestic.feeCents)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold"><dt>You receive</dt><dd>{money(managed ? session : domestic.netCents)}</dd></div>
           </dl>
-          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
+          {!managed && <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
             <li>International cards cost 1.5% more ({money(intl.netCents)} on this session).</li>
             <li>If you refund a client, Stripe keeps its processing fee.</li>
             <li>Stripe charges $15 for each payment dispute.</li>
-          </ul>
+          </ul>}
         </div>
       </Group>
     </>

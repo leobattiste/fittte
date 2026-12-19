@@ -15,10 +15,10 @@ interface Configuration {
 }
 interface Mapping { account: string | null; enabled?: boolean; legacy?: boolean }
 
-/** Locked Connect setup: Accounts v2, no Stripe Dashboard, Stripe collects fees and covers losses, direct charges. */
+/** New accounts only. Stripe locks responsibilities at creation. */
 export const ACCOUNT_CONFIG = {
   dashboard: "none" as const,
-  responsibilities: { fees_collector: "stripe" as const, losses_collector: "stripe" as const },
+  responsibilities: { fees_collector: "application" as const, losses_collector: "application" as const },
 };
 interface Database {
   rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -42,12 +42,24 @@ export interface ChargeReadiness {
   requirementsDue: boolean;
   status: "restricted" | "pending" | "ready";
 }
-interface Snapshot extends ChargeReadiness { account: Stripe.Account }
+interface Snapshot extends ChargeReadiness { platformManaged: boolean; account: Stripe.Account }
 
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
 const availableBank = (account: Stripe.Account) => account.external_accounts?.data.find((item): item is Stripe.BankAccount =>
   item.object === "bank_account" && item.currency === "usd" && item.status !== "errored" && item.status !== "verification_failed");
+
+function recentVerification(req: Request, userId: string) {
+  try {
+    const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) return false;
+    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+    const now = Math.floor(Date.now() / 1000);
+    return claims.sub === userId && Array.isArray(claims.amr) &&
+      claims.amr.some(({ method, timestamp }: { method: string; timestamp: number }) =>
+        ["otp", "totp", "mfa/totp"].includes(method) && Number.isInteger(timestamp) && timestamp <= now + 30 && timestamp >= now - 900);
+  } catch { return false; }
+}
 
 /** Injectable service keeps authentication, ownership, and Stripe account scoping in one place. */
 export function createConnectService(deps: Dependencies) {
@@ -74,7 +86,7 @@ export function createConnectService(deps: Dependencies) {
   };
   const snapshot = async (accountId: string, client: Stripe, expectedMode: boolean): Promise<Snapshot> => {
     // Readiness comes only from Accounts v2: the merchant card_payments capability must be active.
-    const accountV2 = await client.v2.core.accounts.retrieve(accountId, { include: ["configuration.merchant", "requirements"] });
+    const accountV2 = await client.v2.core.accounts.retrieve(accountId, { include: ["defaults", "configuration.merchant", "requirements"] });
     if (accountV2.livemode !== expectedMode) throw new ConnectError("This payout account belongs to a different payment environment.", 409);
     // The v1 read is only for bank and payout display details.
     const account = await client.accounts.retrieve(accountId);
@@ -94,6 +106,7 @@ export function createConnectService(deps: Dependencies) {
     const payoutsEnabled = !accountV2.closed && account.payouts_enabled && Boolean(availableBank(account));
     const restricted = cardStatus === "restricted" || Boolean(accountV2.closed);
     return {
+      platformManaged: accountV2.defaults?.responsibilities?.requirements_collector === "application",
       accountId, account, livemode, chargesEnabled, payoutsEnabled, requirementsDue,
       status: restricted ? "restricted" : chargesEnabled && payoutsEnabled && !requirementsDue ? "ready" : "pending",
     };
@@ -158,11 +171,11 @@ export function createConnectService(deps: Dependencies) {
       if (error) throw new ConnectError("We couldn't update payout account readiness. Try again.");
     },
     /** Payout step of the partner application: connected, and Stripe has everything it currently needs. */
-    async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; chargesEnabled: boolean }> {
+    async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; platformManaged: boolean; chargesEnabled: boolean }> {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
-      if (!account) return { connected: false, complete: false, chargesEnabled: false };
-      return { connected: true, complete: !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
+      if (!account) return { connected: false, platformManaged: true, complete: false, chargesEnabled: false };
+      return { connected: true, platformManaged: account.platformManaged, complete: !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
     },
     /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {
@@ -231,17 +244,24 @@ export function createConnectService(deps: Dependencies) {
       if (!ctx.config.publishableKey) throw new ConnectError("Payout tools are not configured yet.");
       const account = await requireAccount(ctx);
       const destination = new URL(req.url).searchParams.get("destination");
+      // userFrom has already authenticated this exact bearer token with Supabase.
+      if (account.platformManaged && !recentVerification(req, ctx.user.id)) {
+        throw new ConnectError("Confirm your email to open payout tools.", 428);
+      }
+      const form = account.platformManaged
+        ? { enabled: true, features: { external_account_collection: true, disable_stripe_user_authentication: true } }
+        : { enabled: true };
       const direct = destination && ["notification_banner","account_management","payouts","payments","balances","documents"].includes(destination)
-        ? { [destination]: { enabled: true } } : null;
+        ? { [destination]: ["documents", "payments"].includes(destination) ? { enabled: true } : form } : null;
       const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled;
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
-        components: direct ?? (setup ? { account_onboarding: { enabled: true } } : {
-          account_onboarding: { enabled: true },
-          notification_banner: { enabled: true },
-          account_management: { enabled: true },
+        components: direct ?? (setup ? { account_onboarding: form } : {
+          account_onboarding: form,
+          notification_banner: form,
+          account_management: form,
           payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } },
-          payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true } },
+          payouts: { enabled: true, features: { ...("features" in form ? form.features : {}), standard_payouts: true, edit_payout_schedule: true } },
         }),
       }, { idempotencyKey: `fittte-account-session-${randomUUID()}` }).catch((error: unknown) => {
         const e = error as { type?: string; requestId?: string; param?: string; message?: string };

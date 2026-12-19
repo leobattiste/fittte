@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { loadConnectAndInitialize, type StripeConnectInstance } from "@stripe/connect-js/pure";
 import { ConnectBalances, ConnectDocuments, ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
+import { getSupabase } from "@/lib/supabase";
+import { requestEmailCode, verifyEmailCode } from "@/lib/email-codes";
 import { Button, Skeleton } from "./ui";
 
 /**
@@ -13,6 +15,9 @@ import { Button, Skeleton } from "./ui";
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
 export function StripePayouts({ accessToken, onboarding, onExit, destination }: { destination?: keyof typeof destinations; accessToken: string; onboarding: boolean; onExit: () => void }) {
+  const [challenge, setChallenge] = useState(false);
+  const [verified, setVerified] = useState<{ original: string; token: string } | null>(null);
+  const token = verified?.original === accessToken ? verified.token : accessToken;
   const Direct = destination ? destinations[destination] : null;
   const [instance, setInstance] = useState<StripeConnectInstance | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,8 +31,9 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
     setError(null);
     const createSession = async () => {
       const res = await fetch(destination ? `/api/stripe/account-session?destination=${destination}` : onboarding ? "/api/stripe/account-session?view=onboarding" : "/api/stripe/account-session", {
-        method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
+        method: "POST", headers: { Authorization: `Bearer ${token}` },
       });
+      if (res.status === 428 && !canceled) setChallenge(true);
       const body = await res.json().catch(() => ({}));
       if (!res.ok || typeof body.clientSecret !== "string" || typeof body.publishableKey !== "string") {
         throw new Error(body.error ?? "We couldn't open the secure payout tools. Please try again.");
@@ -48,7 +54,7 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
             throw e;
           }
         },
-        appearance: { variables: {
+        appearance: { overlays: "dialog", variables: {
           colorPrimary: "#161616", colorBackground: "#FFFFFF", colorText: "#161616", colorSecondaryText: "rgba(26,26,26,.7)", colorBorder: "#DCDCDC",
           colorDanger: "#D92D20", borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "999px", fontFamily: "Switzer, system-ui, sans-serif", fontSizeBase: "16px",
         } },
@@ -58,7 +64,7 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
     return () => { canceled = true; if (current) void current.logout().catch(() => {}); };
-  }, [accessToken, attempt, onboarding, destination]);
+  }, [token, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {
     const type = error?.type;
@@ -73,7 +79,12 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
       <p className="mt-1 text-subhead text-charcoal-60">{onboarding
         ? "Stripe needs a few details about you and your bank before clients can pay you. It only takes a few minutes."
         : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
-      {error ? (
+      {challenge ? <PayoutVerification key={accessToken} original={accessToken} onVerified={(fresh) => {
+        setChallenge(false);
+        setError(null);
+        setVerified({ original: accessToken, token: fresh });
+        setAttempt(n => n + 1);
+      }} /> : error ? (
         <div className="mt-3 rounded-[20px] border border-line p-4" role="alert">
           <p className="text-subhead">{error}</p>
           <Button variant="tinted" className="mt-3 w-full" onClick={() => setAttempt((n) => n + 1)}>Retry payout tools</Button>
@@ -101,4 +112,44 @@ export function StripePayouts({ accessToken, onboarding, onExit, destination }: 
       )}
     </section>
   );
+}
+
+function PayoutVerification({ original, onVerified }: { original: string; onVerified: (token: string) => void }) {
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const confirm = async (send: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const sb = getSupabase();
+      if (!sb) throw new Error();
+      const { data: { user } } = await sb.auth.getUser(original);
+      if (!user?.email) return setError("Sign in again to verify your email.");
+      if (send) {
+        const result = await requestEmailCode(sb.auth, user.email);
+        if (result.error) return setError("Unable to send a code. Wait a minute and try again.");
+        setCode("");
+        setSent(true);
+        return;
+      }
+      const result = await verifyEmailCode(sb.auth, user.email, code);
+      if (result.error || result.user?.id !== user.id) return setError(result.error || "Sign in again.");
+      const session = (await sb.auth.getSession()).data.session;
+      if (!session || session.user.id !== user.id) throw new Error();
+      onVerified(session.access_token);
+    } catch { setError("We couldn't verify your email. Try again."); }
+    finally { setBusy(false); }
+  };
+  return <div className="mt-3 rounded-[20px] border border-line p-4">
+    <p className="text-body">{sent ? "Enter the six-digit code we sent to your email." : "Confirm your email to protect your payout details."}</p>
+    {sent && <>
+      <input className="mt-3 w-full rounded-[16px] border border-line bg-transparent p-3 text-body" aria-label="Email verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
+      <Button className="mt-3 w-full" disabled={busy || code.length !== 6} onClick={() => void confirm(false)}>Verify and continue</Button>
+    </>}
+    <Button variant="tinted" className="mt-3 w-full" disabled={busy} onClick={() => void confirm(true)}>{sent ? "Resend code" : "Send email code"}</Button>
+    {error && <p role="alert" className="mt-2 text-subhead">{error}</p>}
+  </div>;
 }

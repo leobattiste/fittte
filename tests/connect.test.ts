@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
@@ -12,7 +12,7 @@ function fixture(options: { dueFields?: string[]; user?: boolean; partner?: bool
     charges_enabled: true, details_submitted: true, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+  const accountV2 = { defaults: { responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
     summary: { minimum_deadline: { status: "past_due" } },
     entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
@@ -45,7 +45,7 @@ function fixture(options: { dueFields?: string[]; user?: boolean; partner?: bool
     throw new Error(`Unexpected RPC ${name}`);
   } };
   const service = createConnectService({
-    configuration: () => ({ configured: options.configured ?? true, livemode: false, publishableKey: "pk_test_example", error: "internal configuration detail" }),
+    configuration: () => ({ configured: options.configured ?? true, livemode: options.liveMode ?? false, publishableKey: "pk_test_example", error: "internal configuration detail" }),
     database: () => database, client: () => client,
     user: async () => options.user === false ? null : { id: "partner_id", email: "partner@example.com" }, secret: () => "test_secret", origin: () => "https://fellowsheap.example",
   });
@@ -66,9 +66,9 @@ test("payout tools need an approved partner or a started partner application", a
 
 test("applicants can connect payouts during their application and see whether the step is complete", async () => {
   const { service } = fixture({ partner: false, applicant: true });
-  assert.deepEqual(await service.applicationPayoutStatus(request()), { connected: true, complete: true, chargesEnabled: true });
+  assert.deepEqual(await service.applicationPayoutStatus(request()), { connected: true, platformManaged: false, complete: true, chargesEnabled: true });
   const none = fixture({ partner: false, applicant: true, noAccount: true });
-  assert.deepEqual(await none.service.applicationPayoutStatus(request()), { connected: false, complete: false, chargesEnabled: false });
+  assert.deepEqual(await none.service.applicationPayoutStatus(request()), { connected: false, platformManaged: true, complete: false, chargesEnabled: false });
 });
 
 test("misconfigured billing fails without exposing configuration or requesting Stripe data", async () => {
@@ -122,12 +122,12 @@ test("new account persists ownership before onboarding and is idempotent per use
   assert.equal(calls.some((c) => c.name === "v2.link"), false, "no hosted onboarding links");
 });
 
-test("new accounts use the locked configuration: Accounts v2, no dashboard, merchant + customer, Stripe fees and losses", async () => {
+test("new sandbox accounts use Fittte-managed collection", async () => {
   const { service, calls } = fixture({ noAccount: true });
   assert.deepEqual(await service.onboarding(request()), { connected: true, enabled: false });
   const params = calls.find((c) => c.name === "v2.create")?.args[0] as Record<string, any>;
   assert.equal(params.dashboard, "none");
-  assert.deepEqual(params.defaults.responsibilities, { fees_collector: "stripe", losses_collector: "stripe" });
+  assert.deepEqual(params.defaults.responsibilities, { fees_collector: "application", losses_collector: "application" });
   assert.deepEqual(Object.keys(params.configuration).sort(), ["customer", "merchant"]);
   assert.deepEqual(params.configuration.customer, {});
   assert.equal(params.configuration.merchant.capabilities.card_payments.requested, true);
@@ -225,4 +225,30 @@ test("site links request only the matching Stripe component for the owned accoun
     assert.equal(params.account, "acct_owned");
     assert.deepEqual(params.components, { [destination]: { enabled: true } });
   }
+});
+
+test("managed live accounts require recent verification before skipping Stripe authentication", async () => {
+  const {service,calls} = fixture({managed:true,liveAccount:true,liveMode:true});
+  await assert.rejects(service.accountSession(request()), {status:428});
+  const verified = (age: number, sub = "partner_id") => {
+    const req = request();
+    const claims = { sub, amr: [{ method: "otp", timestamp: Math.floor(Date.now()/1000)-age }] };
+    req.headers.set("Authorization", "Bearer test." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".test");
+    return req;
+  };
+  await assert.rejects(service.accountSession(verified(1000)), {status:428});
+  await assert.rejects(service.accountSession(verified(0,"other")), {status:428});
+  assert.equal(calls.some(c=>c.name==="session"), false);
+  await service.accountSession(verified(0));
+  const params = calls.find(c=>c.name==="session")?.args[0] as Stripe.AccountSessionCreateParams;
+  for (const item of [params.components.account_onboarding, params.components.payouts, params.components.account_management, params.components.notification_banner]) {
+    assert.equal(item?.features?.disable_stripe_user_authentication,true);
+    assert.equal(item?.features?.external_account_collection,true);
+  }
+});
+test("new live accounts assign fees and losses to Fittte", async () => {
+  const {service,calls} = fixture({noAccount:true,liveMode:true,liveAccount:true});
+  await service.onboarding(request());
+  const data = calls.find(c=>c.name==="v2.create")?.args[0] as {defaults:{responsibilities:unknown}};
+  assert.deepEqual(data.defaults.responsibilities,{fees_collector:"application",losses_collector:"application"});
 });

@@ -2,15 +2,15 @@
 
 fittte uses Stripe for booking payments (Connect, direct charges), the one-time $39 partner fee and the partner ID check.
 
-## Connect setup (locked)
+## Connect setup for new accounts
 
 | Setting | Value |
 | --- | --- |
 | API | Accounts v2 (`POST /v2/core/accounts`) |
 | Dashboard | `none`: partners use Connect embedded components inside fittte |
 | Configurations | `merchant` (card payments) and `customer` |
-| Fees | `fees_collector: stripe`: Stripe takes its processing fee from the partner's balance |
-| Losses | `losses_collector: stripe`: Stripe covers eligible negative balances |
+| Fees | `fees_collector: application` — Fittte pays processing fees |
+| Losses | `losses_collector: application` — Fittte covers unrecovered negative balances |
 | Charge type | Direct charges on the partner's account (`Stripe-Account` header) |
 | Onboarding | Embedded (`account_onboarding` component) |
 
@@ -84,4 +84,4 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 
 ## Fees partners see
 
-fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). The Pricing tab shows what a partner takes home on their minimum booking: Stripe's standard US pricing of 2.9% + 30¢ per card payment, 1.5% more for international cards, Stripe keeps its fee on refunds, and $15 per dispute. Partners pay these from their connected account (`fees_collector: stripe`).
+fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). Existing Stripe-managed accounts retain their fee deductions and Stripe authentication. For new platform-managed accounts, check the returned requirements collector before disabling Stripe authentication. Require a verified Supabase session with an OTP or TOTP check within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
