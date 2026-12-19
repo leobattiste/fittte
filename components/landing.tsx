@@ -85,7 +85,7 @@ export function Landing() {
     { title: "Legal", links: [["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"]] },
   ];
   return (
-    <div className="fellowsheap-home min-h-[100dvh] bg-cream text-forest">
+    <div className="min-h-[100dvh] bg-cream text-forest">
       
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-cream focus:p-3">Skip to content</a>
       <header className="pt-[var(--safe-top)]">

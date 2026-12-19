@@ -164,7 +164,7 @@ While a sheet is open, the toast renders inside the topmost native dialog so fee
 When a person has no photo, `toneOf(id)` in `components/ui.tsx` picks one of 14 hand-picked color pairs (ember, cherry, berry, violet, indigo, ocean, lagoon, mint, olive, caramel, sunset, slate, fern, orchid), stable per id. The pairs span warm and cool so a grid doesn't look all purple. Initials and icons on it are always white, so every pair stays dark enough for white text; check that before adding a new pair. Don't add gray placeholder squares.
 
 ### Photos
-- Photos fade in on load (`FadeImg` or the `.img-fade` class).
+- Photos fade in on load (the `.img-fade` class).
 - Post photos are 4:5. Profile photos use the profile shape: 22% rounded corners, tilted -4° (`Avatar`).
 
 ---

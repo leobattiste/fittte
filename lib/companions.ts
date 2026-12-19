@@ -143,7 +143,7 @@ export async function saveCompanion(me: CompanionPerson, input: CompanionInput):
     saveDemo([next, ...list.filter((c) => c.userId !== me.id)]); return;
   }
   const { error } = await sb.rpc("save_companion", {
-    p: { status: input.status, rate_in_person: input.rates.in_person, rate_video: null, rate_audio: null, recurring: input.recurring,
+    p: { status: input.status, rate_in_person: input.rates.in_person, recurring: input.recurring,
       availability: input.availability, city: input.city, state: input.state, lat: input.lat, lng: input.lng, radius_miles: input.radiusMiles,
       experience: input.experience, goals: input.goals, intensity: input.intensity, environments: input.environments, gender: input.gender,
       services: input.services ?? [], min_hours: input.minHours ?? 1, notice_hours: input.noticeHours ?? 1 },

@@ -121,8 +121,9 @@ interface Store extends Data {
 }
 
 const Ctx = createContext<Store | null>(null);
-const DEMO_KEY = "fellowsheap:fund:v1";
-const ONBOARD_KEY = "fellowsheap:onboarded";
+const DEMO_KEY = "fittte:demo:v1"; // preview mode only
+const ONBOARD_KEY = "fittte:onboarded";
+const OLD_ONBOARD_KEY = "fellowsheap:onboarded";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(LIVE ? emptyData : demoData);
@@ -145,6 +146,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /* ───────── Preview persistence ───────── */
   useEffect(() => {
     try {
+      if (localStorage.getItem(OLD_ONBOARD_KEY) === "1") { localStorage.setItem(ONBOARD_KEY, "1"); localStorage.removeItem(OLD_ONBOARD_KEY); }
       setOnboarded(localStorage.getItem(ONBOARD_KEY) === "1");
       if (!LIVE) {
         const raw = localStorage.getItem(DEMO_KEY);

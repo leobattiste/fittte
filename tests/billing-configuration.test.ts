@@ -41,19 +41,19 @@ test("Stripe retry parameters remain stable across repeated requests", () => {
   const one = stripeIntegrationIdentifier("a77cc9c2-c927-41bc-a300-42245b3ccdf8");
   const retry = stripeIntegrationIdentifier("a77cc9c2-c927-41bc-a300-42245b3ccdf8");
   assert.equal(one, retry);
-  assert.match(one, /^fellowsheap-checkout-[a-z]{8}$/);
+  assert.match(one, /^fittte-checkout-[a-z]{8}$/);
   assert.notEqual(one, stripeIntegrationIdentifier("5e7c643e-d66e-4e99-9f0d-a5637fffc9a4"));
 });
 
 test("return URLs use the configured origin and reject insecure deployment URLs", () => {
   const original = process.env.NEXT_PUBLIC_SITE_URL;
   try {
-    process.env.NEXT_PUBLIC_SITE_URL = "https://fellowsheap.example/some/path";
-    assert.equal(origin(new Request("https://untrusted.example/api/stripe/checkout")), "https://fellowsheap.example");
+    process.env.NEXT_PUBLIC_SITE_URL = "https://fittte.example/some/path";
+    assert.equal(origin(new Request("https://untrusted.example/api/stripe/checkout")), "https://fittte.example");
     process.env.NEXT_PUBLIC_SITE_URL = "http://untrusted.example";
-    assert.throws(() => origin(new Request("https://fellowsheap.example")));
+    assert.throws(() => origin(new Request("https://fittte.example")));
     process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
-    assert.equal(origin(new Request("https://fellowsheap.example")), "http://localhost:3000");
+    assert.equal(origin(new Request("https://fittte.example")), "http://localhost:3000");
   } finally {
     if (original === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
     else process.env.NEXT_PUBLIC_SITE_URL = original;

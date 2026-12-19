@@ -33,7 +33,7 @@ const toBooking = (r: Row): Booking => {
 export const totalFor = (rateCents: number, hours: number) => Math.max(Math.round(rateCents * Math.max(hours, 0.5)), 500);
 
 /* ---------- preview (demo) storage ---------- */
-const KEY = "racs:bookings:v2";
+const KEY = "fittte:bookings:v2"; // preview mode only
 type DemoBooking = Booking & { me: "client" | "partner" };
 const load = (): DemoBooking[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]") as DemoBooking[]; } catch { return []; } };
 const store = (b: DemoBooking[]) => { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* ignore */ } };

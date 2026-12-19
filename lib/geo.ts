@@ -14,13 +14,3 @@ export const STATE_CODES: Record<string, string> = {
 };
 export const stateCode = (s: string | null | undefined) => (s ? STATE_CODES[s] ?? s : null);
 
-/** Map style: Geoapify when a browser key is set, otherwise OpenStreetMap raster tiles (fine for testing, not for production traffic). */
-export function mapStyle(): string | object {
-  const key = process.env.NEXT_PUBLIC_GEOAPIFY_KEY;
-  if (key) return `https://maps.geoapify.com/v1/styles/positron/style.json?apiKey=${key}`;
-  return {
-    version: 8,
-    sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap contributors" } },
-    layers: [{ id: "osm", type: "raster", source: "osm" }],
-  };
-}

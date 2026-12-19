@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
-const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
+const request = () => new Request("https://fittte.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
 function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
@@ -47,7 +47,7 @@ function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boole
   const service = createConnectService({
     configuration: () => ({ configured: options.configured ?? true, livemode: options.liveMode ?? false, publishableKey: "pk_test_example", error: "internal configuration detail" }),
     database: () => database, client: () => client,
-    user: async () => options.user === false ? null : { id: "partner_id", email: "partner@example.com" }, secret: () => "test_secret", origin: () => "https://fellowsheap.example",
+    user: async () => options.user === false ? null : { id: "partner_id", email: "partner@example.com" }, secret: () => "test_secret", origin: () => "https://fittte.example",
   });
   return { service, calls };
 }
@@ -136,7 +136,7 @@ test("new sandbox accounts use Fittte-managed collection", async () => {
   assert.equal(params.identity.country, "US");
   assert.equal(params.identity.entity_type, "individual");
   assert.equal(params.configuration.merchant.mcc, "7999");
-  assert.equal(params.defaults.profile.business_url, "https://fellowsheap.example/@partner_id");
+  assert.equal(params.defaults.profile.business_url, "https://fittte.example/@partner_id");
   assert.match(params.defaults.profile.product_description, /fitness companionship/);
   assert.equal("type" in params, false, "never the v1 type parameter");
   const order = calls.map((c) => c.name);
