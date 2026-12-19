@@ -87,12 +87,12 @@ export default function PayoutsPage() {
             {!preview && !summary.configured ? (
               <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren't available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
             ) : !summary.connected && !preview ? (
-              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Set up your bank payouts</h2><p className="mt-2 text-subhead text-charcoal-60">Stripe will ask for a few details about you and your bank so clients can pay you. You stay on fittte the whole time.</p><Button className="mt-4 w-full" disabled={settingUp} onClick={() => void setup()}>{settingUp ? "Starting…" : "Set up payments"}</Button></div>
+              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Set up direct deposit</h2><p className="mt-2 text-subhead text-charcoal-60">Receive your earnings in your bank account. You can sign up as an individual without registering a company.</p><Button className="mt-4 w-full" disabled={settingUp} onClick={() => void setup()}>{settingUp ? "Starting…" : "Get started"}</Button></div>
             ) : (
               <>
                 <section className="rounded-[20px] border border-line p-4">
                   <h2 className="text-title3 font-semibold">{preview ? "Example balance" : accountStatus[summary.status]}</h2>
-                  {!preview && !summary.payoutsEnabled && <p className="mt-2 text-subhead text-charcoal-60">{summary.requirementsDue ? "Stripe needs more information before you can receive bank payouts. Complete the steps below." : "Stripe is reviewing your account. Bank payouts will be available when verification is complete."}</p>}
+                  {!preview && !summary.payoutsEnabled && <p className="mt-2 text-subhead text-charcoal-60">{!summary.bank ? "Add your bank account below to receive direct deposits." : summary.requirementsDue ? "Stripe needs more information before you can receive bank payouts. Complete the steps below." : "Stripe is reviewing your account. Bank payouts will be available when verification is complete."}</p>}
                   <dl className="mt-4 grid grid-cols-2 gap-4">
                     <div><dt className="text-charcoal-60 text-headline">Available</dt><dd className="mt-1 text-title1 font-bold tabular-nums text-money">{formatMoney(summary.balance.availableCents, summary.currency)}</dd></div>
                     <div><dt className="text-charcoal-60 text-headline">Pending</dt><dd className="mt-1 text-title1 font-semibold tabular-nums">{formatMoney(summary.balance.pendingCents, summary.currency)}</dd></div>

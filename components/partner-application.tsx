@@ -370,7 +370,7 @@ export function PartnerApplication() {
       {/* 7. Payout information */}
       <TabPanel id="apply" value="payouts" selected={tab}>
         <div className="px-4">
-          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Clients pay you directly through Stripe, our payments partner. Stripe asks for your legal name, the last 4 digits of your SSN and a bank account, then sends your earnings to your bank.</p>
+          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Your earnings go directly to your bank account. You can get paid as an individual without registering a company.</p>
           {!payoutOpen && payoutError ? (
             <div role="alert" className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-body">{payoutError}</p>
@@ -380,15 +380,15 @@ export function PartnerApplication() {
             <p role="status" className="mt-4 text-subhead text-charcoal-60">Checking payout status…</p>
           ) : payouts?.complete && !payoutOpen ? (
             <div className="mt-4 rounded-[20px] border border-line p-4">
-              <p className="text-headline">Payout account connected</p>
+              <p className="text-headline">Bank account connected</p>
               <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Payouts.</p>
               {!preview && <Button variant="tinted" className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>Review details</Button>}
             </div>
           ) : !payoutOpen && (
             <div className="mt-4 rounded-[20px] border border-line p-4">
-              <p className="text-headline">{payouts?.connected ? "Finish your payout setup" : "Connect your payout account"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? (payouts.platformManaged ? "Finish entering your details here on Fittte." : "Stripe may open a separate window to verify your account.") : "Set up payouts securely here on Fittte."}</p>
-              <Button className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>{busy === "payouts" ? "Opening…" : payouts?.connected ? "Continue setup" : "Set up payouts"}</Button>
+              <p className="text-headline">{payouts?.connected ? "Finish setting up direct deposit" : "Set up direct deposit"}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? (payouts.platformManaged ? "Confirm your personal information and bank details." : "Stripe may open a separate window to verify your account.") : "Have your routing and account numbers ready. Stripe may also ask for the last four digits of your SSN."}</p>
+              <Button className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>{busy === "payouts" ? "Opening…" : payouts?.connected ? "Continue setup" : "Get started"}</Button>
             </div>
           )}
         </div>

@@ -16,6 +16,7 @@ const destinations = { notification_banner: ConnectNotificationBanner, account_m
 
 export function StripePayouts({ userId, onboarding, onExit, destination }: { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void }) {
   const [challenge, setChallenge] = useState(false);
+  const [excludedFields, setExcludedFields] = useState<string[]>([]);
   const [needsSetup, setNeedsSetup] = useState(onboarding);
   const Direct = destination ? destinations[destination] : null;
   const [instance, setInstance] = useState<StripeConnectInstance | null>(null);
@@ -42,10 +43,11 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: { des
       if (!res.ok || typeof body.clientSecret !== "string" || typeof body.publishableKey !== "string") {
         throw new Error(body.error ?? "We couldn't open the secure payout tools. Please try again.");
       }
-      return body as { onboarding?: boolean; clientSecret: string; publishableKey: string };
+      return body as { excludedFields?: string[]; onboarding?: boolean; clientSecret: string; publishableKey: string };
     };
     createSession().then((first) => {
       if (canceled) return;
+      setExcludedFields(first.excludedFields ?? []);
       setNeedsSetup(first.onboarding ?? onboarding);
       let initialSecret: string | null = first.clientSecret;
       current = loadConnectAndInitialize({
@@ -55,7 +57,7 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: { des
           if (initialSecret) { const secret = initialSecret; initialSecret = null; return secret; }
           try {
             const next = await createSession();
-            if (next.onboarding !== first.onboarding) {
+            if (next.onboarding !== first.onboarding || JSON.stringify(next.excludedFields) !== JSON.stringify(first.excludedFields)) {
               if (!canceled) setAttempt(n => n + 1);
               throw new Error("Payout status changed. Refreshing…");
             }
@@ -87,9 +89,9 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: { des
 
   return (
     <section className="mt-7">
-      {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up payments" : "Manage your money"}</h2>
+      {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up direct deposit" : "Manage your money"}</h2>
       <p className="mt-1 text-subhead text-charcoal-60">{needsSetup
-        ? "Stripe needs a few details about you and your bank before clients can pay you. It only takes a few minutes."
+        ? "Confirm your personal information, add your bank account, then review and accept the terms. Stripe securely collects your bank details and may ask for proof of identity."
         : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
       {challenge ? <PayoutVerification key={userId} userId={userId} onVerified={() => {
         setChallenge(false);
@@ -109,7 +111,13 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: { des
       ) : (
         <ConnectComponentsProvider connectInstance={instance}>
           {Direct ? <Direct onLoadError={loadError} /> : needsSetup ? (
-            <div className="mt-4"><ConnectAccountOnboarding onExit={onExit} onLoadError={loadError} /></div>
+            <div className="mt-4"><ConnectAccountOnboarding
+              collectionOptions={{
+                fields: "currently_due",
+                futureRequirements: "omit",
+                ...(excludedFields.length ? { requirements: { exclude: excludedFields } } : {}),
+              }}
+              onExit={onExit} onLoadError={loadError} /></div>
           ) : (<>
             <div className="mt-3"><ConnectNotificationBanner onLoadError={loadError} /></div>
             <div className="mb-4 mt-3 grid grid-cols-3 gap-2">

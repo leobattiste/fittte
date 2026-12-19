@@ -42,8 +42,9 @@ export interface ChargeReadiness {
   requirementsDue: boolean;
   status: "restricted" | "pending" | "ready";
 }
-interface Snapshot extends ChargeReadiness { closed: boolean; platformManaged: boolean; account: Stripe.Account }
+interface Snapshot extends ChargeReadiness { excludedFields: string[]; closed: boolean; platformManaged: boolean; account: Stripe.Account }
 
+const SERVICE_DESCRIPTION = "In-person fitness companionship and workout accountability booked through Fittte";
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
 const availableBank = (account: Stripe.Account) => account.external_accounts?.data.find((item): item is Stripe.BankAccount =>
@@ -103,10 +104,23 @@ export function createConnectService(deps: Dependencies) {
       return entry.description !== "configuration.customer.shipping.address.country" ||
         !impacts?.length || impacts.some(item => item.configuration !== "customer" || item.capability !== "automatic_indirect_tax");
     }) : deadline === "currently_due" || deadline === "past_due";
+    // Hide only verified prefilled values. If Stripe asks for a correction, let the partner edit it.
+    const excludedFields: string[] = [];
+    const profile = accountV2.defaults?.profile;
+    const prefilled = (field: string, matches: boolean) => {
+      if (!matches || entries.some(entry => !entry.description || entry.description === field || field.startsWith(entry.description + "."))) return;
+      excludedFields.push(field);
+    };
+    if (account.business_type === "individual") {
+      prefilled("identity.entity_type", true);
+      prefilled("configuration.merchant.mcc", accountV2.configuration?.merchant?.mcc === "7999");
+      prefilled("defaults.profile.product_description", profile?.product_description === SERVICE_DESCRIPTION);
+      prefilled("defaults.profile.business_url", /^https:\/\/(?:www\.)?fittte\.com\/@[a-z0-9_-]+$/i.test(profile?.business_url ?? ""));
+    }
     const payoutsEnabled = !accountV2.closed && account.payouts_enabled && Boolean(availableBank(account));
     const restricted = cardStatus === "restricted" || Boolean(accountV2.closed);
     return {
-      closed: Boolean(accountV2.closed),
+      excludedFields, closed: Boolean(accountV2.closed),
       platformManaged: accountV2.defaults?.responsibilities?.requirements_collector === "application",
       accountId, account, livemode, chargesEnabled, payoutsEnabled, requirementsDue,
       status: restricted ? "restricted" : chargesEnabled && payoutsEnabled && !requirementsDue ? "ready" : "pending",
@@ -191,14 +205,14 @@ export function createConnectService(deps: Dependencies) {
         dashboard: ACCOUNT_CONFIG.dashboard,
         identity: { country: "US", entity_type: "individual" },
         configuration: {
-          merchant: { capabilities: { card_payments: { requested: true } } },
+          merchant: { mcc: "7999", capabilities: { card_payments: { requested: true } } },
           customer: {},
         },
         defaults: {
           currency: "usd",
           locales: ["en-US"],
           responsibilities: ACCOUNT_CONFIG.responsibilities,
-          profile: { product_description: "In-person fitness partner sessions booked on fittte", business_url: deps.origin(req) },
+          profile: { product_description: SERVICE_DESCRIPTION, business_url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
         },
         metadata: { fittte_user: ctx.user.id },
       }, { idempotencyKey: `fittte-connect-v2-none-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` });
@@ -273,7 +287,7 @@ export function createConnectService(deps: Dependencies) {
         console.error("Stripe account session rejected", { ref, param, terms });
         throw new ConnectError("Stripe couldn't open the payout form. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".", 502);
       });
-      return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey, onboarding: !direct && setup };
+      return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey, onboarding: !direct && setup, excludedFields: !direct && setup ? account.excludedFields : [] };
     },
   };
 }

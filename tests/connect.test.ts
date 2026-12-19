@@ -4,15 +4,15 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
-    id: "acct_owned", object: "account", payouts_enabled: options.payoutsEnabled ?? true,
+    id: "acct_owned", object: "account", business_type: options.prefilled ? "individual" : undefined, payouts_enabled: options.payoutsEnabled ?? true,
     charges_enabled: true, details_submitted: true, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: options.bankStatus ?? "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { closed: options.closed ?? false, defaults: { responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+  const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "In-person fitness companionship and workout accountability booked through Fittte", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7999" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
     summary: { minimum_deadline: { status: "past_due" } },
     entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
@@ -133,6 +133,10 @@ test("new sandbox accounts use Fittte-managed collection", async () => {
   assert.equal(params.configuration.merchant.capabilities.card_payments.requested, true);
   assert.equal(params.contact_email, "partner@example.com");
   assert.equal(params.identity.country, "US");
+  assert.equal(params.identity.entity_type, "individual");
+  assert.equal(params.configuration.merchant.mcc, "7999");
+  assert.equal(params.defaults.profile.business_url, "https://fellowsheap.example/@partner_id");
+  assert.match(params.defaults.profile.product_description, /fitness companionship/);
   assert.equal("type" in params, false, "never the v1 type parameter");
   const order = calls.map((c) => c.name);
   assert.ok(order.indexOf("server_set_payout_account") > order.indexOf("v2.create"), "ownership saved after create");
@@ -280,4 +284,16 @@ test("closed accounts cannot open sessions or silently re-register", async () =>
   await assert.rejects(service.onboarding(request()), { status: 410 });
   await assert.rejects(service.accountSession(request()), { status: 410 });
   assert.equal(calls.some(c => c.name === "v2.create" || c.name === "session"), false);
+});
+
+test("individual onboarding hides only matching prefilled fields", async () => {
+  const req = new Request("https://example.com/api/stripe/account-session?view=onboarding");
+  const result = await fixture({ prefilled: true }).service.accountSession(req);
+  assert.deepEqual(result.excludedFields, ["identity.entity_type", "configuration.merchant.mcc", "defaults.profile.product_description", "defaults.profile.business_url"]);
+  assert.deepEqual((await fixture().service.accountSession(req)).excludedFields, []);
+});
+
+test("Stripe corrections and required identity information remain editable", async () => {
+  const { service } = fixture({ prefilled: true, dueFields: ["identity.entity_type", "configuration.merchant.mcc", "defaults.profile.business_url", "identity.individual.id_numbers.us_ssn"] });
+  assert.deepEqual((await service.accountSession(request())).excludedFields, ["defaults.profile.product_description"]);
 });
