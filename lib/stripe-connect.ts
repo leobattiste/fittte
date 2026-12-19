@@ -253,6 +253,45 @@ export function createConnectService(deps: Dependencies) {
         ...(bank ? { bank: { bankName: bank.bank_name ?? "Bank account", last4: bank.last4 } } : {}),
       };
     },
+    async directDeposit(req: Request) {
+      const ctx = await context(req);
+      const snapshot = await requireAccount(ctx);
+      const a = snapshot.account;
+      const eligible = snapshot.platformManaged && a.country === "US" && a.business_type === "individual" &&
+        !a.details_submitted && a.external_accounts?.data.length === 0 && !a.tos_acceptance?.date;
+      if (!eligible) {
+        if (req.method === "GET") return { custom: false };
+        throw new ConnectError("Your payout details changed. Reopen setup to continue.", 409);
+      }
+      if (!recentVerification(req, ctx.user.id)) throw new ConnectError("Confirm your email to continue.", 428);
+      if (!ctx.config.publishableKey || !ctx.user.email) throw new ConnectError("Sign in again to continue.", 401);
+      const due = [...(a.requirements?.currently_due ?? []), ...(a.requirements?.past_due ?? [])];
+      const support = due.includes("business_profile.support_phone");
+      const ssn = due.includes("individual.ssn_last_4") || due.includes("individual.id_number");
+      if (req.method === "GET") return { custom: true, key: ctx.config.publishableKey, email: ctx.user.email, support, ssn };
+      const body = await req.json().catch(() => null);
+      if (!body || body.accepted !== true || typeof body.identity !== "string" || !/^ct_[a-zA-Z0-9]{8,100}$/.test(body.identity)
+        || typeof body.bank !== "string" || !/^btok_[a-zA-Z0-9]{8,100}$/.test(body.bank)
+        || Object.keys(body).some(k => !["identity","bank","accepted","support"].includes(k))
+        || (support && (typeof body.support !== "string" || !/^\+1\d{10}$/.test(body.support)))) {
+        throw new ConnectError("Check your information and confirm the agreement.", 400);
+      }
+      // The v1 token endpoint maps updates onto the existing v2 account. Never accept an account ID from the browser.
+      try {
+        await ctx.client.accounts.update(snapshot.accountId, {
+          account_token: body.identity, external_account: body.bank,
+          ...(support ? { business_profile: { support_phone: body.support } } : {}),
+        }, { idempotencyKey: "deposit-" + snapshot.accountId + "-" + body.bank });
+      } catch (err) {
+        const error = err as { type?: string; param?: string };
+        if (error.type === "StripeInvalidRequestError" || error.type === "StripeCardError") {
+          throw new ConnectError(error.param?.includes("external_account") ? "Check your bank details or continue with secure verification." : "We couldn't verify these details. Check them or continue with secure verification.", 422);
+        }
+        throw new ConnectError("We couldn't confirm your submission. Reopen setup to check its status.", 503);
+      }
+      const updated = await requireAccount(ctx);
+      return { complete: Boolean(availableBank(updated.account)) && !updated.requirementsDue && updated.status !== "restricted" };
+    },
     async accountSession(req: Request) {
       const ctx = await context(req);
       if (!ctx.config.publishableKey) throw new ConnectError("Payout tools are not configured yet.");

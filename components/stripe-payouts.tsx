@@ -5,6 +5,7 @@ import { loadConnectAndInitialize, type StripeConnectInstance } from "@stripe/co
 import { ConnectBalances, ConnectDocuments, ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
 import { getSupabase } from "@/lib/supabase";
 import { requestEmailCode, verifyEmailCode } from "@/lib/email-codes";
+import { DirectDeposit, type Prefill } from "./direct-deposit";
 import { Button, Skeleton } from "./ui";
 
 /**
@@ -14,7 +15,13 @@ import { Button, Skeleton } from "./ui";
  */
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
-export function StripePayouts({ userId, onboarding, onExit, destination }: { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void }) {
+type Props = { prefill?: Prefill; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
+export function StripePayouts(props: Props) {
+  const [fallback, setFallback] = useState(false);
+  if (props.onboarding && !props.destination && !fallback) return <DirectDeposit key={props.userId} userId={props.userId} prefill={props.prefill} verify={done => <PayoutVerification userId={props.userId} onVerified={done} />} onExit={props.onExit} fallback={() => setFallback(true)} />;
+  return <EmbeddedTools {...props} />;
+}
+function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {
   const [challenge, setChallenge] = useState(false);
   const [excludedFields, setExcludedFields] = useState<string[]>([]);
   const [needsSetup, setNeedsSetup] = useState(onboarding);

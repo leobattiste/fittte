@@ -394,7 +394,7 @@ export function PartnerApplication() {
         </div>
         {payoutOpen && (
           <div className="px-4">
-            <StripePayouts userId={me.id} onboarding onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
+            <StripePayouts userId={me.id} prefill={draft.personal} onboarding onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
             <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Done</Button>
           </div>
         )}

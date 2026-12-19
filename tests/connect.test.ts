@@ -4,12 +4,12 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
     id: "acct_owned", object: "account", business_type: options.prefilled ? "individual" : undefined, payouts_enabled: options.payoutsEnabled ?? true,
-    charges_enabled: true, details_submitted: true, requirements: { currently_due: [], past_due: [], pending_verification: [] },
+    charges_enabled: true, country: "US", details_submitted: !options.fresh, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: options.bankStatus ?? "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
   const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "In-person fitness companionship and workout accountability booked through Fittte", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7999" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
@@ -18,7 +18,7 @@ function fixture(options: { prefilled?: boolean; closed?: boolean; bankStatus?: 
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
   } : {} };
   const client = {
-    accounts: { retrieve: async (...args: unknown[]) => { call("accounts.retrieve", ...args); return account; }, createLoginLink: async (...args: unknown[]) => { call("login", ...args); return { url: "https://connect.stripe.com/login/test" }; } },
+    accounts: { update: async (...args: unknown[]) => { call("update", ...args); return account; }, retrieve: async (...args: unknown[]) => { call("accounts.retrieve", ...args); return account; }, createLoginLink: async (...args: unknown[]) => { call("login", ...args); return { url: "https://connect.stripe.com/login/test" }; } },
     v2: { core: {
       accounts: {
         retrieve: async (...args: unknown[]) => { call("v2.retrieve", ...args); if (options.v2Missing) throw { code: "resource_missing" }; return accountV2; },
@@ -319,4 +319,31 @@ test("dedicated withdrawal page preserves email verification and payout controls
   await service.accountSession(req);
   const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
   assert.deepEqual(params.components, { payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true, external_account_collection: true, disable_stripe_user_authentication: true } } });
+});
+
+const fresh = { managed: true, prefilled: true, bank: false, fresh: true };
+const tokens = { identity: "ct_testabc123", bank: "btok_testabc123", accepted: true };
+function deposit(body?: object, age = 0) {
+  const claims = {sub:"partner_id",amr:[{method:"otp",timestamp:Math.floor(Date.now()/1000)-age}]};
+  return new Request("https://example.com/api/stripe/direct-deposit", { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers:{authorization:"Bearer test."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".test"} });
+}
+test("API setup accepts only tokens for the authenticated partner and rechecks readiness", async () => {
+  const {service,calls} = fixture(fresh);
+  assert.equal((await service.directDeposit(deposit()) as {custom:boolean}).custom,true);
+  assert.deepEqual(await service.directDeposit(deposit(tokens)),{complete:false});
+  assert.deepEqual(calls.find(c=>c.name==="update")?.args,["acct_owned",{account_token:tokens.identity,external_account:tokens.bank},{idempotencyKey:"deposit-acct_owned-"+tokens.bank}]);
+});
+test("setup refuses raw details, account overrides, stale codes and missing consent", async () => {
+  const {service,calls}=fixture(fresh);
+  for (const input of [{...tokens,account:"acct_other"},{...tokens,bank:"000000000"},{...tokens,accepted:false},{...tokens,ssn:"0000"}]) await assert.rejects(service.directDeposit(deposit(input)),{status:400});
+  await assert.rejects(service.directDeposit(deposit(tokens,1000)),{status:428});
+  assert.ok(!calls.some(c=>c.name==="update"));
+});
+test("existing bank, submitted and Stripe-managed accounts cannot be overwritten",async()=>{
+  for (const change of [{bank:true},{fresh:false},{managed:false}]) {
+    const {service,calls}=fixture({...fresh,...change});
+    assert.deepEqual(await service.directDeposit(deposit()),{custom:false});
+    await assert.rejects(service.directDeposit(deposit(tokens)),{status:409});
+    assert.ok(!calls.some(c=>c.name==="update"));
+  }
 });
