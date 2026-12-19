@@ -83,7 +83,14 @@ export function createConnectService(deps: Dependencies) {
     const cardStatus = accountV2.configuration?.merchant?.capabilities?.card_payments?.status;
     const chargesEnabled = !accountV2.closed && cardStatus === "active";
     const deadline = accountV2.requirements?.summary?.minimum_deadline?.status;
-    const requirementsDue = deadline === "currently_due" || deadline === "past_due";
+    const entries = accountV2.requirements?.entries ?? [];
+    const due = entries.filter(entry => ["currently_due", "past_due"].includes(entry.minimum_deadline?.status ?? ""));
+    // Legacy accounts also requested customer tax. Ignore only the unrelated shipping field.
+    const requirementsDue = due.length ? due.some(entry => {
+      const impacts = entry.impact?.restricts_capabilities;
+      return entry.description !== "configuration.customer.shipping.address.country" ||
+        !impacts?.length || impacts.some(item => item.configuration !== "customer" || item.capability !== "automatic_indirect_tax");
+    }) : deadline === "currently_due" || deadline === "past_due";
     const payoutsEnabled = !accountV2.closed && account.payouts_enabled && Boolean(availableBank(account));
     const restricted = cardStatus === "restricted" || Boolean(accountV2.closed);
     return {
@@ -171,7 +178,7 @@ export function createConnectService(deps: Dependencies) {
         identity: { country: "US", entity_type: "individual" },
         configuration: {
           merchant: { capabilities: { card_payments: { requested: true } } },
-          customer: { capabilities: { automatic_indirect_tax: { requested: true } } },
+          customer: {},
         },
         defaults: {
           currency: "usd",
@@ -223,9 +230,10 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       if (!ctx.config.publishableKey) throw new ConnectError("Payout tools are not configured yet.");
       const account = await requireAccount(ctx);
+      const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled;
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
-        components: {
+        components: setup ? { account_onboarding: { enabled: true, features: { external_account_collection: true } } } : {
           account_onboarding: { enabled: true, features: { external_account_collection: true } },
           notification_banner: { enabled: true, features: { external_account_collection: true } },
           account_management: { enabled: true, features: { external_account_collection: true } },
@@ -251,6 +259,11 @@ export const connectService = service;
 /** Deliberately omit Stripe/SQL exception details, which may contain sensitive account information. */
 export function connectErrorResponse(error: unknown) {
   const known = error instanceof ConnectError;
+  if (!known) {
+    const e = error as { code?: string; requestId?: string; type?: string };
+    const safe = (value: unknown) => typeof value === "string" && /^[a-zA-Z0-9_]{1,80}$/.test(value) ? value : undefined;
+    console.error("Stripe Connect request failed", { code: safe(e?.code), type: safe(e?.type), requestId: safe(e?.requestId) });
+  }
   const response = json({ error: known ? error.message : "We couldn't load your payout account. Try again." }, known ? error.status : 503);
   response.headers.set("Cache-Control", "no-store");
   return response;

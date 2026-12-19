@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { ConnectError, createConnectService } from "../lib/stripe-connect";
 
 const request = () => new Request("https://fellowsheap.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
-function fixture(options: { user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
+function fixture(options: { dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
   const account = {
@@ -12,7 +12,11 @@ function fixture(options: { user?: boolean; partner?: boolean; applicant?: boole
     charges_enabled: true, details_submitted: true, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: {} };
+  const accountV2 = { id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+    summary: { minimum_deadline: { status: "past_due" } },
+    entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
+      impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
+  } : {} };
   const client = {
     accounts: { retrieve: async (...args: unknown[]) => { call("accounts.retrieve", ...args); return account; }, createLoginLink: async (...args: unknown[]) => { call("login", ...args); return { url: "https://connect.stripe.com/login/test" }; } },
     v2: { core: {
@@ -125,6 +129,7 @@ test("new accounts use the locked configuration: Accounts v2, no dashboard, merc
   assert.equal(params.dashboard, "none");
   assert.deepEqual(params.defaults.responsibilities, { fees_collector: "stripe", losses_collector: "stripe" });
   assert.deepEqual(Object.keys(params.configuration).sort(), ["customer", "merchant"]);
+  assert.deepEqual(params.configuration.customer, {});
   assert.equal(params.configuration.merchant.capabilities.card_payments.requested, true);
   assert.equal(params.contact_email, "partner@example.com");
   assert.equal(params.identity.country, "US");
@@ -195,4 +200,19 @@ test("onboarding return summary refreshes cached card readiness even if webhook 
   assert.deepEqual(persisted?.args[0], {
     p_secret: "test_secret", p_user: "partner_id", p_account: "acct_owned", p_enabled: true, p_livemode: false,
   });
+});
+
+test("setup requests only the onboarding component even for existing accounts", async () => {
+  const { service, calls } = fixture();
+  await service.accountSession(new Request("https://example.com/api/stripe/account-session?view=onboarding"));
+  const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
+  assert.deepEqual(Object.keys(params.components), ["account_onboarding"]);
+});
+
+test("legacy customer tax alone does not block onboarding, bank requirements still do", async () => {
+  const tax = "configuration.customer.shipping.address.country";
+  for (const dueFields of [[tax], [tax, "external_account"]]) {
+    const { service } = fixture({ dueFields });
+    assert.equal((await service.applicationPayoutStatus(request())).complete, dueFields.length === 1);
+  }
 });

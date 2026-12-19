@@ -22,7 +22,7 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
     setInstance(null);
     setError(null);
     const createSession = async () => {
-      const res = await fetch("/api/stripe/account-session", {
+      const res = await fetch(onboarding ? "/api/stripe/account-session?view=onboarding" : "/api/stripe/account-session", {
         method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
       });
       const body = await res.json().catch(() => ({}));
@@ -55,9 +55,14 @@ export function StripePayouts({ accessToken, onboarding, onExit }: { accessToken
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
     return () => { canceled = true; if (current) void current.logout().catch(() => {}); };
-  }, [accessToken, attempt]);
+  }, [accessToken, attempt, onboarding]);
 
-  const loadError = () => setError("The secure payout tools couldn't load. Try again.");
+  const loadError = ({ error }: { error: { type: string } }) => {
+    const type = error?.type;
+    setError(type === "authentication_error" ? "Reopen payment setup and complete Stripe sign-in." :
+      type === "api_connection_error" ? "Couldn't reach Stripe. Check your connection and retry." :
+      "Stripe couldn't load the form. Retry or open Fittte in a full browser.");
+  };
 
   return (
     <section className="mt-7">
