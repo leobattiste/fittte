@@ -162,6 +162,8 @@ export interface ApplicationState {
   feePaid: boolean;
   /** A sandbox (test) fee payment: recorded, but it never lists anyone. */
   feePaidTest: boolean;
+  /** The fee was refunded or charged back, so the profile came off Partners. */
+  feeRefunded: boolean;
   problems: string[];
 }
 
@@ -176,7 +178,7 @@ const toState = (row: Record<string, unknown> | null): ApplicationState => {
   return {
     draft, started: Boolean(row?.started), submitted: Boolean(row?.submitted),
     identity: ((row?.identity as ApplicationState["identity"]) ?? "none"), identityError: (row?.identity_error as string) ?? null,
-    feePaid: Boolean(row?.fee_paid), feePaidTest: Boolean(row?.fee_paid_test),
+    feePaid: Boolean(row?.fee_paid), feePaidTest: Boolean(row?.fee_paid_test), feeRefunded: Boolean(row?.fee_refunded),
     problems: Array.isArray(row?.problems) ? (row!.problems as string[]) : draftProblems(draft),
   };
 };
@@ -185,7 +187,7 @@ export async function loadApplication(): Promise<ApplicationState> {
   if (demo()) {
     const s = readDemo();
     const draft = normalizeDraft(s.draft);
-    return { draft, started: Boolean(s.started), submitted: Boolean(s.submitted), identity: s.identity ?? "none", identityError: null, feePaid: Boolean(s.feePaid), feePaidTest: false, problems: draftProblems(draft) };
+    return { draft, started: Boolean(s.started), submitted: Boolean(s.submitted), identity: s.identity ?? "none", identityError: null, feePaid: Boolean(s.feePaid), feePaidTest: false, feeRefunded: false, problems: draftProblems(draft) };
   }
   const { data, error } = await getSupabase()!.rpc("my_partner_application");
   if (error) throw new Error("We couldn't load your application. Check your connection and try again.");

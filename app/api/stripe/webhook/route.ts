@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { db, paymentMode, SECRET, serverKeyMode, stripe } from "@/lib/server";
 import { syncKnownPayoutAccount } from "@/lib/stripe-connect";
 import { createPaymentWebhook, dispatchPaymentEvent, dispatchThinEvent, isThinPayload, type Incoming } from "@/lib/payment-webhook";
@@ -36,6 +37,7 @@ async function verify(body: string, signature: string): Promise<Incoming> {
 
 export const POST = createPaymentWebhook({
   configured: () => serverKeyMode().ok,
+  report: (error, context) => Sentry.captureException(error, { tags: { area: "stripe-webhook", stripe_event_type: context.type }, extra: { event: context.event } }),
   verify,
   seen: async (id) => {
     const { data, error } = await db().rpc("server_event_processed", { p_secret: SECRET, p_event: id });

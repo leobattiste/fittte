@@ -96,7 +96,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
         if (confirmation.error) return setError("We couldn’t send your confirmation code. Try again shortly.");
         setCode(""); setCodeCooldown(60); setSent("confirm"); return;
       }
-      if (res.error) return setError(res.error.message === "Invalid login credentials" ? "That email and password don't match. Try again or sign in with an email code." : res.error.message);
+      if (res.error) return setError(res.error.message === "Invalid login credentials" ? "That email and password don't match. Try again, or tap Forgot password." : res.error.message);
       showToast("Signed in");
       routeAfter(res.data.user?.id, false);
     } catch { setError("Check your connection and try again."); }
@@ -170,12 +170,11 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
         </label>
 
         {mode === "in" && (
-          <button type="button" onClick={recoverAccount} disabled={busy} className="-mt-2 self-end text-body text-forest">Forgot password?</button>
+          <button type="button" onClick={recoverAccount} disabled={busy || codeCooldown > 0} className="-mt-2 self-end text-body text-forest">{codeCooldown ? `Forgot password? Try again in ${codeCooldown}s` : "Forgot password?"}</button>
         )}
         {error && <p className="text-footnote text-[#D92D20]" role="alert">{error}</p>}
 
         <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "One moment…" : mode === "up" ? "Sign up" : "Sign in"}</Button>
-        {mode === "in" && <Button type="button" variant="tinted" className="w-full" disabled={!emailOk || busy || codeCooldown > 0} onClick={sendEmailCode}>{codeCooldown ? `Send another code in ${codeCooldown}s` : "Email me a sign-in code"}</Button>}
       </form>
 
       {mode === "up" && (

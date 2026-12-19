@@ -51,6 +51,8 @@ export async function dispatchPaymentEvent(event: Stripe.Event, livemode: boolea
 }
 
 interface WebhookDependencies {
+  /** Sends unexpected failures to error monitoring (Stripe retries the event). */
+  report?: (error: unknown, context: { event: string; type: string }) => void;
   configured(): boolean;
   verify(body: string, signature: string): Promise<Incoming>;
   handle(incoming: Incoming): Promise<void>;
@@ -79,6 +81,7 @@ export function createPaymentWebhook(deps: WebhookDependencies) {
       return Response.json({ received: true });
     } catch (error) {
       const status = error instanceof PaymentError ? error.status : 500;
+      if (status >= 500) deps.report?.(error, { event: incomingId(incoming), type: incomingType(incoming) });
       return Response.json({ error: status >= 500 ? "Payment update could not be saved" : "Webhook does not match this checkout" }, { status });
     }
   };

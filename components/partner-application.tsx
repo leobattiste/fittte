@@ -662,9 +662,10 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
               <Button className="mt-3 w-full" disabled={!ready || busy !== null} onClick={onSubmit}>{busy === "submit" ? "Submitting…" : "Submit application"}</Button>
             </>)
             : (<>
+              {app.feeRefunded && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">Your application fee was refunded, so your profile was taken off Partners. Your application is still saved. Pay the fee again to relist.</p>}
               {app.feePaidTest && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">A test-mode payment was received. Test payments never list a profile; pay on the live site to go live.</p>}
               <Button className="mt-4 w-full" disabled={!ready || busy !== null} onClick={onPay}>{busy === "fee" ? "Opening…" : `Pay ${FEE} and submit`}</Button>
-              <p className="mt-2 text-footnote text-charcoal-60">Paying submits your application and lists your profile on Partners right away. The fee isn&apos;t refundable once your application is submitted. If the payment doesn&apos;t go through, your draft stays saved.</p>
+              <p className="mt-2 text-footnote text-charcoal-60">Paying submits your application and lists your profile on Partners right away. If the fee is ever refunded or charged back, your profile comes off Partners. If the payment doesn&apos;t go through, your draft stays saved.</p>
             </>)}
         </div>
       </Group>

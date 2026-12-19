@@ -13,7 +13,8 @@ const API_VERSION = "2026-11-18.endive";
 const DESTINATIONS: { name: string; payload: "snapshot" | "thin"; from: string[]; events: string[] }[] = [
   { name: "fittte platform", payload: "snapshot", from: ["@self"], events: [
     "identity.verification_session.verified", "identity.verification_session.requires_input", "identity.verification_session.canceled",
-    "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed"] },
+    "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
+    "charge.refunded", "charge.dispute.closed"] },
   { name: "fittte connected accounts", payload: "snapshot", from: ["@accounts"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded", "payment_intent.payment_failed",
     "charge.refunded", "charge.dispute.created", "payout.failed", "account.updated"] },
@@ -62,6 +63,11 @@ export async function GET(req: Request) {
       const save = await db().rpc("server_save_webhook_secret", { p_secret: SECRET, p_destination: created.id, p_name: d.name, p_host: host, p_signing_secret: signing, p_livemode: livemode });
       if (save.error) return json({ error: "Couldn't save the signing secret." }, 500);
       id = created.id; status = "created";
+    }
+    else {
+      // Keep existing destinations subscribed to the current event list.
+      try { await client.v2.core.eventDestinations.update(id, { enabled_events: d.events } as Stripe.V2.Core.EventDestinationUpdateParams); }
+      catch (e) { return json({ error: `Couldn't update ${d.name}: ${(e as Error).message.slice(0, 160)}` }, 502); }
     }
     let ping = "sent";
     try { await client.v2.core.eventDestinations.ping(id); } catch (e) { ping = `failed: ${(e as Error).message.slice(0, 120)}`; }

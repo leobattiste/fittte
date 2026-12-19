@@ -116,5 +116,27 @@ export async function handlePartnerEvent(event: Stripe.Event): Promise<boolean> 
     if (r.error) throw new Error("Couldn't record partner fee");
     return true;
   }
+  // A fully refunded application fee, or a chargeback the platform lost, takes the partner off Partners.
+  if (event.type === "charge.refunded" || event.type === "charge.dispute.closed") {
+    const charge = event.type === "charge.refunded"
+      ? event.data.object as Stripe.Charge
+      : await stripe().charges.retrieve(String((event.data.object as Stripe.Dispute).charge));
+    if (event.type === "charge.dispute.closed" && (event.data.object as Stripe.Dispute).status !== "lost") return true;
+    if (event.type === "charge.refunded" && charge.amount_refunded < charge.amount) return true;
+    const user = await feeOwner(charge);
+    if (!user) return false;
+    const r = await db().rpc("server_revoke_partner_fee", { p_secret: SECRET, p_user: user, p_livemode: event.livemode });
+    if (r.error) throw new Error("Couldn't record the refunded partner fee");
+    return true;
+  }
   return false;
+}
+
+/** The user an application-fee charge belongs to, from the charge or its PaymentIntent metadata. */
+async function feeOwner(charge: Stripe.Charge): Promise<string | null> {
+  if (charge.metadata?.kind === "partner_fee" && charge.metadata.user_id) return charge.metadata.user_id;
+  const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+  if (!pi) return null;
+  const intent = await stripe().paymentIntents.retrieve(pi);
+  return intent.metadata?.kind === "partner_fee" && intent.metadata.user_id ? intent.metadata.user_id : null;
 }

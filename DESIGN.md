@@ -205,7 +205,7 @@ Rules:
 | Notifications | Grouped Today / This week / Earlier. New items get a black border and an `alert` dot for the whole visit. |
 | Messages | Inbox / Requests text tabs. Conversation: header card (avatar, name, status line, ···), messages in a bordered card, fully rounded bubbles, a three-dot button per message. |
 | Settings (`/profile`) | Account (Edit profile, email, Change password), Partner (Become a partner, Continue partner application or Dashboard; plus Verify your identity once an application exists), plus Notifications, Privacy and Settings tabs. |
-| Sign in | Opens as a modal sheet; `/sign-in` also works as a page. Password sign-in plus an outlined "Email me a sign-in code" option. 60-second resend cooldown. |
+| Sign in | Opens as a modal sheet; `/sign-in` also works as a page. Email and password only (no "email me a code" button). "Forgot password?" emails a one-time sign-in code so you can get in and change your password in Settings; 60-second resend cooldown. |
 | 404 | Plain title, two buttons. |
 
 ---

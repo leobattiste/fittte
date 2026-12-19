@@ -10,7 +10,8 @@ import { NavBar, Button, Empty } from "@/components/ui";
 type Tab = "reports" | "applications" | "payments";
 interface AdminApplication {
   user_id: string; name: string | null; username: string | null; started_at: string | null; updated_at: string; submitted_at: string | null;
-  identity: string; identity_live: boolean; fee_paid: boolean; fee_live: boolean; fee_amount: number | null; missing: number; payouts: boolean | null; approved: boolean;
+  identity: string; identity_live: boolean; fee_paid: boolean; fee_live: boolean; fee_amount: number | null; fee_waived: boolean; fee_refunded_at: string | null;
+  missing: number; payouts: boolean | null; approved: boolean;
 }
 interface AdminPayment {
   id: string; status: string; amount_cents: number; fee_cents: number; starts_at: string; paid_at: string | null; charge_error: string | null;
@@ -28,6 +29,19 @@ export default function Admin() {
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [apps, setApps] = useState<AdminApplication[] | null>(null);
   const [payments, setPayments] = useState<AdminPayment[] | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  /** Waive an applicant's fee (lists them if their application is complete), or take a partner off Partners. */
+  const appAction = async (a: AdminApplication, action: "waive" | "unlist") => {
+    const who = a.name || "this member";
+    if (!window.confirm(action === "waive" ? `Waive the $39 fee for ${who}? They'll be listed as soon as their application is complete.` : `Take ${who} off Partners? Their application stays saved and they can pay to relist.`)) return;
+    setBusyId(a.user_id);
+    const r = action === "waive" ? await sb!.rpc("admin_waive_partner_fee", { p_user: a.user_id }) : await sb!.rpc("admin_unlist_partner", { p_user: a.user_id });
+    setBusyId(null);
+    if (r.error) return showToast(errText(r.error));
+    const d = r.data as { listed?: boolean; missing?: number } | null;
+    showToast(action === "unlist" ? "Removed from Partners" : d?.listed ? "Fee waived. They're listed." : `Fee waived. They'll be listed once ${d?.missing ?? "the remaining"} missing items are done.`);
+    void load();
+  };
   const sb = getSupabase();
 
   const load = useCallback(async () => {
@@ -66,8 +80,12 @@ export default function Admin() {
               <p className="mt-1 text-headline font-semibold"><Link className="underline-offset-4 hover:underline" href={`/@${a.username ?? a.user_id}`}>{a.name || "Member"}</Link></p>
               <p className="text-subhead">{a.approved ? "Listed partner" : a.submitted_at ? "Submitted" : a.missing ? `Draft · ${a.missing} ${a.missing === 1 ? "item" : "items"} missing` : "Draft · ready to submit"}</p>
               <p className="mt-1 text-subhead text-charcoal-60">
-                Fee {a.fee_paid ? `${usd(a.fee_amount ?? 0)} paid${a.fee_live ? "" : " (test)"}` : "unpaid"} · Payouts {a.payouts ? "ready" : a.payouts === false ? "in setup" : "not connected"} · ID {a.identity === "verified" ? (a.identity_live ? "verified" : "verified (test)") : a.identity}
+                Fee {a.fee_waived ? "waived" : a.fee_paid ? `${usd(a.fee_amount ?? 0)} paid${a.fee_live ? "" : " (test)"}` : a.fee_refunded_at ? "refunded" : "unpaid"} · Payouts {a.payouts ? "ready" : a.payouts === false ? "in setup" : "not connected"} · ID {a.identity === "verified" ? (a.identity_live ? "verified" : "verified (test)") : a.identity}
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {!a.approved && <Button variant="tinted" disabled={busyId === a.user_id} onClick={() => void appAction(a, "waive")}>{a.missing ? "Waive fee" : "Waive fee and list"}</Button>}
+                {a.approved && <Button variant="tinted" disabled={busyId === a.user_id} onClick={() => void appAction(a, "unlist")}>Remove from Partners</Button>}
+              </div>
             </article>
           ))}
         </div>
