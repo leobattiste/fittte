@@ -56,7 +56,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
 
   useEffect(() => {
-    if (hydrated && !onboarded && path !== "/" && path !== "/welcome" && path !== "/sign-in" && path !== "/reset-password" && !path.startsWith("/legal") && !path.startsWith("/service/") && !path.startsWith("/partners") && !path.startsWith("/u/")) router.replace("/welcome");
+    if (hydrated && !onboarded && !path.startsWith("/dashboard/payouts/") && path !== "/" && path !== "/welcome" && path !== "/sign-in" && path !== "/reset-password" && !path.startsWith("/legal") && !path.startsWith("/service/") && !path.startsWith("/partners") && !path.startsWith("/u/")) router.replace("/welcome");
   }, [hydrated, onboarded, path, router]);
 
   const [menu, setMenu] = useState(false);
@@ -80,7 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { setAuth(null); }, [path]);
   useEffect(() => { if (signedIn) setAuth(null); }, [signedIn]);
   useEffect(() => {
-    if (hydrated && !loading && !signedIn && PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace("/sign-in");
+    if (hydrated && !loading && !signedIn && PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace(path.startsWith("/dashboard/payouts/") ? `/sign-in?next=${encodeURIComponent(path)}` : "/sign-in");
   }, [hydrated, loading, signedIn, path, router]); // eslint-disable-line react-hooks/exhaustive-deps
   const iconBtn = "relative grid h-[46px] w-[46px] place-items-center rounded-full text-forest";
 
