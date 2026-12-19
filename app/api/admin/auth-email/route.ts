@@ -11,8 +11,10 @@ const PROJECT = "rizfgfptsdeihozgwgee";
 
 export async function GET(req: Request) {
   if (!new URL(req.url).host.endsWith(".vercel.app")) return json({ error: "Not found." }, 404);
-  const token = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!token) return json({ error: "SUPABASE_ACCESS_TOKEN isn't set for this deployment." }, 503);
+  // Supabase personal access tokens start with sbp_; prefer whichever variable holds one.
+  const candidates = [process.env.SECRET_TOKEN, process.env.SUPABASE_ACCESS_TOKEN].filter((t): t is string => Boolean(t?.trim()));
+  const token = candidates.find((t) => t.startsWith("sbp_")) ?? candidates[0];
+  if (!token) return json({ error: "No Supabase access token is set for this deployment." }, 503);
   const endpoint = `https://api.supabase.com/v1/projects/${PROJECT}/config/auth`;
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const from = process.env.AUTH_EMAIL_FROM?.trim();
