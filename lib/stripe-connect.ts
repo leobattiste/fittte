@@ -214,7 +214,12 @@ export function createConnectService(deps: Dependencies) {
         dashboard: ACCOUNT_CONFIG.dashboard,
         identity: { country: "US", entity_type: "individual" },
         configuration: {
-          merchant: { mcc: "7999", capabilities: { card_payments: { requested: true } } },
+          merchant: {
+            mcc: "7999", capabilities: { card_payments: { requested: true } },
+            // Prefilled so onboarding doesn't ask for them: clients see fittte on statements and contact fittte support.
+            statement_descriptor: { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" },
+            support: { email: "support@fittte.com", url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
+          },
           customer: {},
         },
         defaults: {

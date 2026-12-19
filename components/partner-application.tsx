@@ -384,7 +384,6 @@ export function PartnerApplication() {
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">Bank account connected</p>
               <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Earnings.</p>
-              {!preview && <Button variant="tinted" className="mt-3" onClick={() => setPayoutOpen(true)} disabled={busy !== null}>Review details</Button>}
             </div>
           ) : preview ? (
             <Button className="mt-4 w-full" onClick={async () => { await connectPayouts(); setPayouts({ connected:true, complete:true }); }}>Simulate bank connection</Button>
