@@ -136,6 +136,8 @@ test("new sandbox accounts are Stripe-managed Express accounts with fittte prici
   assert.equal(params.identity.country, "US");
   assert.equal(params.identity.entity_type, "individual");
   assert.equal(params.configuration.merchant.mcc, "7999");
+  assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" });
+  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", url: "https://fittte.example/@partner_id" });
   assert.equal(params.defaults.profile.business_url, "https://fittte.example/@partner_id");
   assert.match(params.defaults.profile.product_description, /fitness companionship/);
   assert.equal("type" in params, false, "never the v1 type parameter");
