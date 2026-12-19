@@ -69,7 +69,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 | `STRIPE_PUBLISHABLE_KEY` | Public key for Connect embedded components. |
 | `STRIPE_WEBHOOK_SECRET` / `STRIPE_CONNECT_WEBHOOK_SECRET` / `STRIPE_THIN_WEBHOOK_SECRET` | Signing secrets, one per event destination. |
 | `SERVER_SECRET` | Guard for privileged database functions. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase secret key used by API routes. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional. Server-only Supabase secret key used by API routes. When unset, the server fetches the project's secret key once per instance from the Supabase Management API with `SECRET_TOKEN` / `SUPABASE_ACCESS_TOKEN`. `server_*` functions are callable only with this key; `/api/health/server-key` reports whether it is in use. |
 | `CRON_SECRET` | Authenticates the weekly-series cron. |
 | `NEXT_PUBLIC_SITE_URL` | HTTPS origin for Stripe return URLs. |
 
