@@ -356,3 +356,12 @@ test("a replay of the same bank token uses the same Stripe idempotency key",asyn
   assert.equal(updates.length,2);
   assert.deepEqual(updates[0].args[2],updates[1].args[2]);
 });
+
+test("direct deposit review checks the session before opening a new account", async () => {
+  const {service,calls}=fixture({noAccount:true});
+  const review=(age:number)=>new Request("https://example.com/api/stripe/connect?view=deposit",{method:"POST",headers:deposit(undefined,age).headers});
+  await assert.rejects(service.onboarding(review(1000)),{status:428});
+  assert.equal(calls.some(c=>c.name==="v2.create"),false);
+  await service.onboarding(review(0));
+  assert.equal(calls.filter(c=>c.name==="v2.create").length,1);
+});

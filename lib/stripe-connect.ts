@@ -196,6 +196,9 @@ export function createConnectService(deps: Dependencies) {
     /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {
       const ctx = await context(req);
+      if (new URL(req.url).searchParams.get("view") === "deposit" && !recentVerification(req, ctx.user.id)) {
+        throw new ConnectError("Confirm your email to continue.", 428);
+      }
       const existing = await ownedAccount(ctx);
       if (existing) {
         return { connected: true, enabled: existing.chargesEnabled };
@@ -215,7 +218,15 @@ export function createConnectService(deps: Dependencies) {
           profile: { product_description: SERVICE_DESCRIPTION, business_url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
         },
         metadata: { fittte_user: ctx.user.id },
-      }, { idempotencyKey: `fittte-connect-v2-none-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` });
+      }, { idempotencyKey: `fittte-connect-v2-none-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` }).catch((error: unknown) => {
+        const e = error as {type?:string; requestId?:string; code?:string; message?:string; raw?:{code?:string;type?:string;param?:string}};
+        if (e.type !== "StripeInvalidRequestError") throw error;
+        const safe = (s?:string) => s && /^[a-zA-Z0-9_.[\]-]{1,100}$/.test(s) ? s : undefined;
+        const ref = safe(e.requestId);
+        const reason = (e.message ?? "").match(/liability|responsibilit(?:y|ies)|acknowledge|identity verification|business_url|product_description|mcc|profile|dashboard|losses_collector|fees_collector|merchant|restricted|not enabled|not supported/gi);
+        console.error("Payout account creation rejected", {ref, code:safe(e.code ?? e.raw?.code), type:safe(e.raw?.type), param:safe(e.raw?.param), reason});
+        throw new ConnectError("We couldn’t create your payout account. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".",502);
+      });
       if (account.livemode !== ctx.config.livemode) throw new ConnectError("Stripe returned an account from a different payment environment.", 409);
       // Ownership is saved before the client can open onboarding for it.
       await persist(ctx, account.id, false);

@@ -15,10 +15,10 @@ import { Button, Skeleton } from "./ui";
  */
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
-type Props = { prefill?: Prefill; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
+type Props = { prepare?: () => Promise<void>; prefill?: Prefill; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
 export function StripePayouts(props: Props) {
   const [fallback, setFallback] = useState(false);
-  if (props.onboarding && !props.destination && !fallback) return <DirectDeposit key={props.userId} userId={props.userId} prefill={props.prefill} verify={done => <PayoutVerification userId={props.userId} onVerified={done} />} onExit={props.onExit} fallback={() => setFallback(true)} />;
+  if (props.onboarding && !props.destination && !fallback) return <DirectDeposit key={props.userId} userId={props.userId} prefill={props.prefill} prepare={props.prepare} verify={done => <PayoutVerification userId={props.userId} onVerified={done} />} onExit={props.onExit} fallback={() => setFallback(true)} />;
   return <EmbeddedTools {...props} />;
 }
 function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {

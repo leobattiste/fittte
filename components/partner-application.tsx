@@ -163,22 +163,10 @@ export function PartnerApplication() {
   }, [preview, me.payouts?.connected]);
   useEffect(() => { if (app) void checkPayouts(); }, [app?.started, checkPayouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startPayouts = async () => {
-    setBusy("payouts");
-    try {
-      if (preview) { await connectPayouts(); setPayouts({ connected: true, complete: true }); return; }
-      if (!started.current) dirty.current = true;
-      await flush();
-      if (dirty.current) { showToast("Save your changes before starting direct deposit."); return; }
-      if (!started.current) { showToast("Couldn't save your application. Check your connection and try again."); return; }
-      const res = await fetch("/api/stripe/connect", { method: "POST", headers: { Authorization: `Bearer ${await token()}` } });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(body.error ?? "Couldn't start payout setup. Try again."); return; }
-      ++statusRequest.current;
-      setPayoutError("");
-      setPayoutOpen(true);
-    } catch { showToast("Couldn't connect to payout setup. Try again."); }
-    finally { setBusy(null); }
+  const saveBeforeDeposit = async () => {
+    if (!started.current) dirty.current = true;
+    await flush();
+    if (!started.current || dirty.current || saving.current) throw new Error("Save your changes before continuing.");
   };
 
   /* ── Fee and submission ── */
@@ -384,7 +372,7 @@ export function PartnerApplication() {
       {/* 7. Payout information */}
       <TabPanel id="apply" value="payouts" selected={tab}>
         <div className="px-4">
-          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Your earnings go directly to your bank account. You can get paid as an individual without registering a company.</p>
+          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Enter your personal and bank details to receive your earnings by direct deposit.</p>
           {!payoutOpen && payoutError ? (
             <div role="alert" className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-body">{payoutError}</p>
@@ -395,24 +383,22 @@ export function PartnerApplication() {
           ) : payouts?.complete && !payoutOpen ? (
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">Bank account connected</p>
-              <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Payouts.</p>
-              {!preview && <Button variant="tinted" className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>Review details</Button>}
+              <p className="mt-1 text-subhead text-charcoal-60">Stripe may still review your details. You can update them anytime from Dashboard → Earnings.</p>
+              {!preview && <Button variant="tinted" className="mt-3" onClick={() => setPayoutOpen(true)} disabled={busy !== null}>Review details</Button>}
             </div>
-          ) : !payoutOpen && (
-            <div className="mt-4 rounded-[20px] border border-line p-4">
-              <p className="text-headline">{payouts?.connected ? "Finish setting up direct deposit" : "Set up direct deposit"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? (payouts.platformManaged ? "Confirm your personal information and bank details." : "Stripe may open a separate window to verify your account.") : "Have your routing and account numbers ready. Stripe may also ask for the last four digits of your SSN."}</p>
-              <Button className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>{busy === "payouts" ? "Opening…" : payouts?.connected ? "Continue setup" : "Get started"}</Button>
-            </div>
-          )}
+          ) : preview ? (
+            <Button className="mt-4 w-full" onClick={async () => { await connectPayouts(); setPayouts({ connected:true, complete:true }); }}>Simulate bank connection</Button>
+          ) : null}
         </div>
-        {payoutOpen && tab === "payouts" && (
+        {!preview && tab === "payouts" && payouts && (!payouts.complete || payoutOpen) && (
           <div className="px-4">
-            <StripePayouts userId={me.id} prefill={draft.personal} onboarding onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
-            <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Close setup</Button>
+            <StripePayouts userId={me.id} prefill={draft.personal} onboarding
+              prepare={!payouts.connected ? saveBeforeDeposit : undefined}
+              onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
+            {payoutOpen && <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Close setup</Button>}
           </div>
         )}
-        {!payoutOpen && next("payouts")}
+        {!payoutOpen && payouts?.complete && next("payouts")}
       </TabPanel>
 
       {/* 8. Submit */}

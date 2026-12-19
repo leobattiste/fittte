@@ -23,13 +23,12 @@ const PREVIEW: PayoutSummary = {
 };
 
 export default function PayoutsPage() {
-  const { mode, session, me, hydrated, loading, signedIn, connectPayouts } = useApp();
+  const { mode, session, me, hydrated, loading, signedIn } = useApp();
   const router = useRouter();
   const requestId = useRef(0);
   const [summary, setSummary] = useState<PayoutSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [settingUp, setSettingUp] = useState(false);
   const preview = mode === "preview";
   const accessToken = session?.access_token;
 
@@ -65,11 +64,7 @@ export default function PayoutsPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [preview, hydrated, loading, signedIn, refresh]);
 
-  const setup = async () => {
-    setSettingUp(true);
-    try { await connectPayouts(); await refresh(); }
-    finally { setSettingUp(false); }
-  };
+
 
   if (!hydrated || loading || !signedIn) return <><NavBar title="Earnings" /><div className="px-4 pt-3"><PayoutSkeleton /></div></>;
   if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">Payouts are set up as part of the partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
@@ -87,7 +82,7 @@ export default function PayoutsPage() {
             {!preview && !summary.configured ? (
               <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren't available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
             ) : !summary.connected && !preview ? (
-              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Set up direct deposit</h2><p className="mt-2 text-subhead text-charcoal-60">Receive your earnings in your bank account. You can sign up as an individual without registering a company.</p><Button className="mt-4 w-full" disabled={settingUp} onClick={() => void setup()}>{settingUp ? "Starting…" : "Get started"}</Button></div>
+              session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding prepare={async () => {}} onExit={() => void refresh()} />
             ) : (
               <>
                 <section className="rounded-[20px] border border-line p-4">

@@ -7,7 +7,7 @@ import { Button } from "./ui";
 
 export type Prefill = { fullName: string; phone: string; birthdate: string; city: string | null; state: string | null };
 type Setup = { custom: boolean; key: string; email: string; ssn: boolean; support: boolean };
-type Props = { userId: string; prefill?: Prefill; verify: (done: () => void) => ReactNode; fallback: () => void; onExit: () => void };
+type Props = { prepare?: () => Promise<void>; userId: string; prefill?: Prefill; verify: (done: () => void) => ReactNode; fallback: () => void; onExit: () => void };
 const style = "mt-1 block min-h-[46px] w-full rounded-full border border-line bg-transparent px-4 text-body font-normal";
 const phoneNumber = (v: string) => "+1" + v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 
@@ -21,8 +21,9 @@ async function call(userId: string, data?: object) {
   });
 }
 
-export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Props) {
-  const [setup, setSetup] = useState<Setup>();
+export function DirectDeposit({ userId, prepare, prefill, verify, fallback, onExit }: Props) {
+  const [setup, setSetup] = useState<Setup | undefined>(() => prepare ? { custom:true, key:"", email:"", ssn:true, support:true } : undefined);
+  const initialForm = useRef(!!prepare);
   const [attempt, retry] = useState(0);
   const [challenge, setChallenge] = useState(false);
   const [error, setError] = useState("");
@@ -40,6 +41,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
   const useFallback = useRef(fallback);
   useFallback.current = fallback;
   useEffect(() => {
+    if (initialForm.current && attempt === 0) return;
     let active = true;
     setError("");
     call(userId).then(async res => {
@@ -53,7 +55,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
     }).catch(() => { if (active) setError("Unable to check your account. Sign in again or retry."); });
     return () => { active = false; };
   }, [attempt, userId]);
-  if (challenge) return verify(() => { setChallenge(false); retry(n => n+1); });
+  if (challenge && !setup) return verify(() => { setChallenge(false); retry(n => n+1); });
   if (uncertain) return <div role="status" className="mt-5 space-y-3">
     <p className="text-body">We couldn’t confirm whether your details were saved. Check your account before entering them again.</p>
     <Button className="w-full" onClick={() => { setUncertain(false); setSetup(undefined); setReview(undefined); retry(n=>n+1); }}>Check deposit status</Button>
@@ -68,7 +70,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
     <label className="block min-w-0 text-headline">{label}<input required data-field={key} className={style} defaultValue={value} autoComplete="off" {...props} /></label>;
   const digits = { inputMode: "numeric" as const, type: "password", autoComplete: "new-password" };
   const submit = async () => {
-    if (sending.current || !form.current) return;
+    if (challenge || sending.current || !form.current) return;
     const el = form.current;
     const v = (key: string) => el.querySelector<HTMLInputElement>('[data-field="' + key + '"]')?.value.trim() ?? "";
     const phone = phoneNumber(v("phone"));
@@ -81,6 +83,32 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       if (account !== v("repeat")) return setError("The account numbers don’t match.");
       if (latest.toISOString().slice(0,10) < v("dob") || Number(v("dob").slice(0,4)) < 1900) return setError("Check your birth date. Partners must be 18 or older.");
       if (!" AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI ".includes(" "+v("state").toUpperCase()+" ")) return setError("Enter a valid two-letter US state or territory code.");
+      if (!setup.key) {
+        sending.current = true;
+        setBusy(true);
+        try {
+          try { await prepare?.(); } catch { return setError("Unable to save your draft. Check your connection and retry."); }
+          if (!mounted.current) return;
+          const session = (await getSupabase()?.auth.getSession())?.data.session;
+          if (!session || session.user.id !== userId) return setError("Sign in again to continue.");
+          const res = await fetch("/api/stripe/connect?view=deposit", {
+            method:"POST", headers:{ Authorization:"Bearer " + session.access_token },
+          });
+          const body = await res.json();
+          if (!mounted.current) return;
+          if (res.status === 428) { setChallenge(true); return; }
+          if (!res.ok) return setError(body.error || "We couldn’t prepare direct deposit. Please retry.");
+          const status = await call(userId);
+          const next = await status.json();
+          if (!mounted.current) return;
+          if (status.status === 428) { setChallenge(true); return; }
+          if (!status.ok) return setError(next.error || "Unable to check your deposit details.");
+          if (next.custom === false) return fallback();
+          if (!next.key || !next.email) throw new Error();
+          setSetup(next);
+        } catch { return setError("Unable to prepare direct deposit. Check your connection and retry."); }
+        finally { sending.current = false; setBusy(false); }
+      }
       setReview([v("first")+" "+v("last"), v("dob"), phone, [v("street"),v("unit"),v("city"),v("state").toUpperCase(),v("zip")].filter(Boolean).join(", "), v("holder"), "••••• "+routing.slice(-4), v("kind")+" •••• "+account.slice(-Math.min(4,account.length-2))]);
       return;
     }
@@ -109,7 +137,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       submitted = true;
       const res = await call(userId, { identity: identity.token.id, bank: bank.token.id, accepted: true, ...(setup.support ? { support: phone } : {}) });
       const result = await res.json();
-      if (res.status === 428) { setReview(undefined); setSetup(undefined); setChallenge(true); return; }
+      if (res.status === 428) { setReview(undefined); setChallenge(true); return; }
       if (res.status >= 500 || res.status === 409) { setUncertain(true); return; }
       if (!res.ok) return setError(result.error || "Reopen setup to check your details.");
       el.reset();
@@ -119,7 +147,9 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
     } catch { if (submitted) setUncertain(true); else setError("We couldn’t connect to secure verification. Check your connection and retry."); }
     finally { sending.current = false; setBusy(false); }
   };
-  return <form ref={form} className="mt-5 space-y-4 sentry-block" autoComplete="off" data-sentry-block="" data-private="true" onSubmit={e=>{e.preventDefault(); void submit();}}>
+  return <>
+    {challenge && verify(() => { setChallenge(false); setError("Email verified. Review your details to continue."); })}
+    <form hidden={challenge} ref={form} className="mt-5 space-y-4 sentry-block" autoComplete="off" data-sentry-block="" data-private="true" onSubmit={e=>{e.preventDefault(); void submit();}}>
     <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4">
       <legend className="text-title3 font-semibold">Personal information</legend>
       <p className="text-body text-charcoal-60">Use your legal name and home address. Your bank details stay off your public profile.</p>
@@ -127,7 +157,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       {field("last","Last name",names.slice(1).join(" "))}
       {field("dob","Date of birth",prefill?.birthdate,{type:"date",min:"1900-01-01",max:latest.toISOString().slice(0,10)})}
       {field("phone","Phone number",prefill?.phone,{type:"tel"})}
-      {setup.support && <p className="text-body text-charcoal-60">This number will also be used for customer support and may appear on receipts.</p>}
+      {setup.support && <p className="text-body text-charcoal-60">If required for customer support, this number may appear on receipts.</p>}
       {field("street","Street address")}
       {field("unit","Apartment or unit (optional)","",{required:false})}
       {field("city","City",prefill?.city ?? "")}
@@ -148,7 +178,7 @@ export function DirectDeposit({ userId, prefill, verify, fallback, onExit }: Pro
       <Button type="button" variant="tinted" className="w-full" disabled={busy} onClick={()=>{setReview(undefined);setError("");}}>Edit details</Button>
     </div>}
     {error && <p role="alert" className="text-body">{error}</p>}
-    <Button type="submit" disabled={busy} className="w-full">{busy ? "Submitting…" : review ? "Confirm direct deposit" : "Review details"}</Button>
+    <Button type="submit" disabled={busy} className="w-full">{busy ? (review ? "Submitting…" : "Checking details…") : review ? "Confirm direct deposit" : "Review details"}</Button>
     {error && review && <Button type="button" disabled={busy} variant="tinted" className="w-full" onClick={fallback}>Continue with secure verification</Button>}
-  </form>;
+  </form></>;
 }
