@@ -233,14 +233,23 @@ export function createConnectService(deps: Dependencies) {
       const setup = new URL(req.url).searchParams.get("view") === "onboarding" || account.requirementsDue || !account.chargesEnabled;
       const session = await ctx.client.accountSessions.create({
         account: account.accountId,
-        components: setup ? { account_onboarding: { enabled: true, features: { external_account_collection: true } } } : {
-          account_onboarding: { enabled: true, features: { external_account_collection: true } },
-          notification_banner: { enabled: true, features: { external_account_collection: true } },
-          account_management: { enabled: true, features: { external_account_collection: true } },
+        components: setup ? { account_onboarding: { enabled: true } } : {
+          account_onboarding: { enabled: true },
+          notification_banner: { enabled: true },
+          account_management: { enabled: true },
           payments: { enabled: true, features: { refund_management: true, dispute_management: true, capture_payments: false } },
-          payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true, external_account_collection: true } },
+          payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true } },
         },
-      }, { idempotencyKey: `fittte-account-session-${randomUUID()}` });
+      }, { idempotencyKey: `fittte-account-session-${randomUUID()}` }).catch((error: unknown) => {
+        const e = error as { type?: string; requestId?: string; param?: string; message?: string };
+        if (e?.type !== "StripeInvalidRequestError") throw error;
+        const ref = /^req_[A-Za-z0-9]+$/.test(e.requestId ?? "") ? e.requestId : undefined;
+        const param = /^components[\w.[\]]+$/.test(e.param ?? "") ? e.param : undefined;
+        // Record only recognized configuration terms, never raw Stripe messages or session secrets.
+        const terms = e.message?.match(/external_account_collection|account_onboarding|account_management|notification_banner|platform profile|platform controls|connect settings|dashboard|authentication|permissions|branding|responsibilities|not enabled|not supported|not allowed|must enable|restricted|live mode|test mode|risk management|losses|requirements|contact support/gi);
+        console.error("Stripe account session rejected", { ref, param, terms });
+        throw new ConnectError("Stripe couldn't open the payout form. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".", 502);
+      });
       return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey };
     },
   };

@@ -206,7 +206,7 @@ test("setup requests only the onboarding component even for existing accounts", 
   const { service, calls } = fixture();
   await service.accountSession(new Request("https://example.com/api/stripe/account-session?view=onboarding"));
   const params = calls.find(c => c.name === "session")?.args[0] as Stripe.AccountSessionCreateParams;
-  assert.deepEqual(Object.keys(params.components), ["account_onboarding"]);
+  assert.deepEqual(params.components, { account_onboarding: { enabled: true } });
 });
 
 test("legacy customer tax alone does not block onboarding, bank requirements still do", async () => {
