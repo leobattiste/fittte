@@ -23,7 +23,7 @@ const FEE = "$39";
 const DEFAULT_HOURS: DayHours = { from: "10:00", to: "18:00" };
 type Tab = Section | "submit";
 type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
-interface PayoutStatus { platformManaged?: boolean; connected: boolean; complete: boolean }
+interface PayoutStatus { platformPaysFees?: boolean; connected: boolean; complete: boolean }
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const maxBirthdate = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
@@ -149,12 +149,12 @@ export function PartnerApplication() {
       const res = await fetch("/api/partner/payout-status", { headers: { Authorization: `Bearer ${await token()}` } });
       const body = await res.json().catch(() => ({}));
       if (request !== statusRequest.current) return;
-      if (!res.ok || typeof body.connected !== "boolean" || typeof body.complete !== "boolean" || typeof body.platformManaged !== "boolean") {
+      if (!res.ok || typeof body.connected !== "boolean" || typeof body.complete !== "boolean" || typeof body.platformPaysFees !== "boolean") {
         setPayouts(null);
         setPayoutError(body.error || "Couldn't check payout status. Please try again.");
         return;
       }
-      setPayouts({ platformManaged: body.platformManaged, connected: body.connected, complete: body.complete });
+      setPayouts({ platformPaysFees: body.platformPaysFees, connected: body.connected, complete: body.complete });
     } catch {
       if (request !== statusRequest.current) return;
       setPayouts(null);
@@ -365,14 +365,14 @@ export function PartnerApplication() {
 
       {/* 6. Pricing */}
       <TabPanel id="apply" value="pricing" selected={tab}>
-        <PricingSection managed={payouts ? payouts.platformManaged !== false : null} draft={draft} set={set} />
+        <PricingSection managed={payouts ? payouts.platformPaysFees !== false : null} draft={draft} set={set} />
         {next("pricing")}
       </TabPanel>
 
       {/* 7. Payout information */}
       <TabPanel id="apply" value="payouts" selected={tab}>
         <div className="px-4">
-          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Enter your personal and bank details to receive your earnings by direct deposit.</p>
+          <p className="mt-6 max-w-[560px] text-body text-charcoal-60">Add your bank so clients’ payments reach you. Stripe, our payment partner, asks for a few personal details to verify it’s you. It takes about two minutes.</p>
           {!payoutOpen && payoutError ? (
             <div role="alert" className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-body">{payoutError}</p>
@@ -392,7 +392,7 @@ export function PartnerApplication() {
         </div>
         {!preview && tab === "payouts" && payouts && (!payouts.complete || payoutOpen) && (
           <div className="px-4">
-            <StripePayouts userId={me.id} prefill={draft.personal} onboarding
+            <StripePayouts userId={me.id} onboarding
               prepare={!payouts.connected ? saveBeforeDeposit : undefined}
               onExit={() => { setPayoutOpen(false); void checkPayouts(); }} />
             {payoutOpen && <Button variant="tinted" className="mt-4 w-full" onClick={() => { setPayoutOpen(false); void checkPayouts(); }}>Close setup</Button>}
@@ -403,7 +403,7 @@ export function PartnerApplication() {
 
       {/* 8. Submit */}
       <TabPanel id="apply" value="submit" selected={tab}>
-        {payoutError && <div role="alert" className="mx-4 mt-4 text-body">{payoutError}<Button variant="tinted" className="mt-3 w-full" onClick={() => go("payouts")}>Review direct deposit</Button></div>}
+        {payoutError && <div role="alert" className="mx-4 mt-4 text-body">{payoutError}<Button variant="tinted" className="mt-3 w-full" onClick={() => go("payouts")}>Review payout setup</Button></div>}
         <SubmitSection app={app} ready={ready} busy={busy} confirming={confirming} onEdit={go} onPay={() => void payFee()} onSubmit={() => void submit()} />
       </TabPanel>
 

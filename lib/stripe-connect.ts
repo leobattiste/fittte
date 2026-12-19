@@ -16,9 +16,15 @@ interface Configuration {
 interface Mapping { account: string | null; enabled?: boolean; legacy?: boolean }
 
 /** New accounts only. Stripe locks responsibilities at creation. */
+/*
+ * New partner accounts are Stripe-managed Express accounts: Stripe verifies identity and covers negative
+ * balances (losses_collector: stripe), while fittte sets pricing (fees_collector: application) and passes
+ * Stripe's card fee on as the application fee. Business fields are prefilled so onboarding asks only
+ * for the partner's personal details and bank.
+ */
 export const ACCOUNT_CONFIG = {
-  dashboard: "none" as const,
-  responsibilities: { fees_collector: "application" as const, losses_collector: "application" as const },
+  dashboard: "express" as const,
+  responsibilities: { fees_collector: "application" as const, losses_collector: "stripe" as const },
 };
 interface Database {
   rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -190,18 +196,15 @@ export function createConnectService(deps: Dependencies) {
       if (error) throw new ConnectError("We couldn't update payout account readiness. Try again.");
     },
     /** Payout step of the partner application: connected, and Stripe has everything it currently needs. */
-    async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; platformManaged: boolean; chargesEnabled: boolean }> {
+    async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; platformManaged: boolean; platformPaysFees: boolean; chargesEnabled: boolean }> {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
-      if (!account) return { connected: false, platformManaged: true, complete: false, chargesEnabled: false };
-      return { connected: true, platformManaged: account.platformManaged, complete: Boolean(availableBank(account.account)) && !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
+      if (!account) return { connected: false, platformManaged: false, platformPaysFees: ACCOUNT_CONFIG.responsibilities.fees_collector === "application", complete: false, chargesEnabled: false };
+      return { connected: true, platformManaged: account.platformManaged, platformPaysFees: account.platformPaysFees, complete: Boolean(availableBank(account.account)) && !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
     },
     /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {
       const ctx = await context(req);
-      if (new URL(req.url).searchParams.get("view") === "deposit" && !recentVerification(req, ctx.user.id)) {
-        throw new ConnectError("Confirm your email to continue.", 428);
-      }
       const existing = await ownedAccount(ctx);
       if (existing) {
         return { connected: true, enabled: existing.chargesEnabled };
@@ -221,7 +224,7 @@ export function createConnectService(deps: Dependencies) {
           profile: { product_description: SERVICE_DESCRIPTION, business_url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
         },
         metadata: { fittte_user: ctx.user.id },
-      }, { idempotencyKey: `fittte-connect-v2-none-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` }).catch((error: unknown) => {
+      }, { idempotencyKey: `fittte-connect-v2-express-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` }).catch((error: unknown) => {
         const e = error as {type?:string; requestId?:string; code?:string; message?:string; raw?:{code?:string;type?:string;param?:string}};
         if (e.type !== "StripeInvalidRequestError") throw error;
         const safe = (s?:string) => s && /^[a-zA-Z0-9_.[\]-]{1,100}$/.test(s) ? s : undefined;
@@ -245,7 +248,7 @@ export function createConnectService(deps: Dependencies) {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
       if (!account) return {
-        configured: true, connected: false, platformManaged: true, livemode: ctx.config.livemode, chargesEnabled: false, payoutsEnabled: false,
+        configured: true, connected: false, platformManaged: false, livemode: ctx.config.livemode, chargesEnabled: false, payoutsEnabled: false,
         requirementsDue: false, status: "not_connected", currency: "usd", balance: { availableCents: 0, pendingCents: 0 }, payoutSchedule: { interval: "daily" }, payouts: [],
       };
       const scope = { stripeAccount: account.accountId };
@@ -266,45 +269,6 @@ export function createConnectService(deps: Dependencies) {
         })),
         ...(bank ? { bank: { bankName: bank.bank_name ?? "Bank account", last4: bank.last4 } } : {}),
       };
-    },
-    async directDeposit(req: Request) {
-      const ctx = await context(req);
-      const snapshot = await requireAccount(ctx);
-      const a = snapshot.account;
-      const eligible = snapshot.platformManaged && a.country === "US" && a.business_type === "individual" &&
-        !a.details_submitted && a.external_accounts?.data.length === 0 && !a.tos_acceptance?.date;
-      if (!eligible) {
-        if (req.method === "GET") return { custom: false };
-        throw new ConnectError("Your payout details changed. Reopen setup to continue.", 409);
-      }
-      if (!recentVerification(req, ctx.user.id)) throw new ConnectError("Confirm your email to continue.", 428);
-      if (!ctx.config.publishableKey || !ctx.user.email) throw new ConnectError("Sign in again to continue.", 401);
-      const due = [...(a.requirements?.currently_due ?? []), ...(a.requirements?.past_due ?? [])];
-      const support = due.includes("business_profile.support_phone");
-      const ssn = due.includes("individual.ssn_last_4") || due.includes("individual.id_number");
-      if (req.method === "GET") return { custom: true, key: ctx.config.publishableKey, email: ctx.user.email, support, ssn };
-      const body = await req.json().catch(() => null);
-      if (!body || body.accepted !== true || typeof body.identity !== "string" || !/^ct_[a-zA-Z0-9]{8,100}$/.test(body.identity)
-        || typeof body.bank !== "string" || !/^btok_[a-zA-Z0-9]{8,100}$/.test(body.bank)
-        || Object.keys(body).some(k => !["identity","bank","accepted","support"].includes(k))
-        || (support && (typeof body.support !== "string" || !/^\+1\d{10}$/.test(body.support)))) {
-        throw new ConnectError("Check your information and confirm the agreement.", 400);
-      }
-      // The v1 token endpoint maps updates onto the existing v2 account. Never accept an account ID from the browser.
-      try {
-        await ctx.client.accounts.update(snapshot.accountId, {
-          account_token: body.identity, external_account: body.bank,
-          ...(support ? { business_profile: { support_phone: body.support } } : {}),
-        }, { idempotencyKey: "deposit-" + snapshot.accountId + "-" + body.bank });
-      } catch (err) {
-        const error = err as { type?: string; param?: string };
-        if (error.type === "StripeInvalidRequestError" || error.type === "StripeCardError") {
-          throw new ConnectError(error.param?.includes("external_account") ? "Check your bank details or continue with secure verification." : "We couldn't verify these details. Check them or continue with secure verification.", 422);
-        }
-        throw new ConnectError("We couldn't confirm your submission. Reopen setup to check its status.", 503);
-      }
-      const updated = await requireAccount(ctx);
-      return { complete: Boolean(availableBank(updated.account)) && !updated.requirementsDue && updated.status !== "restricted" };
     },
     async accountSession(req: Request) {
       const ctx = await context(req);

@@ -7,12 +7,12 @@ fittte uses Stripe for booking payments (Connect, direct charges), the one-time 
 | Setting | Value |
 | --- | --- |
 | API | Accounts v2 (`POST /v2/core/accounts`) |
-| Dashboard | `none`: partners use Connect embedded components inside fittte |
+| Dashboard | `express`: partners use Connect embedded components inside fittte; Stripe shows a one-time phone check (Stripe user authentication) |
 | Configurations | `merchant` (card payments) and `customer` |
 | Fees | `fees_collector: application` — Stripe bills fittte; fittte passes the 2.9% + 30¢ card fee on as the application fee |
-| Losses | `losses_collector: application` — Fittte covers unrecovered negative balances |
+| Losses | `losses_collector: stripe` — Stripe covers unrecovered negative balances and collects identity requirements (`requirements_collector: stripe`) |
 | Charge type | Direct charges on the partner's account (`Stripe-Account` header) |
-| Onboarding | Embedded (`account_onboarding` component) |
+| Onboarding | Embedded (`account_onboarding` component), `currently_due` fields only, future requirements omitted. Business fields are prefilled (individual, MCC 7999, product description, fittte profile URL, email), so partners enter only personal details and a bank |
 
 `application_fee_amount` is only fittte's cut (`PLATFORM_FEE_CENTS` in `lib/booking-payments.ts`, currently 0, so it isn't sent).
 
@@ -84,8 +84,8 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook \
 
 ## Fees partners see
 
-fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). New partner accounts are platform-managed (`fees_collector: application`), so Stripe bills its processing fee to fittte; fittte passes exactly Stripe's standard US card fee on to the partner as the application fee (`cardProcessingFee`: 2.9% + 30¢). Partners' take-home matches the Pricing tab. Older Stripe-managed accounts (`fees_collector: stripe`) already pay Stripe directly, so they get no application fee. Refunds don't return the card fee (`refund_application_fee: false`), the same as Stripe keeping its fee. International-card surcharges and the $15 dispute fee are paid by fittte. Existing Stripe-managed accounts retain their fee deductions and Stripe authentication. For new platform-managed accounts, check the returned requirements collector before disabling Stripe authentication. Require a verified Supabase session with an OTP or TOTP check within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
+fittte charges no booking fee and takes no commission (`PLATFORM_FEE_CENTS = 0`). New partner accounts are Stripe-managed Express accounts with platform pricing (`fees_collector: application`, `losses_collector: stripe`), so Stripe bills its processing fee to fittte; fittte passes exactly Stripe's standard US card fee on to the partner as the application fee (`cardProcessingFee`: 2.9% + 30¢). Partners' take-home matches the Pricing tab. Older Stripe-managed accounts (`fees_collector: stripe`) already pay Stripe directly, so they get no application fee. Refunds don't return the card fee (`refund_application_fee: false`), the same as Stripe keeping its fee. International-card surcharges and the $15 dispute fee are paid by fittte. Fully platform-managed accounts (`dashboard: none`, `losses_collector: application`) were tried and dropped on 2026-12-19: Stripe requires the platform to accept negative-balance liability first, and fittte would have to collect identity updates itself. The custom direct-deposit form that went with them was removed. If such an account exists, account sessions still disable Stripe authentication for it and require an email code within 15 minutes. Bank and identity data stay inside Stripe’s embedded fields.
 
 ## Partner earnings dashboard
 
-The Earnings page at `/dashboard/payouts` uses live, account-scoped balance and payout data. Available funds and pending earnings are distinct from completed booking totals. Partners open withdrawal, payment history, account details, financial document, balance and notification tools on separate Fittte routes. Each route requests only its matching Connect component. Bank and identity details are collected by secure embedded components, and platform-managed accounts require recent email verification before a session is created. Existing Stripe-managed accounts retain Stripe authentication and fee collection. Required Stripe compliance notices and agreements remain visible. No change to the existing direct-charge payment architecture.
+The Earnings page at `/dashboard/payouts` uses live, account-scoped balance and payout data. Available funds and pending earnings are distinct from completed booking totals. Partners open withdrawal, payment history, account details, financial document, balance and notification tools on separate Fittte routes. Each route requests only its matching Connect component. Bank and identity details are collected by secure embedded components; Stripe-managed accounts use Stripe's own authentication. Required Stripe compliance notices and agreements remain visible. No change to the existing direct-charge payment architecture.

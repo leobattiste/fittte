@@ -66,9 +66,9 @@ test("payout tools need an approved partner or a started partner application", a
 
 test("applicants can connect payouts during their application and see whether the step is complete", async () => {
   const { service } = fixture({ partner: false, applicant: true });
-  assert.deepEqual(await service.applicationPayoutStatus(request()), { connected: true, platformManaged: false, complete: true, chargesEnabled: true });
+  assert.deepEqual(await service.applicationPayoutStatus(request()), { connected: true, platformManaged: false, platformPaysFees: false, complete: true, chargesEnabled: true });
   const none = fixture({ partner: false, applicant: true, noAccount: true });
-  assert.deepEqual(await none.service.applicationPayoutStatus(request()), { connected: false, platformManaged: true, complete: false, chargesEnabled: false });
+  assert.deepEqual(await none.service.applicationPayoutStatus(request()), { connected: false, platformManaged: false, platformPaysFees: true, complete: false, chargesEnabled: false });
 });
 
 test("misconfigured billing fails without exposing configuration or requesting Stripe data", async () => {
@@ -118,17 +118,17 @@ test("new account persists ownership before onboarding and is idempotent per use
   const { service, calls } = fixture({ persistError: true });
   await assert.rejects(service.onboarding(request()), ConnectError);
   const create = calls.find((c) => c.name === "v2.create");
-  assert.deepEqual(create?.args[1], { idempotencyKey: "fittte-connect-v2-none-sandbox-partner_id" });
+  assert.deepEqual(create?.args[1], { idempotencyKey: "fittte-connect-v2-express-sandbox-partner_id" });
   assert.equal(calls.some((c) => c.name === "v2.link"), false, "no hosted onboarding links");
 });
 
-test("new sandbox accounts use Fittte-managed collection", async () => {
+test("new sandbox accounts are Stripe-managed Express accounts with fittte pricing and prefilled business fields", async () => {
   const { service, calls } = fixture({ noAccount: true });
   assert.deepEqual(await service.onboarding(request()), { connected: true, enabled: false });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspecting a deep Stripe request body
   const params = calls.find((c) => c.name === "v2.create")?.args[0] as Record<string, any>;
-  assert.equal(params.dashboard, "none");
-  assert.deepEqual(params.defaults.responsibilities, { fees_collector: "application", losses_collector: "application" });
+  assert.equal(params.dashboard, "express");
+  assert.deepEqual(params.defaults.responsibilities, { fees_collector: "application", losses_collector: "stripe" });
   assert.deepEqual(Object.keys(params.configuration).sort(), ["customer", "merchant"]);
   assert.deepEqual(params.configuration.customer, {});
   assert.equal(params.configuration.merchant.capabilities.card_payments.requested, true);
@@ -256,11 +256,11 @@ test("managed live accounts require recent verification before skipping Stripe a
     assert.equal(item?.features?.external_account_collection,true);
   }
 });
-test("new live accounts assign fees and losses to Fittte", async () => {
+test("new live accounts give pricing to fittte and losses to Stripe", async () => {
   const {service,calls} = fixture({noAccount:true,liveMode:true,liveAccount:true});
   await service.onboarding(request());
   const data = calls.find(c=>c.name==="v2.create")?.args[0] as {defaults:{responsibilities:unknown}};
-  assert.deepEqual(data.defaults.responsibilities,{fees_collector:"application",losses_collector:"application"});
+  assert.deepEqual(data.defaults.responsibilities,{fees_collector:"application",losses_collector:"stripe"});
 });
 
 test("missing and failed bank accounts keep the fee locked and request onboarding", async () => {
@@ -322,47 +322,9 @@ test("dedicated withdrawal page preserves email verification and payout controls
   assert.deepEqual(params.components, { payouts: { enabled: true, features: { standard_payouts: true, edit_payout_schedule: true, external_account_collection: true, disable_stripe_user_authentication: true } } });
 });
 
-const fresh = { managed: true, prefilled: true, bank: false, fresh: true };
-const tokens = { identity: "ct_testabc123", bank: "btok_testabc123", accepted: true };
-function deposit(body?: object, age = 0) {
-  const claims = {sub:"partner_id",amr:[{method:"otp",timestamp:Math.floor(Date.now()/1000)-age}]};
-  return new Request("https://example.com/api/stripe/direct-deposit", { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers:{authorization:"Bearer test."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".test"} });
-}
-test("API setup accepts only tokens for the authenticated partner and rechecks readiness", async () => {
-  const {service,calls} = fixture(fresh);
-  assert.equal((await service.directDeposit(deposit()) as {custom:boolean}).custom,true);
-  assert.deepEqual(await service.directDeposit(deposit(tokens)),{complete:false});
-  assert.deepEqual(calls.find(c=>c.name==="update")?.args,["acct_owned",{account_token:tokens.identity,external_account:tokens.bank},{idempotencyKey:"deposit-acct_owned-"+tokens.bank}]);
-});
-test("setup refuses raw details, account overrides, stale codes and missing consent", async () => {
-  const {service,calls}=fixture(fresh);
-  for (const input of [{...tokens,account:"acct_other"},{...tokens,bank:"000000000"},{...tokens,accepted:false},{...tokens,ssn:"0000"}]) await assert.rejects(service.directDeposit(deposit(input)),{status:400});
-  await assert.rejects(service.directDeposit(deposit(tokens,1000)),{status:428});
-  assert.ok(!calls.some(c=>c.name==="update"));
-});
-test("existing bank, submitted and Stripe-managed accounts cannot be overwritten",async()=>{
-  for (const change of [{bank:true},{fresh:false},{managed:false}]) {
-    const {service,calls}=fixture({...fresh,...change});
-    assert.deepEqual(await service.directDeposit(deposit()),{custom:false});
-    await assert.rejects(service.directDeposit(deposit(tokens)),{status:409});
-    assert.ok(!calls.some(c=>c.name==="update"));
-  }
-});
 
-test("a replay of the same bank token uses the same Stripe idempotency key",async()=>{
-  const {service,calls}=fixture(fresh);
-  await service.directDeposit(deposit(tokens));
-  await service.directDeposit(deposit(tokens));
-  const updates=calls.filter(c=>c.name==="update");
-  assert.equal(updates.length,2);
-  assert.deepEqual(updates[0].args[2],updates[1].args[2]);
-});
-
-test("direct deposit review checks the session before opening a new account", async () => {
-  const {service,calls}=fixture({noAccount:true});
-  const review=(age:number)=>new Request("https://example.com/api/stripe/connect?view=deposit",{method:"POST",headers:deposit(undefined,age).headers});
-  await assert.rejects(service.onboarding(review(1000)),{status:428});
-  assert.equal(calls.some(c=>c.name==="v2.create"),false);
-  await service.onboarding(review(0));
-  assert.equal(calls.filter(c=>c.name==="v2.create").length,1);
+test("opening a payout account needs no extra email code; Stripe verifies the partner", async () => {
+  const { service, calls } = fixture({ noAccount: true });
+  await service.onboarding(new Request("https://example.com/api/stripe/connect", { method: "POST" }));
+  assert.equal(calls.filter((c) => c.name === "v2.create").length, 1);
 });

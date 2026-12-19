@@ -5,23 +5,21 @@ import { loadConnectAndInitialize, type StripeConnectInstance } from "@stripe/co
 import { ConnectBalances, ConnectDocuments, ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
 import { getSupabase } from "@/lib/supabase";
 import { requestEmailCode, verifyEmailCode } from "@/lib/email-codes";
-import { DirectDeposit, type Prefill } from "./direct-deposit";
 import { Button, Skeleton } from "./ui";
 
 /**
  * Stripe Connect embedded components. Account IDs stay on the server; the browser only gets a short-lived
- * account-session secret. Partners have no Stripe Dashboard, so onboarding, payments, payouts and account
- * details all live here. `onboarding` shows the onboarding flow until the account can take card payments.
+ * account-session secret. Onboarding, payments, payouts and account details all live here. `onboarding`
+ * shows the onboarding flow until the account can take card payments; the payout account is created first
+ * if the partner doesn't have one yet.
  */
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
-type Props = { prepare?: () => Promise<void>; prefill?: Prefill; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
+type Props = { prepare?: () => Promise<void>; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
 export function StripePayouts(props: Props) {
-  const [fallback, setFallback] = useState(false);
-  if (props.onboarding && !props.destination && !fallback) return <DirectDeposit key={props.userId} userId={props.userId} prefill={props.prefill} prepare={props.prepare} verify={done => <PayoutVerification userId={props.userId} onVerified={done} />} onExit={props.onExit} fallback={() => setFallback(true)} />;
   return <EmbeddedTools {...props} />;
 }
-function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {
+function EmbeddedTools({ userId, onboarding, onExit, destination, prepare }: Props) {
   const [challenge, setChallenge] = useState(false);
   const [excludedFields, setExcludedFields] = useState<string[]>([]);
   const [needsSetup, setNeedsSetup] = useState(onboarding);
@@ -52,7 +50,21 @@ function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {
       }
       return body as { excludedFields?: string[]; onboarding?: boolean; clientSecret: string; publishableKey: string };
     };
-    createSession().then((first) => {
+    /** Save the application draft, then create the payout account if needed (the existing one is reused). */
+    const ensureAccount = async () => {
+      if (!onboarding || destination) return;
+      if (prepare) {
+        try { await prepare(); } catch { throw new Error("Unable to save your draft. Check your connection and retry."); }
+      }
+      const session = (await getSupabase()?.auth.getSession())?.data.session;
+      if (!session || session.user.id !== userId) throw new Error("Your session changed. Sign in again to continue.");
+      const res = await fetch("/api/stripe/connect", { signal: controller.signal, method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "We couldn't set up your payout account. Please try again.");
+      }
+    };
+    ensureAccount().then(createSession).then((first) => {
       if (canceled) return;
       setExcludedFields(first.excludedFields ?? []);
       setNeedsSetup(first.onboarding ?? onboarding);
@@ -85,6 +97,8 @@ function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
     return () => { canceled = true; controller.abort(); if (current) void current.logout().catch(() => {}); };
+    // prepare is a new function on each render; rerun only when these inputs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {
@@ -96,9 +110,9 @@ function EmbeddedTools({ userId, onboarding, onExit, destination }: Props) {
 
   return (
     <section className="mt-7">
-      {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up direct deposit" : "Manage your money"}</h2>
+      {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up payouts" : "Manage your money"}</h2>
       <p className="mt-1 text-subhead text-charcoal-60">{needsSetup
-        ? "Confirm your personal information, add your bank account, then review and accept the terms. Stripe securely collects your bank details and may ask for proof of identity."
+        ? "Stripe, our payment partner, verifies your phone, asks for your personal details and bank, then you accept the terms. It takes about two minutes. Stripe may ask for proof of identity later."
         : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
       {challenge ? <PayoutVerification key={userId} userId={userId} onVerified={() => {
         setChallenge(false);
