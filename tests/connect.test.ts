@@ -125,6 +125,7 @@ test("new account persists ownership before onboarding and is idempotent per use
 test("new sandbox accounts use Fittte-managed collection", async () => {
   const { service, calls } = fixture({ noAccount: true });
   assert.deepEqual(await service.onboarding(request()), { connected: true, enabled: false });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspecting a deep Stripe request body
   const params = calls.find((c) => c.name === "v2.create")?.args[0] as Record<string, any>;
   assert.equal(params.dashboard, "none");
   assert.deepEqual(params.defaults.responsibilities, { fees_collector: "application", losses_collector: "application" });

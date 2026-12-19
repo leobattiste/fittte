@@ -129,7 +129,7 @@ export function Group({ header, footer, children, className }: { header?: string
 }
 
 export function Row({
-  icon, iconBg = "#161616", label, detail, href, onClick, chevron, right, destructive, sub,
+  icon, label, detail, href, onClick, chevron, right, destructive, sub,
 }: {
   icon?: React.ReactNode; iconBg?: string; label: React.ReactNode; detail?: React.ReactNode; href?: string;
   onClick?: () => void; chevron?: boolean; right?: React.ReactNode; destructive?: boolean; sub?: React.ReactNode;

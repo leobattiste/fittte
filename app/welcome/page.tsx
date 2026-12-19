@@ -37,7 +37,7 @@ export default function Welcome() {
 
       <div className="flex-1 lg:hidden" />
       <p className="mt-8 text-center lg:mt-10 lg:text-left text-footnote text-charcoal-60">
-        Partners train with you; they aren't personal trainers. <Link href="/legal/guidelines" className="text-forest underline underline-offset-2">Community rules</Link>
+        Partners train with you; they aren&apos;t personal trainers. <Link href="/legal/guidelines" className="text-forest underline underline-offset-2">Community rules</Link>
       </p>
       <div className="mt-4 grid gap-2.5 lg:max-w-[380px]">
         <Button onClick={() => go("/partners")}>I want to hire</Button>

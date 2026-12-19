@@ -1,6 +1,5 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { DEMO_THREADS } from "./demo-data";
 import { browseCompanions } from "./companions";
@@ -126,7 +125,6 @@ const DEMO_KEY = "fellowsheap:fund:v1";
 const ONBOARD_KEY = "fellowsheap:onboarded";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const [data, setData] = useState<Data>(LIVE ? emptyData : demoData);
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(LIVE);
@@ -265,7 +263,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (signedIn) return true;
     window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }));
     return false;
-  }, [signedIn, router, showToast]);
+  }, [signedIn]);
   const sb = getSupabase();
   const set = setData;
   const authHeaders = useCallback((): Record<string, string> => (

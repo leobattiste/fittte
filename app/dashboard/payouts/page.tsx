@@ -54,7 +54,8 @@ export default function PayoutsPage() {
   useEffect(() => {
     setSummary(null);
     setError(null);
-    return () => { ++requestId.current; };
+    const requests = requestId;
+    return () => { ++requests.current; };
   }, [session?.user.id]);
   useEffect(() => { if (hydrated && !loading && signedIn) void refresh(); }, [hydrated, loading, signedIn, refresh]);
   useEffect(() => {
@@ -80,7 +81,7 @@ export default function PayoutsPage() {
           <>
             {!preview && summary.configured && summary.livemode === false && <p className="mb-3 text-footnote text-charcoal-60">Test mode: these are example funds. No real money is charged or paid out.</p>}
             {!preview && !summary.configured ? (
-              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren't available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
+              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren&apos;t available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
             ) : !summary.connected && !preview ? (
               session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding prepare={async () => {}} onExit={() => void refresh()} />
             ) : (

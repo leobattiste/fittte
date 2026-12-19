@@ -23,7 +23,7 @@ export function useCountUp(to: number | null, from?: number | null, ms = 600) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [to, from, ms]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [to, from, ms]);
   return v;
 }
 
