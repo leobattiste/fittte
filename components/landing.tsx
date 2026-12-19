@@ -15,14 +15,14 @@ const wrap = "mx-auto w-full max-w-[1200px] lg:max-w-none px-5 sm:px-8 lg:px-12"
 const button = "pressable inline-flex min-h-[46px] items-center justify-center rounded-full border border-forest bg-forest px-6 py-2.5 text-body font-normal text-cream disabled:opacity-60";
 const heading = "text-[35px] md:text-[45px] font-semibold leading-[1.1] tracking-[-0.04em]";
 const features = [
-  { name: "Partners", visual: <ServicesVisual />, description: "Browse ID-verified partners across 12 categories, from strength and cardio to dance, combat sports and recovery. Compare rates, availability and reviews, then book by the hour." },
+  { name: "Partners", visual: <ServicesVisual />, description: "Browse partners across 12 categories, from strength and cardio to dance, combat sports and recovery. Compare rates, availability and reviews, then book by the hour." },
   { name: "Posts", visual: <PostsVisual />, description: "See partners in action. Partners share workout photos you can like, comment on and save, so you get a feel for someone before you book." },
   { name: "Messages", visual: <MessagesVisual />, description: "Talk with your partner before and after you book: agree on the place, the time and the plan, and keep everything in one place." },
 ];
 const useCases = ACTIVITY_CATEGORIES.map((c) => [c.name, c.activities.slice(0, 4).join(", ") + (c.activities.length > 4 ? " and more." : ".")]);
 const journeys = [
   { name: "For partners", steps: [
-    ["Verify and join", "Sign up free, pass a quick ID check and pay a one-time $39 fee."],
+    ["Apply and join", "Fill in your partner profile, connect payouts and pay a one-time $39 fee. Add an optional ID check for a verified badge."],
     ["Set up your profile", "Pick up to 3 categories, your activities, your hourly rate and when you're free."],
     ["Get booked and paid", "Accept requests, meet in person and get paid to your bank. No booking fees."],
   ] },
@@ -33,13 +33,13 @@ const journeys = [
   ] },
 ];
 const faqs = [
-  ["What is fittte?", "A marketplace for fitness partners. Book an ID-verified partner to lift, run, play, dance or recover with you, always in person."],
-  ["Who can be a partner?", "Anyone 18 or older who passes an ID check and pays a one-time $39 fee."],
+  ["What is fittte?", "A marketplace for fitness partners. Book a partner to lift, run, play, dance or recover with you, always in person."],
+  ["Who can be a partner?", "Anyone 18 or older who completes the partner application and pays a one-time $39 fee. The ID check is optional and earns a verified badge."],
   ["What can I book a partner for?", "76 activities across 12 categories, from adaptive training and aquatics to recreational sports and strength training."],
   ["Are partners personal trainers?", "No. Partners exercise alongside you and keep you going. They don't coach, give instruction or rehab, or give medical or diet advice."],
   ["What isn't allowed?", "Anything romantic, sexual or illegal, coaching or medical advice presented as professional, and meeting anywhere other than a gym, studio, park or other public place."],
   ["How does payment work?", "Partners charge by the hour, paid in the app through Stripe when your partner accepts. The payment goes straight to your partner. No booking fees."],
-  ["Can I cancel?", "Yes, before it starts. If you've already paid, the payment is refunded."],
+  ["Can I cancel?", "Yes, before it starts. If you've already paid, you're refunded in full. After it starts, report any problem from the booking."],
   ["When does it launch?", "We haven't announced a launch date. Join the launch list and we'll email you when booking opens."],
 ];
 
@@ -100,7 +100,7 @@ export function Landing() {
       <main id="main-content">
         <Hero04
           title="Rent a fitness partner."
-          description="Work out with an ID-verified partner: strength, cardio, yoga, sports, dance, combat, outdoor, recovery and adaptive training, always in person. Partners earn on their own schedule."
+          description="Work out with a fitness partner: strength, cardio, yoga, sports, dance, combat, outdoor, recovery and adaptive training, always in person. Partners earn on their own schedule."
           primaryImage={photo}
           secondaryImage="https://images.pexels.com/photos/6551076/pexels-photo-6551076.jpeg?auto=compress&cs=tinysrgb&w=1000"
           primaryAlt="Two people training together in a gym"
@@ -116,7 +116,7 @@ export function Landing() {
               <h2 className={heading}>A fitness partner who shows up.</h2>
             </div>
             <div className="space-y-4 text-[16px] leading-[1.65] text-forest">
-              <p>Exercise is easier with someone next to you: a pace partner for runs, a buddy for a hike or a swim, someone who expects you at 6 AM. Pick from 76 activities across 12 categories, and filter by experience, intensity, goals and where you like to work out. Every partner passes an ID check.</p>
+              <p>Exercise is easier with someone next to you: a pace partner for runs, a buddy for a hike or a swim, someone who expects you at 6 AM. Pick from 76 activities across 12 categories, and filter by experience, intensity, goals and where you like to work out. Look for the ID-verified badge on partners who passed Stripe&apos;s ID check.</p>
             </div>
           </div>
         </section>
@@ -134,7 +134,7 @@ export function Landing() {
         </section>
 
         <section id="how-it-works" className={wrap + " scroll-mt-6 py-12 sm:py-16 lg:py-20"}>
-          <div><p className="text-headline text-charcoal-60">How it works</p><h2 className={heading + " mt-2"}>Book a partner, or become one.</h2><p className="mt-4 max-w-[640px] text-[16px] leading-[1.6] text-charcoal-60">Partners verify their ID and set their activities and rate. Clients book by the hour, pay in the app and leave a review after the session.</p></div>
+          <div><p className="text-headline text-charcoal-60">How it works</p><h2 className={heading + " mt-2"}>Book a partner, or become one.</h2><p className="mt-4 max-w-[640px] text-[16px] leading-[1.6] text-charcoal-60">Partners set up their profile, activities and rate. Clients book by the hour, pay in the app and leave a review after the session.</p></div>
           <div className="mt-10 flex flex-col gap-16 md:mt-14 md:gap-24">
             <div className="grid gap-16 md:grid-cols-2 md:gap-10 lg:gap-14">
             {journeys.map(({ name, steps }, i) => (
@@ -164,7 +164,7 @@ export function Landing() {
         <div className={wrap + " grid gap-12 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-16"}>
           <div className="max-w-[480px]">
             <Link href="/" aria-label="fittte home" className="inline-block text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
-            <p className="mt-3 text-[16px] leading-[1.6] text-charcoal-60">fittte: work out with ID-verified partners.</p>
+            <p className="mt-3 text-[16px] leading-[1.6] text-charcoal-60">fittte: work out with a partner.</p>
             <h2 className="mt-8 text-[20px] font-semibold tracking-[-0.02em]">Get launch updates</h2>
             <p className="mt-1 text-[16px] leading-[1.6] text-charcoal-60">Hear when booking opens. No spam.</p>
             <div className="mt-4">

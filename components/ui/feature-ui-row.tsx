@@ -161,7 +161,7 @@ function Tick({ on, delay }: { on: boolean; delay: number }) {
 export function PartnerJourneyVisual() {
   const { ref, on, reduce } = useShow();
   const step = useSteps(on, reduce, [2200]);
-  const rows = [["ID check", "Verified"], ["Partner fee", "$39 paid"], ["Profile", "3 categories, $22/hr"]];
+  const rows = [["Profile", "3 categories, $22/hr"], ["Payouts", "Connected"], ["Partner fee", "$39 paid"]];
   return (
     <div ref={ref} className="relative mt-14 w-[min(380px,74vw)]">
       <motion.div {...rise(on, 0.2, 20)} className="absolute -right-2 -top-12 z-10 flex h-[46px] items-center gap-2 rounded-full border border-line bg-cream px-4 text-[16px] md:-right-10">

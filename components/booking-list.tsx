@@ -7,6 +7,7 @@ import { Avatar, Button, Sheet } from "@/components/ui";
 import { Tabs } from "@/components/tabs";
 import { METHOD_LABEL } from "@/lib/companions-catalog";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { ReportSheet } from "@/components/report-sheet";
 import { BOOKING_STATUS, completeBooking, leaveReview, payBooking, refundBooking, respondBooking, stopSeries, type Booking } from "@/lib/bookings-api";
 
 const usd = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
@@ -18,6 +19,7 @@ export function BookingList({ side, list, load, highlight }: { side: "client" | 
   const { showToast } = useApp();
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const [review, setReview] = useState<Booking | null>(null);
+  const [reporting, setReporting] = useState<Booking | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Preview mode accepts requests after a moment; refresh so it shows.
   useEffect(() => { const t = setInterval(() => { if (list?.some((b) => b.status === "requested")) load(); }, 3000); return () => clearInterval(t); }, [list, load]);
@@ -55,6 +57,7 @@ export function BookingList({ side, list, load, highlight }: { side: "client" | 
         <ul className="mt-4 space-y-2.5 px-4">
           {shown.map((b) => {
             const client = side === "client";
+            const start = Date.parse(b.startsAt), started = start <= Date.now(), ended = start + b.hours * 3600e3 <= Date.now();
             const btn = "pressable inline-flex h-[40px] items-center rounded-full border px-4 text-body disabled:opacity-60";
             return (
               <li key={b.id} className={clsx("rounded-[20px] border p-4", highlight === b.id ? "border-forest" : "border-line")}>
@@ -80,10 +83,14 @@ export function BookingList({ side, list, load, highlight }: { side: "client" | 
                     <button disabled={busy === b.id} className={clsx(btn, "border-line")} onClick={() => act(b, () => respondBooking(b.id, "decline"), "Declined")}>Decline</button>
                   </>}
                   {client && b.status === "accepted" && <button disabled={busy === b.id} className={clsx(btn, "border-forest bg-forest text-cream")} onClick={() => pay(b)}>Pay {usd(b.amountCents)}</button>}
-                  {client && b.status === "paid" && <button disabled={busy === b.id} className={clsx(btn, "border-forest bg-forest text-cream")} onClick={() => act(b, () => completeBooking(b.id), "Marked complete. You can leave a review.")}>Mark complete</button>}
+                  {b.status === "paid" && ended && <button disabled={busy === b.id} className={clsx(btn, "border-forest bg-forest text-cream")} onClick={() => act(b, () => completeBooking(b.id), client ? "Marked complete. You can leave a review." : "Marked complete")}>Mark complete</button>}
                   {client && b.status === "completed" && !b.reviewed && <button className={clsx(btn, "border-forest bg-forest text-cream")} onClick={() => setReview(b)}>Leave a review</button>}
-                  {(b.status === "requested" || b.status === "accepted") && <button disabled={busy === b.id} className={clsx(btn, "border-line")} onClick={() => act(b, () => respondBooking(b.id, "cancel"), "Cancelled")}>Cancel</button>}
-                  {b.status === "paid" && <button disabled={busy === b.id} className={clsx(btn, "border-line")} onClick={() => act(b, () => refundBooking(b.id), "Cancelled and refunded")}>Cancel and refund</button>}
+                  {(b.status === "requested" || b.status === "accepted") && !started && <button disabled={busy === b.id} className={clsx(btn, "border-line")} onClick={() => act(b, () => respondBooking(b.id, "cancel"), "Cancelled")}>Cancel</button>}
+                  {client && b.status === "paid" && !started && <button disabled={busy === b.id} className={clsx(btn, "border-line")}
+                    onClick={() => { if (confirm("Cancel this session and get a full refund?")) act(b, () => refundBooking(b.id), "Cancelled and refunded"); }}>Cancel and refund</button>}
+                  {!client && (b.status === "paid" || b.status === "completed") && <button disabled={busy === b.id} className={clsx(btn, "border-line")}
+                    onClick={() => { if (confirm(`Refund ${usd(b.amountCents)} to ${b.peer?.name ?? "your client"}? It comes out of your Stripe balance.`)) act(b, () => refundBooking(b.id), "Refunded"); }}>Refund client</button>}
+                  {client && started && (b.status === "paid" || b.status === "completed") && b.peer && <button className={clsx(btn, "border-line")} onClick={() => setReporting(b)}>Report a problem</button>}
                   {b.seriesId && b.seriesStatus !== "ended" && <button disabled={busy === b.id} className={clsx(btn, "border-line")}
                     onClick={() => { if (confirm("Stop the weekly series? Unpaid upcoming sessions are cancelled.")) act(b, () => stopSeries(b.seriesId!), "Weekly series stopped"); }}>Stop weekly</button>}
                   {b.peer && <Link href={`/messages/new?to=${b.peer.id}&name=${encodeURIComponent(b.peer.name)}`} className={clsx(btn, "border-line")}>Message</Link>}
@@ -95,6 +102,7 @@ export function BookingList({ side, list, load, highlight }: { side: "client" | 
       )}
 
       <ReviewSheet b={review} onClose={() => setReview(null)} onDone={load} />
+      {reporting?.peer && <ReportSheet open onClose={() => setReporting(null)} name={reporting.peer.name} subjectId={reporting.peer.id} bookingId={reporting.id} />}
       <InAppCheckout session={checkout} title="Pay for your session" onClose={() => { setCheckout(null); void load(); }} onComplete={paid} />
     </div>
   );

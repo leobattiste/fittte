@@ -116,7 +116,7 @@ interface Store extends Data {
   unsendMessage: (threadId: string, msgId: string) => Promise<void>;
   respondThread: (id: string, accept: boolean) => Promise<void>;
   setBlocked: (peerId: string, blocked: boolean) => Promise<void>;
-  report: (r: { subjectId: string; reason: string; details?: string }) => Promise<void>;
+  report: (r: { subjectId: string; reason: string; details?: string; bookingId?: string }) => Promise<void>;
   finishOnboarding: () => void;
   signOut: () => Promise<void>;
 }
@@ -458,10 +458,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       set((d) => ({ ...d, blocked: blocked ? [...d.blocked, peerId] : d.blocked.filter((x) => x !== peerId) }));
     },
 
-    report: async ({ subjectId, reason, details }) => {
+    report: async ({ subjectId, reason, details, bookingId }) => {
       if (!requireAccount()) return;
       if (LIVE) {
-        const { error } = await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null });
+        const { error } = await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null, ...(bookingId ? { booking_id: bookingId } : {}) });
         if (error) return fail(error);
       }
       showToast("Report sent. Our team will review it.");

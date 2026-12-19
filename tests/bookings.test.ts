@@ -5,7 +5,8 @@ import { applicationFee, createBookingPayments, PLATFORM_FEE_CENTS } from "../li
 
 type Call = { name: string; args: unknown[] };
 const BOOKING = { id: "11111111-1111-4111-8111-111111111111", client_id: "client", student_id: "partner", status: "accepted", amount_cents: 2200, fee_cents: 0,
-  title: "Weightlifting", series_id: null as string | null, payment_intent: null as string | null, student_account: "acct_partner", student_enabled: true };
+  title: "Weightlifting", series_id: null as string | null, payment_intent: null as string | null, student_account: "acct_partner", student_enabled: true,
+  starts_at: undefined as string | undefined, ends_at: undefined as string | undefined };
 
 function fixture(opts: { ready?: boolean; booking?: Partial<typeof BOOKING>; due?: unknown[]; piStatus?: string; piMeta?: Record<string, string> } = {}) {
   const calls: Call[] = [];
@@ -120,4 +121,37 @@ test("series charges run on the partner's account and skip partners who aren't r
   assert.equal(creates.length, 1);
   assert.deepEqual(creates[0].args[1], { stripeAccount: "acct_partner", idempotencyKey: "series-charge-b1" });
   assert.equal((creates[0].args[0] as Stripe.PaymentIntentCreateParams).off_session, true);
+});
+
+const HOUR = 3600e3;
+const at = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+
+test("clients can cancel and get refunded only before the session starts; partners can refund any time", async () => {
+  const before = fixture({ booking: { status: "paid", payment_intent: "pi_1", starts_at: at(2 * HOUR), ends_at: at(3 * HOUR) } });
+  assert.equal((await before.svc.refund(before.b, "client")).status, 200);
+
+  const after = fixture({ booking: { status: "paid", payment_intent: "pi_1", starts_at: at(-3 * HOUR), ends_at: at(-2 * HOUR) } });
+  const r = await after.svc.refund(after.b, "client");
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /report it/);
+  assert.equal(after.calls.some((c) => c.name === "refunds.create"), false);
+  assert.equal((await after.svc.refund(after.b, "partner")).status, 200);
+
+  const done = fixture({ booking: { status: "completed", payment_intent: "pi_1", starts_at: at(-50 * HOUR), ends_at: at(-49 * HOUR) } });
+  assert.equal((await done.svc.refund(done.b, "client")).status, 409);
+  assert.equal((await done.svc.refund(done.b, "partner")).status, 200);
+});
+
+test("either side can mark a paid session complete, but only after it ends", async () => {
+  const early = fixture({ booking: { status: "paid", payment_intent: "pi_1", starts_at: at(-HOUR / 2), ends_at: at(HOUR / 2) } });
+  assert.equal((await early.svc.complete(early.b, "client")).status, 409);
+  const ended = fixture({ booking: { status: "paid", payment_intent: "pi_1", starts_at: at(-2 * HOUR), ends_at: at(-HOUR) } });
+  assert.equal((await ended.svc.complete(ended.b, "partner")).status, 200);
+  assert.equal((await ended.svc.complete(ended.b, "stranger")).status, 403);
+});
+
+test("clients can't pay once the session's start time has passed", async () => {
+  const late = fixture({ booking: { status: "accepted", starts_at: at(-HOUR), ends_at: at(0) } });
+  assert.equal((await late.svc.checkout(late.b, "client", "https://fittte.test")).status, 409);
+  assert.equal(late.calls.some((c) => c.name === "checkout.create"), false);
 });

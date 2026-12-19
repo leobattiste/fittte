@@ -16,6 +16,7 @@ export const PLATFORM_FEE_CENTS = 0;
 interface ServerBooking {
   id: string; client_id: string; student_id: string; status: string; amount_cents: number; fee_cents: number; title: string; series_id: string | null;
   payment_intent: string | null; student_account: string | null; student_enabled: boolean | null;
+  starts_at?: string; ends_at?: string;
 }
 interface DueSession { id: string; amount_cents: number; fee_cents: number; title: string; customer: string; payment_method: string; account: string | null; account_enabled: boolean }
 type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -28,6 +29,8 @@ export interface BookingDeps {
   chargesReady: (accountId: string) => Promise<boolean>;
   livemode: () => boolean;
   publishableKey: () => string | null;
+  /** Current time in ms (injectable for tests). */
+  now?: () => number;
 }
 
 const fail = (error: string, status = 400) => json({ error }, status);
@@ -50,7 +53,8 @@ function describeStripeError(e: unknown): { message: string; status: number } {
   return { message: "Payment couldn't be started. Try again.", status: 500 };
 }
 
-export function createBookingPayments(deps: BookingDeps) {
+export function createBookingPayments(input: BookingDeps) {
+  const deps = { ...input, now: input.now ?? (() => Date.now()) };
   const setStatus = (id: string, status: string, extra: { pi?: string; session?: string; error?: string } = {}) =>
     deps.rpc("server_set_booking", { p_secret: deps.secret(), p_booking: id, p_status: status, p_payment_intent: extra.pi ?? null, p_session: extra.session ?? null,
       p_transfer: null, p_charge_error: extra.error ?? null });
@@ -74,6 +78,7 @@ export function createBookingPayments(deps: BookingDeps) {
       if (!deps.publishableKey()) return fail("Payments aren't set up yet.", 503);
       if (b.client_id !== userId) return fail("Only the client can pay for this booking.", 403);
       if (b.status !== "accepted") return fail(b.status === "paid" ? "This booking is already paid." : "The partner has to accept before you pay.", 409);
+      if (b.starts_at && Date.parse(b.starts_at) <= deps.now()) return fail("This session's start time has passed. Book a new time with your partner.", 409);
       if (!b.student_account) return fail("This partner hasn't set up payouts yet. Message them, then try again.", 409);
       if (!(await deps.chargesReady(b.student_account))) return fail("This partner's Stripe account isn't ready to take payments yet. Message them, then try again.", 409);
       // The amount comes only from our own booking record, in cents.
@@ -99,19 +104,27 @@ export function createBookingPayments(deps: BookingDeps) {
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
     },
 
-    /** Funds are already with the partner; completing only closes the booking and opens reviews. */
+    /** Funds are already with the partner; completing only closes the booking and opens reviews. Either side can, once the session has ended. */
     async complete(b: ServerBooking, userId: string) {
-      if (b.client_id !== userId) return fail("Only the client can mark this booking complete.", 403);
+      if (![b.client_id, b.student_id].includes(userId)) return fail("You can't complete this booking.", 403);
       if (b.status !== "paid") return fail("Only paid bookings can be completed.", 409);
+      if (b.ends_at && Date.parse(b.ends_at) > deps.now()) return fail("You can mark this complete once the session has ended.", 409);
       const { error } = await setStatus(b.id, "completed");
       if (error) return fail("Couldn't save. Try again.", 500);
       return json({ ok: true });
     },
 
-    /** Cancel and refund a paid session. The refund comes out of the partner's balance. */
+    /**
+     * Refund a paid session from the partner's balance. Clients can cancel and get refunded only before the session starts;
+     * after that, problems go through a report. Partners can refund their client at any time, including after completion.
+     */
     async refund(b: ServerBooking, userId: string) {
-      if (![b.client_id, b.student_id].includes(userId)) return fail("You can't cancel this booking.", 403);
-      if (b.status !== "paid" || !b.payment_intent || !b.student_account) return fail("Only paid bookings can be refunded here.", 409);
+      const partner = b.student_id === userId;
+      if (!partner && b.client_id !== userId) return fail("You can't cancel this booking.", 403);
+      if (!b.payment_intent || !b.student_account) return fail("Only paid bookings can be refunded here.", 409);
+      if (partner ? !["paid", "completed"].includes(b.status) : b.status !== "paid") return fail("Only paid bookings can be refunded here.", 409);
+      if (!partner && b.starts_at && Date.parse(b.starts_at) <= deps.now())
+        return fail("This session has already started, so it can't be cancelled for a refund. If something went wrong, report it from the booking and we'll look into it.", 409);
       try {
         await deps.stripe().refunds.create({ payment_intent: b.payment_intent, refund_application_fee: true, metadata: { booking_id: b.id } },
           { stripeAccount: b.student_account, idempotencyKey: `booking-refund-${b.id}` });
@@ -224,6 +237,13 @@ export function createBookingPayments(deps: BookingDeps) {
       }
       return { charged, failed, skipped };
     },
+
+    /** Daily: complete paid sessions 48 hours after they end, and expire requests nobody acted on before the start time. */
+    async closeOldBookings(): Promise<{ completed: number; expired: number }> {
+      const { data, error } = await deps.rpc("server_close_old_bookings", { p_secret: deps.secret() });
+      if (error) throw new Error("Couldn't close old bookings");
+      return data as { completed: number; expired: number };
+    },
   };
 }
 
@@ -259,6 +279,7 @@ export async function refund(req: Request) {
   return service.refund(r.b, r.user.id);
 }
 export const handleBookingEvent = (event: Stripe.Event) => service.handleEvent(event);
+export const closeOldBookings = () => service.closeOldBookings();
 export async function chargeDueSeries() {
   if (!billingConfiguration().configured) return { charged: 0, failed: 0, skipped: 0 };
   return service.chargeDueSeries();

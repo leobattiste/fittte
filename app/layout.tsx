@@ -5,7 +5,7 @@ import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {
   title: "fittte",
-  description: "Book an ID-verified fitness partner.",
+  description: "Book a fitness partner.",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "fittte" },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },

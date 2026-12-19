@@ -16,7 +16,7 @@ export default function Welcome() {
 
       <h1 className="mt-16 text-largetitle font-bold">Rent a fitness partner.</h1>
       <p className="mt-4 text-body text-charcoal-60">
-        Work out with an ID-verified partner: strength, cardio, yoga, sports, dance, combat, outdoor, recovery and adaptive training. Partners earn money on their own schedule.
+        Work out with a fitness partner: strength, cardio, yoga, sports, dance, combat, outdoor, recovery and adaptive training. Partners earn money on their own schedule.
       </p>
 
       <ul className="mt-9 flex flex-col gap-2.5">
