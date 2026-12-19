@@ -1,6 +1,6 @@
 import "server-only";
 import type Stripe from "stripe";
-import { billingConfiguration, db, json, origin, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
+import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
 import { connectErrorResponse, connectResponse, connectService } from "@/lib/stripe-connect";
 
 /** One-time fee to become a partner, in cents. */
@@ -64,7 +64,6 @@ export async function payFee(req: Request) {
   let payouts;
   try { payouts = await connectService.applicationPayoutStatus(req); } catch { return fail("We couldn't check your payout account. Try again.", 502); }
   if (!payouts.connected || !payouts.complete) return fail("Connect your payout account before paying the application fee.", 409);
-  const site = origin(req);
   const s = await stripe().checkout.sessions.create({
     mode: "payment",
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: PARTNER_FEE_CENTS, product_data: { name: "fittte partner application fee", description: "One-time. No booking fees or commissions." } } }],
@@ -73,9 +72,8 @@ export async function payFee(req: Request) {
     client_reference_id: user.id,
     customer_email: user.email ?? undefined,
     ui_mode: "embedded_page",
-    redirect_on_completion: "if_required",
-    return_url: `${site}/dashboard?step=paid`,
-  }, { idempotencyKey: `partner-fee-${user.id}-${PARTNER_FEE_CENTS}-${billing.livemode ? "live" : "test"}-${new Date().toISOString().slice(0, 13)}-embedded` });
+    redirect_on_completion: "never",
+  }, { idempotencyKey: `partner-fee-${user.id}-${PARTNER_FEE_CENTS}-${billing.livemode ? "live" : "test"}-${new Date().toISOString().slice(0, 13)}-embedded-v2` });
   return json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey });
 }
 

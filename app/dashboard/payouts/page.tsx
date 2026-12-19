@@ -98,6 +98,10 @@ export default function PayoutsPage() {
                 <p className="mt-2 px-1 text-footnote text-charcoal-60">Clients pay you directly through Stripe. Pending funds are still settling, and Stripe's processing fee comes out of each payment, so balances can differ from booking totals.</p>
 
                 {preview ? <p className="mt-4 text-subhead text-charcoal-60">In the live app, Stripe's secure tools let you withdraw available funds, choose a payout schedule and manage your bank account.</p> : accessToken && <StripePayouts accessToken={accessToken} onboarding={!summary.chargesEnabled || summary.requirementsDue} onExit={() => void refresh()} />}
+                {!preview && accessToken && <div className="mt-4 flex flex-wrap gap-4 text-body">
+                  <Link className="underline underline-offset-4" href="/dashboard/payouts/balances">Balance details</Link>
+                  <Link className="underline underline-offset-4" href="/dashboard/payouts/documents">Documents</Link>
+                </div>}
 
                 <section className="mt-7">
                   <h2 className="text-title3 font-semibold">Recent bank payouts</h2>

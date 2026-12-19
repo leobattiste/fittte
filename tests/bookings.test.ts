@@ -13,7 +13,7 @@ function fixture(opts: { ready?: boolean; booking?: Partial<typeof BOOKING>; due
   const call = (name: string, ...args: unknown[]) => { calls.push({ name, args }); };
   const b = { ...BOOKING, ...opts.booking };
   const client = {
-    checkout: { sessions: { create: async (...a: unknown[]) => { call("checkout.create", ...a); return { url: "https://checkout.stripe.com/test" }; } } },
+    checkout: { sessions: { create: async (...a: unknown[]) => { call("checkout.create", ...a); return { client_secret: "test_embedded_session" }; } } },
     refunds: { create: async (...a: unknown[]) => { call("refunds.create", ...a); return { id: "re_1" }; } },
     paymentIntents: {
       create: async (...a: unknown[]) => { call("pi.create", ...a); return { id: "pi_series", status: opts.piStatus ?? "succeeded" }; },
@@ -35,13 +35,15 @@ const rpcStatus = (calls: Call[]) => calls.filter((c) => c.name === "server_set_
 
 test("checkout is a direct charge on the partner's account with a server-computed amount and idempotency key", async () => {
   const { svc, calls, b } = fixture();
-  const res = await svc.checkout(b, "client", "https://fittte.example");
+  const res = await svc.checkout(b, "client");
   assert.equal(res.status, 200);
   const [params, options] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams, Stripe.RequestOptions];
   assert.equal(options.stripeAccount, "acct_partner");
-  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded`);
+  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded-v2`);
   assert.equal(params.ui_mode, "embedded_page", "checkout stays in the app");
-  assert.equal(params.redirect_on_completion, "if_required");
+  assert.equal(params.redirect_on_completion, "never");
+  assert.equal("return_url" in params, false);
+  assert.equal((await res.json()).clientSecret, "test_embedded_session");
   assert.equal("success_url" in params, false);
   assert.equal(params.line_items?.[0].price_data?.unit_amount, 2200);
   assert.equal(params.payment_intent_data?.application_fee_amount, undefined, "no booking fee today");
@@ -58,18 +60,18 @@ test("application fee is only fittte's cut and never more than the booking", () 
 
 test("no charge until the partner's card_payments capability is active", async () => {
   const { svc, calls, b } = fixture({ ready: false });
-  assert.equal((await svc.checkout(b, "client", "https://x")).status, 409);
+  assert.equal((await svc.checkout(b, "client")).status, 409);
   assert.equal(calls.some((c) => c.name === "checkout.create"), false);
 });
 
 test("only the client can pay, and only after the partner accepts", async () => {
-  assert.equal((await fixture().svc.checkout(BOOKING, "someone", "https://x")).status, 403);
-  assert.equal((await fixture().svc.checkout({ ...BOOKING, status: "requested" }, "client", "https://x")).status, 409);
+  assert.equal((await fixture().svc.checkout(BOOKING, "someone")).status, 403);
+  assert.equal((await fixture().svc.checkout({ ...BOOKING, status: "requested" }, "client")).status, 409);
 });
 
 test("weekly series saves the card on the partner's account", async () => {
   const { svc, calls, b } = fixture({ booking: { series_id: "series-1" } });
-  await svc.checkout(b, "client", "https://x");
+  await svc.checkout(b, "client");
   const [params] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams];
   assert.equal(params.payment_intent_data?.setup_future_usage, "off_session");
   await svc.handleEvent(ev("checkout.session.completed", { id: "cs_1", payment_status: "paid", payment_intent: "pi_1", metadata: { kind: "booking", booking_id: b.id, series_id: "series-1" } }));
@@ -152,6 +154,6 @@ test("either side can mark a paid session complete, but only after it ends", asy
 
 test("clients can't pay once the session's start time has passed", async () => {
   const late = fixture({ booking: { status: "accepted", starts_at: at(-HOUR), ends_at: at(0) } });
-  assert.equal((await late.svc.checkout(late.b, "client", "https://fittte.test")).status, 409);
+  assert.equal((await late.svc.checkout(late.b, "client")).status, 409);
   assert.equal(late.calls.some((c) => c.name === "checkout.create"), false);
 });

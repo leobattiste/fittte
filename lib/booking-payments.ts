@@ -1,6 +1,6 @@
 import "server-only";
 import type Stripe from "stripe";
-import { billingConfiguration, db, json, origin, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
+import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
 import { getChargeReadiness } from "@/lib/stripe-connect";
 
 /*
@@ -74,7 +74,7 @@ export function createBookingPayments(input: BookingDeps) {
     setStatus, booking,
 
     /** Client pays an accepted booking with Checkout, created on the partner's connected account. */
-    async checkout(b: ServerBooking, userId: string, site: string) {
+    async checkout(b: ServerBooking, userId: string) {
       if (!deps.publishableKey()) return fail("Payments aren't set up yet.", 503);
       if (b.client_id !== userId) return fail("Only the client can pay for this booking.", 403);
       if (b.status !== "accepted") return fail(b.status === "paid" ? "This booking is already paid." : "The partner has to accept before you pay.", 409);
@@ -95,11 +95,10 @@ export function createBookingPayments(input: BookingDeps) {
             ...(b.series_id ? { setup_future_usage: "off_session" as const } : {}) },
           metadata: meta,
           client_reference_id: userId,
-          // Embedded in the app: no redirect to Stripe and no return URL unless a bank app requires one.
+          // Only offer methods that complete in embedded Checkout.
           ui_mode: "embedded_page",
-          redirect_on_completion: "if_required",
-          return_url: `${site}/bookings?b=${b.id}&paid=1`,
-        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded` });
+          redirect_on_completion: "never",
+        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded-v2` });
         return json({ clientSecret: session.client_secret, publishableKey: deps.publishableKey(), stripeAccount: b.student_account });
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
     },
@@ -268,7 +267,7 @@ async function load(req: Request): Promise<{ user: { id: string }; b: ServerBook
 
 export async function pay(req: Request) {
   const r = await load(req); if (r instanceof Response) return r;
-  return service.checkout(r.b, r.user.id, origin(req));
+  return service.checkout(r.b, r.user.id);
 }
 export async function complete(req: Request) {
   const r = await load(req); if (r instanceof Response) return r;

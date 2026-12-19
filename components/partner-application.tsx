@@ -365,7 +365,7 @@ export function PartnerApplication() {
           ) : !payoutToken && (
             <div className="mt-4 rounded-[20px] border border-line p-4">
               <p className="text-headline">{payouts?.connected ? "Finish your payout setup" : "Connect your payout account"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? "Stripe still needs a few details." : "Takes about 5 minutes. Everything stays on this page."}</p>
+              <p className="mt-1 text-subhead text-charcoal-60">{payouts?.connected ? "Stripe still needs a few details." : "Set up payouts here on Fittte. Stripe may open a security check in a separate window."}</p>
               <Button className="mt-3" onClick={() => void startPayouts()} disabled={busy !== null}>{busy === "payouts" ? "Opening…" : payouts?.connected ? "Continue setup" : "Set up payouts"}</Button>
             </div>
           )}
