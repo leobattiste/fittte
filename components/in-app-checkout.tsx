@@ -8,22 +8,21 @@ import { Sheet } from "./ui";
 
 export interface CheckoutSession { clientSecret: string; publishableKey: string; stripeAccount?: string | null }
 
-/**
- * Stripe Checkout inside a fittte sheet: the card form, 3-D Secure and the result all stay in the app.
- * For bookings, Stripe.js is initialized on the partner's connected account (direct charge).
- */
+/** Stripe's card form. For bookings, Stripe.js is initialized on the partner's connected account (direct charge). */
+export function CheckoutForm({ session, onComplete }: { session: CheckoutSession; onComplete: () => void }) {
+  const stripe = useMemo(() => loadStripe(session.publishableKey, session.stripeAccount ? { stripeAccount: session.stripeAccount } : undefined), [session.publishableKey, session.stripeAccount]);
+  return (
+    <EmbeddedCheckoutProvider key={session.clientSecret} stripe={stripe} options={{ fetchClientSecret: async () => session.clientSecret, onComplete }}>
+      <EmbeddedCheckout />
+    </EmbeddedCheckoutProvider>
+  );
+}
+
+/** Stripe Checkout inside a fittte sheet: the card form, 3-D Secure and the result all stay in the app. */
 export function InAppCheckout({ session, title, onClose, onComplete }: { session: CheckoutSession | null; title: string; onClose: () => void; onComplete: () => void }) {
-  const stripe = useMemo(() => session ? loadStripe(session.publishableKey, session.stripeAccount ? { stripeAccount: session.stripeAccount } : undefined) : null,
-    [session?.publishableKey, session?.stripeAccount]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet open={Boolean(session)} onClose={onClose} title={title} detent="large">
-      {session && stripe && (
-        <div className="px-1 pb-6">
-          <EmbeddedCheckoutProvider key={session.clientSecret} stripe={stripe} options={{ fetchClientSecret: async () => session.clientSecret, onComplete }}>
-            <EmbeddedCheckout />
-          </EmbeddedCheckoutProvider>
-        </div>
-      )}
+      {session && <div className="px-1 pb-6"><CheckoutForm session={session} onComplete={onComplete} /></div>}
     </Sheet>
   );
 }

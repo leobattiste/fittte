@@ -83,6 +83,9 @@ export function PartnerApplication() {
     };
   }
   useEffect(() => { void load(); }, [load]);
+  // The iPhone app sends finished applications here to pay the fee.
+  const toSubmit = params.get("step") === "submit" && app !== null && app.problems.filter((p) => p !== "fee").length === 0;
+  useEffect(() => { if (toSubmit) setTab("submit"); }, [toSubmit]);
 
   /* ── Autosave: 800ms after the last change, one save at a time, retried on failure ── */
   const flush = useCallback(() => {

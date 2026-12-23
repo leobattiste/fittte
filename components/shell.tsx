@@ -82,7 +82,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const leave = () => { leaving.current = true; setMenu(false); void signOut().then(() => { showToast("Signed out"); router.push("/partners"); }); };
   const iconBtn = "relative grid h-[46px] w-[46px] place-items-center rounded-full text-forest";
 
-  if (path === "/") return <>{children}<Toast text={toast} /></>;
+  // The landing page has its own frame; /app pages show inside the iPhone app.
+  if (path === "/" || path.startsWith("/app/")) return <>{children}<Toast text={toast} /></>;
 
   return (
     <div className="app-frame flex flex-col">
