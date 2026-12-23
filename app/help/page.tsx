@@ -28,7 +28,7 @@ const FAQS: { topic: Topic; q: string; a: string }[] = [
   { topic: "Safety", q: "Is it really platonic?", a: "Yes. Everything on fittte is strictly platonic. Anything romantic or sexual breaks our rules and gets the account removed." },
   { topic: "Safety", q: "How do I report something?", a: "Use Report on any profile, post or conversation. If a booking went wrong, use Report a problem on it within 48 hours of the end time." },
   { topic: "Safety", q: "Someone asked me to pay outside the app", a: "Don't. Payments outside the app aren't protected. Report the message and we'll look into it." },
-  { topic: "Account", q: "How do I delete my account?", a: "Open the menu, then Settings, then the Settings tab, and choose Delete account. Cancel or finish open bookings first." },
+  { topic: "Account", q: "How do I delete my account?", a: "On fittte.com, open the menu, then Settings, then the Settings tab, and choose Delete account. In the iPhone app, open Profile, then Settings, and choose Delete account. Cancel or finish open bookings first." },
 ];
 
 export default function Help() {
