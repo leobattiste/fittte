@@ -13,6 +13,9 @@ import type { AppNotification, Me, Message, NotificationPrefs, Reaction, Person,
  */
 export const LIVE = supabaseConfigured;
 
+/** Supabase Storage bucket for every member photo (avatars, posts, applications). */
+export const PHOTO_BUCKET = "photos";
+
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const NO_DETAILS: ProfileDetails = { city: null, state: null, career: null, interests: [], languages: [], links: {} };
@@ -305,10 +308,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const blob = await downscale(file);
           const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() ?? "jpg").toLowerCase();
           const path = `${data.me.id}/${Date.now()}-${uid()}.${ext}`;
-          // Bucket name is from the fundraising era; kept so existing photo URLs keep working.
-          const { error } = await sb!.storage.from("campaign-photos").upload(path, blob, { contentType: blob.type || file.type, cacheControl: "31536000" });
+          // The only upload bucket (public, images up to 10 MB, own folder only). Don't rename or remove it without changing this.
+          const { error } = await sb!.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type || file.type, cacheControl: "31536000" });
           if (error) throw error;
-          return sb!.storage.from("campaign-photos").getPublicUrl(path).data.publicUrl;
+          return sb!.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
         } catch {
           showToast(navigator.onLine ? `Couldn't upload ${file.name}. Try a different photo.` : "You're offline. Reconnect and try the upload again.");
           return null;
@@ -348,7 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           upd.display_name = name; upd.first_name = first ?? ""; upd.last_initial = (rest.join(" ")[0] ?? "").toUpperCase();
         }
         if (patch.username !== undefined) upd.username = patch.username ? patch.username.toLowerCase() : null;
-        if (patch.bio !== undefined) upd.bio = patch.bio.slice(0, 500);
+        if (patch.bio !== undefined) upd.bio = patch.bio.slice(0, 600);
         if (patch.avatarUrl !== undefined) upd.avatar_url = patch.avatarUrl;
         if (patch.allowRequests !== undefined) upd.allow_requests = patch.allowRequests;
         if (patch.isPrivate !== undefined) upd.is_private = patch.isPrivate;
