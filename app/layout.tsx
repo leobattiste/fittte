@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Book a fitness partner.",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "fittte" },
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
