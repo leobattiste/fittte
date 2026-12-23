@@ -6,7 +6,7 @@ import { connect } from "node:http2";
  * Notifications to the iPhone app, straight to Apple (no third party). Needs an Apple push key in the environment:
  * APNS_KEY (the .p8 file's text), APNS_KEY_ID and APNS_TEAM_ID. Without them pushes are skipped.
  */
-const TOPIC = process.env.APNS_TOPIC || "app.fittteonios.dqqdcm";
+const TOPIC = process.env.APNS_TOPIC || "com.fittte.app";
 const env = () => ({ key: (process.env.APNS_KEY ?? "").replace(/\\n/g, "\n"), id: process.env.APNS_KEY_ID ?? "", team: process.env.APNS_TEAM_ID ?? "" });
 export const pushConfigured = () => { const e = env(); return Boolean(e.key && e.id && e.team); };
 
