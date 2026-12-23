@@ -34,7 +34,6 @@ export const METHODS: { value: Method; label: string }[] = [{ value: "in_person"
 export const METHOD_LABEL: Record<Method, string> = { in_person: "In person", video: "Video call", audio: "Audio call" };
 
 export const categoryOf = (slug: string) => ACTIVITY_CATEGORIES.find((c) => c.slug === slug);
-export const categoryOfActivity = (activity: string) => ACTIVITY_CATEGORIES.find((c) => c.activities.includes(activity));
 export const ALL_ACTIVITIES = ACTIVITY_CATEGORIES.flatMap((c) => c.activities);
 
 export const RULES = [

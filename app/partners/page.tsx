@@ -4,7 +4,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/store";
-import { Avatar, Button, Sheet } from "@/components/ui";
+import { Avatar, Button, LoadError, Sheet } from "@/components/ui";
 import { Search, SlidersHorizontal, ArrowUpDown, ChevronDown, Check, X } from "@/components/hi";
 import { LocationInput } from "@/components/location";
 import type { Place } from "@/lib/geo";
@@ -62,10 +62,19 @@ function Partners() {
   const sort: Sort = !searching && sortChoice === "relevance" ? "rating" : sortChoice;
   const sorts = SORTS.filter(([v]) => searching || v !== "relevance");
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const near = f.place ? { lat: f.place.lat, lng: f.place.lng } : null;
   const nearKey = near ? `${near.lat},${near.lng}` : "";
-  useEffect(() => { setAll(null); browseCompanions(near).then(setAll).catch((e) => { showToast((e as Error).message); setAll([]); }); }, [nearKey, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let live = true;
+    setAll(null); setFailed(false);
+    browseCompanions(near).then((l) => { if (live) setAll(l); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [nearKey, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const category = params.get("c") ?? "";
+  useEffect(() => { setF((x) => (x.category === category || !category ? x : { ...x, category, subs: [] })); }, [category]);
 
   // Languages only list what live companions speak.
   const languages = useMemo(() => [...new Set((all ?? []).flatMap((c) => c.person.languages.map((l) => l.trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [all]);
@@ -142,7 +151,7 @@ function Partners() {
         </div>
       )}
 
-      {results === null ? (
+      {failed ? <LoadError text="We couldn't load partners. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} /> : results === null ? (
         <div className="mt-6 grid gap-2.5 px-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[114px] animate-pulse rounded-[20px] bg-cream-200" />)}</div>
       ) : results.length === 0 ? (
         <div className="mt-8 px-4">
@@ -152,7 +161,7 @@ function Partners() {
         </div>
       ) : (
         <>
-          {searching ? <p className="mt-5 px-4 text-subhead text-charcoal-60">{results.length} {results.length === 1 ? "partner" : "partners"}{f.place ? ` within ${f.miles} mi of ${f.place.label.split(",").slice(0, 2).join(",")}, plus remote` : ""} · {SORTS.find(([v]) => v === sort)![1]}</p> : <div className="mt-5" />}
+          {searching ? <p className="mt-5 px-4 text-subhead text-charcoal-60">{results.length} {results.length === 1 ? "partner" : "partners"}{f.place ? ` within ${f.miles} mi of ${f.place.label.split(",").slice(0, 2).join(",")}` : ""} · {SORTS.find(([v]) => v === sort)![1]}</p> : <div className="mt-5" />}
           <div className="mt-2 grid gap-2.5 px-4 md:grid-cols-2 xl:grid-cols-3">{results.map((c) => <PartnerCard key={c.userId} c={c} />)}</div>
         </>
       )}
@@ -195,7 +204,6 @@ function Partners() {
   );
 }
 
-/** Main categories, alphabetical; tap one to see its subcategories. Picking applies right away. */
 /** Top of the filter sheet: big category tiles, then that category's activities as a checklist (pick any number). */
 function CategoryPicker({ category, subs, onChange }: { category: string; subs: string[]; onChange: (category: string, subs: string[]) => void }) {
   const cat = categoryOf(category);

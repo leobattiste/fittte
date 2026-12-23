@@ -8,7 +8,8 @@ export const PARTNER_FEE_CENTS = 3900;
 const fail = (error: string, status = 400) => json({ error }, status);
 
 async function application(userId: string) {
-  const { data } = await db().rpc("server_partner_application", { p_secret: SECRET, p_user: userId });
+  const { data, error } = await db().rpc("server_partner_application", { p_secret: SECRET, p_user: userId });
+  if (error) throw new Error("Couldn't load the partner application");
   return (data ?? null) as {
     identity_status?: string; identity_session?: string | null; identity_livemode?: boolean | null;
     fee_paid_at?: string | null; fee_livemode?: boolean | null; started_at?: string | null; submitted_at?: string | null;

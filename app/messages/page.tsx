@@ -5,12 +5,12 @@ import clsx from "clsx";
 import { MessageCircle } from "@/components/hi";
 import { useApp } from "@/lib/store";
 import { PullToRefresh } from "@/components/motion";
-import { Empty, Avatar, Button } from "@/components/ui";
+import { Empty, Avatar, Button, Skeleton } from "@/components/ui";
 import { Tabs } from "@/components/tabs";
 import { relTime } from "@/lib/format";
 
 export default function Messages() {
-  const { threads, signedIn, loading, refresh } = useApp();
+  const { threads, signedIn, ready, refresh } = useApp();
   const [tab, setTab] = useState<"inbox" | "requests">("inbox");
   const tabId = useId();
   const withLast = threads.map((t) => {
@@ -31,12 +31,15 @@ export default function Messages() {
         ]} /></div>
       )}
       <div role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={signedIn ? `${tabId}-tab-${tab}` : undefined}>
-      {!signedIn ? (
+      {!ready ? (
+        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading messages">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full rounded-[20px]" />)}</div>
+      ) : !signedIn ? (
         <Empty icon={<MessageCircle className="h-6 w-6" />} title="Sign in to see messages" text="Partners and clients can message each other privately."
           action={<Button variant="tinted" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>Sign in</Button>} />
       ) : list.length ? (
+        <>
+        {tab === "requests" && <p className="px-4 pt-3 text-subhead text-charcoal-60">Messages from people you haven&apos;t talked with yet. You never have to respond, and you can decline or block anyone.</p>}
         <ul className="flex flex-col gap-2.5 px-4 pt-3">
-          {tab === "requests" && <p className="pb-1 text-subhead text-charcoal-60">Messages from people you haven&apos;t talked with yet. You never have to respond, and you can decline or block anyone.</p>}
           {list.map((t) => (
             <li key={t.id}>
               <Link href={`/messages/${t.id}`} className="row-card flex items-center gap-3 rounded-[20px] border border-line p-4">
@@ -56,7 +59,8 @@ export default function Messages() {
             </li>
           ))}
         </ul>
-      ) : loading ? null : (
+        </>
+      ) : (
         <Empty icon={<MessageCircle className="h-6 w-6" />}
           title={tab === "inbox" ? "No messages yet" : "No requests"}
           text={tab === "inbox" ? "Message a partner from their profile to ask questions before you book." : "New message requests from people you don't know show up here."}

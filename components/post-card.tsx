@@ -4,6 +4,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
 import { Avatar } from "./ui";
+import { ReportSheet } from "./report-sheet";
 import { Bookmark, ChevronLeft, ChevronRight, Comment, HeartLike, MoreHorizontal, Send } from "./hi";
 import { profileHref } from "@/lib/links";
 import { ago, deletePost, setLiked, setSaved, type Post } from "@/lib/posts";
@@ -17,6 +18,7 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
   const [index, setIndex] = useState(0);
   const [burst, setBurst] = useState(false);
   const [more, setMore] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [full, setFull] = useState(p.caption.length <= 140);
   const strip = useRef<HTMLDivElement>(null);
   const lastTap = useRef(0);
@@ -66,11 +68,12 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
             <span className="block truncate text-[12px] leading-4 text-charcoal-60">{p.author.username ? `@${p.author.username} · ` : ""}{ago(p.createdAt)}</span>
           </span>
         </Link>
-        {mine && (
+        {signedIn && (
           <div className="relative -my-2 -mr-2">
-            <button type="button" aria-label="Post options" onClick={() => setMore((v) => !v)} className="grid h-[46px] w-[46px] place-items-center rounded-full"><MoreHorizontal className="h-5 w-5" /></button>
+            <button type="button" aria-label="Post options" aria-expanded={more} onClick={() => setMore((v) => !v)} className="grid h-[46px] w-[46px] place-items-center rounded-full"><MoreHorizontal className="h-5 w-5" /></button>
             {more && <div className="absolute right-0 top-12 z-10 w-44 overflow-hidden rounded-[20px] border border-line bg-cream">
-              <button type="button" onClick={remove} className="h-[46px] w-full px-4 text-left text-body text-[#D92D20]">Delete post</button>
+              {mine ? <button type="button" onClick={remove} className="h-[46px] w-full px-4 text-left text-body text-[#D92D20]">Delete post</button>
+                : <button type="button" onClick={() => { setMore(false); setReporting(true); }} className="h-[46px] w-full px-4 text-left text-body">Report post</button>}
             </div>}
           </div>
         )}
@@ -123,6 +126,7 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
         )}
         {linkComments && p.comments > 0 && <Link href={href} className="block text-subhead text-charcoal-60">View {p.comments === 1 ? "1 comment" : `all ${p.comments} comments`}</Link>}
       </div>
+      <ReportSheet open={reporting} onClose={() => setReporting(false)} name={p.author.name.split(" ")[0]} subjectId={p.author.id} postId={p.id} />
     </article>
   );
 }

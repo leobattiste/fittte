@@ -24,11 +24,19 @@ export function composeNotificationEmail(n: EmailNotice): { subject: string; tex
       completed: [`${what} is complete`, `Your session for ${what} is marked complete.`],
       cancelled: [`${what} was cancelled`, `Your booking for ${what} was cancelled.`],
       refunded: [`${what} was refunded`, `${who} refunded ${money(n.amount_cents)} for ${what}.`],
+      cancelled_refunded: [`${what} was cancelled and refunded`, `Your booking for ${what} was cancelled and ${money(n.amount_cents) || "your payment"} is on its way back to your card.`],
+      refund_sent: [`${what} was refunded`, `The payment for ${what} was refunded to your client.`],
+      expired: [`${what} wasn't confirmed in time`, `Your booking for ${what} wasn't confirmed before it started, so it was cancelled.`],
+      disputed: [`${who} disputed a payment`, `${who} disputed the payment for ${what} with their bank. Respond in Payouts before the deadline.`],
+      dispute_won: [`Dispute settled in your favor`, `The payment dispute for ${what} closed in your favor.`],
+      dispute_lost: [`Dispute closed for ${what}`, `The payment dispute for ${what} went to your client, so the payment was refunded.`],
+      payment_returned: [`Your payment for ${what} is being returned`, `${what} was no longer open when you paid, so ${money(n.amount_cents) || "your payment"} is on its way back to your card.`],
       charge_failed: [`Your card wasn't charged for ${what}`, `We couldn't charge your saved card for ${what}. Pay in the app to keep the session.`],
     };
     const l = lines[status];
     if (!l) return null;
-    return { subject: l[0], text: l[1], link: status === "requested" ? `${SITE}/dashboard` : link };
+    // An amount can be missing; don't leave a gap where it would be.
+    return { subject: l[0], text: l[1].replace(/ {2,}/g, " "), link: status === "requested" ? `${SITE}/dashboard` : link };
   }
   return null;
 }

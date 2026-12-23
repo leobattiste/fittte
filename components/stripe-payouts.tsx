@@ -15,11 +15,8 @@ import { Button, Skeleton } from "./ui";
  */
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
-type Props = { prepare?: () => Promise<void>; destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
-export function StripePayouts(props: Props) {
-  return <EmbeddedTools {...props} />;
-}
-function EmbeddedTools({ userId, onboarding, onExit, destination, prepare }: Props) {
+type Props = { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
+export function StripePayouts({ userId, onboarding, onExit, destination }: Props) {
   const [challenge, setChallenge] = useState(false);
   const [excludedFields, setExcludedFields] = useState<string[]>([]);
   const [needsSetup, setNeedsSetup] = useState(onboarding);
@@ -50,12 +47,9 @@ function EmbeddedTools({ userId, onboarding, onExit, destination, prepare }: Pro
       }
       return body as { excludedFields?: string[]; onboarding?: boolean; clientSecret: string; publishableKey: string };
     };
-    /** Save the application draft, then create the payout account if needed (the existing one is reused). */
+    /** Create the payout account if needed (the existing one is reused). */
     const ensureAccount = async () => {
       if (!onboarding || destination) return;
-      if (prepare) {
-        try { await prepare(); } catch { throw new Error("Unable to save your draft. Check your connection and retry."); }
-      }
       const session = (await getSupabase()?.auth.getSession())?.data.session;
       if (!session || session.user.id !== userId) throw new Error("Your session changed. Sign in again to continue.");
       const res = await fetch("/api/stripe/connect", { signal: controller.signal, method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } });
@@ -97,8 +91,6 @@ function EmbeddedTools({ userId, onboarding, onExit, destination, prepare }: Pro
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
     return () => { canceled = true; controller.abort(); if (current) void current.logout().catch(() => {}); };
-    // prepare is a new function on each render; rerun only when these inputs change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {

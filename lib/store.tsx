@@ -37,7 +37,7 @@ export function cleanLinks(l: SocialLinks): SocialLinks {
 const GUEST: Me = {
   ...NO_DETAILS,
   id: "", email: "", name: "", username: null, bio: "", avatarUrl: null,
-  partner: false, allowRequests: true, isPrivate: false, isAdmin: false, payouts: null, application: null, testBilling: true,
+  partner: false, allowRequests: true, isPrivate: false, isAdmin: false, payouts: null, application: null,
   prefs: { requests: true, follows: true, messages: true, email: true }, unreadNotifications: 0,
 };
 
@@ -86,8 +86,15 @@ const withReaction = (m: Message, userId: string, emoji: string | null): Message
   ...m, reactions: [...(m.reactions ?? []).filter((r) => r.userId !== userId), ...(emoji ? [{ userId, emoji }] : [])],
 });
 
+/** My message came back from the server: drop the pending bubble it replaces (their messages replace nothing). */
+const dropPending = (list: Message[], m: Message) => {
+  const i = m.fromMe ? list.findIndex((x) => x.id.startsWith("tmp-") && x.text.trim() === m.text) : -1;
+  return i < 0 ? list : list.filter((_, j) => j !== i);
+};
+
 interface Store extends Data {
-  loadNotifications: () => Promise<void>;
+  /** Loads the list and returns how many are unread. Throws when it can't load. */
+  loadNotifications: () => Promise<number>;
   markNotificationsRead: () => Promise<void>;
   setFollow: (userId: string, on: boolean) => Promise<boolean>;
   updatePrefs: (p: Partial<NotificationPrefs>) => Promise<void>;
@@ -98,6 +105,8 @@ interface Store extends Data {
   signedIn: boolean;
   hydrated: boolean;
   loading: boolean;
+  /** Session and account are both known, so pages can tell a guest, a client and a partner apart. */
+  ready: boolean;
   onboarded: boolean;
   toast: string | null;
   unread: number;
@@ -107,17 +116,16 @@ interface Store extends Data {
   refresh: () => Promise<void>;
   loadProfile: (username: string) => Promise<PublicProfile | null>;
   uploadPhoto: (file: File) => Promise<string | null>;
-  connectPayouts: () => Promise<void>;
-  refreshPayouts: () => Promise<void>;
   /** The partner application now has a saved draft: switch "Become a partner" to "Continue partner application" right away. */
   markApplicationStarted: () => void;
   updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "allowRequests" | "isPrivate"> & ProfileDetails>) => Promise<boolean>;
   sendMessage: (peerId: string, text: string) => Promise<string | null>;
-  openThread: (id: string) => Promise<void>;
+  /** Loads the conversation. Returns false when it can't. */
+  openThread: (id: string) => Promise<boolean>;
   reactMessage: (threadId: string, msgId: string, emoji: string | null) => Promise<void>;
   unsendMessage: (threadId: string, msgId: string) => Promise<void>;
   respondThread: (id: string, accept: boolean) => Promise<void>;
-  setBlocked: (peerId: string, blocked: boolean) => Promise<void>;
+  setBlocked: (peerId: string, blocked: boolean) => Promise<boolean>;
   report: (r: { subjectId: string; reason: string; details?: string; bookingId?: string }) => Promise<void>;
   finishOnboarding: () => void;
   signOut: () => Promise<void>;
@@ -169,7 +177,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabase();
     if (!sb) return;
     if (!s) { setData(emptyData()); return; }
-    const [acct, th] = await Promise.all([sb.rpc("my_account"), sb.rpc("my_threads")]);
+    let [acct, th] = await Promise.all([sb.rpc("my_account"), sb.rpc("my_threads")]);
+    // A dropped connection must not make a partner look like a guest: retry, then keep whatever was loaded before.
+    for (let i = 0; i < 3 && acct.error; i++) {
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      [acct, th] = await Promise.all([sb.rpc("my_account"), sb.rpc("my_threads")]);
+    }
+    if (acct.error) { showToast("We couldn't load your account. Check your connection and reload."); return; }
     const a = acct.data as Row | null;
     if (!a) { setData({ ...emptyData(), me: { ...GUEST, id: s.user.id, email: s.user.email ?? "" } }); return; }
     setData((prev) => ({
@@ -180,7 +194,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         partner: Boolean(a.partner ?? a.student),
         allowRequests: a.allow_requests !== false, isPrivate: Boolean(a.is_private), isAdmin: Boolean(a.is_admin),
         payouts: (a.payouts as Me["payouts"]) ?? null,
-        testBilling: Boolean(a.test_billing),
         application: a.application ? {
           identity: ((a.application as Row).identity as NonNullable<Me["application"]>["identity"]) ?? "none", identityError: ((a.application as Row).identity_error as string) ?? null,
           feePaid: Boolean((a.application as Row).fee_paid), started: Boolean((a.application as Row).started), submitted: Boolean((a.application as Row).submitted),
@@ -191,9 +204,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       following: (a.following_ids as string[]) ?? [],
       notifications: prev.notifications,
       blocked: (a.blocked as string[]) ?? [],
-      threads: ((th.data ?? []) as ThreadRow[]).map((r) => toThread(r, prev.threads.find((t) => t.id === r.id))),
+      threads: th.error ? prev.threads : ((th.data ?? []) as ThreadRow[]).map((r) => toThread(r, prev.threads.find((t) => t.id === r.id))),
     }));
-  }, []);
+  }, [showToast]);
   const refresh = useCallback(async () => {
     if (!LIVE) return;
     const sb = getSupabase()!;
@@ -233,7 +246,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...d,
           threads: d.threads.map((t) => t.id !== r.thread_id ? t : {
             ...t,
-            messages: t.loaded && !t.messages.some((x) => x.id === m.id) ? [...t.messages.filter((x) => !x.id.startsWith("tmp-")), m] : t.messages,
+            messages: t.loaded && !t.messages.some((x) => x.id === m.id) ? [...dropPending(t.messages, m), m] : t.messages,
             unread: m.fromMe ? t.unread : t.unread + 1, lastAt: m.at, lastText: m.text, lastFromMe: m.fromMe,
             status: !m.fromMe && t.requestedByMe && t.status === "request" ? "accepted" : t.status,
           }).sort((a, b) => +new Date(b.lastAt ?? 0) - +new Date(a.lastAt ?? 0)),
@@ -271,14 +284,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [signedIn]);
   const sb = getSupabase();
   const set = setData;
-  const authHeaders = useCallback((): Record<string, string> => (
-    session ? { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" } : { "Content-Type": "application/json" }
-  ), [session]);
+  const ready = LIVE ? !loading && (!session || Boolean(data.me.id)) : hydrated;
   const unread = data.threads.reduce((n, t) => n + (t.status === "declined" || t.lastFromMe ? 0 : t.unread), 0);
 
   /* ───────── Actions ───────── */
   const store: Store = useMemo(() => ({
-    ...data, mode: LIVE ? "live" : "preview", session, signedIn, hydrated, loading, onboarded, toast, unread,
+    ...data, mode: LIVE ? "live" : "preview", session, signedIn, hydrated, loading, ready, onboarded, toast, unread,
     showToast, requireAccount, refresh,
 
     loadProfile: async (username) => {
@@ -293,7 +304,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!p) return null;
         return { ...p, ...NO_DETAILS, bio: "", joined: new Date(Date.now() - 90 * 864e5).toISOString(), allowRequests: true, limited: false, followers: 12 + (data.following.includes(p.id) ? 1 : 0), following: 4, iFollow: data.following.includes(p.id) };
       }
-      const { data: row } = await sb!.rpc("public_profile", { p_username: username });
+      const { data: row, error } = await sb!.rpc("public_profile", { p_username: username });
+      if (error) throw new Error("We couldn't load this profile. Check your connection and try again.");
       if (!row) return null;
       const r = row as Row;
       return { ...toPerson(r), ...toDetails(r), bio: String(r.bio ?? ""), joined: String(r.joined), allowRequests: r.allow_requests !== false, limited: Boolean(r.limited),
@@ -321,25 +333,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob); });
     },
 
-    connectPayouts: async () => {
-      if (!LIVE) { set((d) => ({ ...d, me: { ...d.me, payouts: { connected: true, enabled: true } } })); showToast("Payouts connected (preview)"); return; }
-      try {
-        const res = await fetch("/api/stripe/connect", { method: "POST", headers: authHeaders() });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) { showToast(body.error ?? "Couldn't start payout setup. Try again."); return; }
-        await loadAccount(session);
-      } catch { showToast("Couldn't connect to payout setup. Try again."); }
-    },
-
     markApplicationStarted: () => set((d) => d.me.application?.started ? d : ({
       ...d, me: { ...d.me, application: { identity: "none", identityError: null, feePaid: false, submitted: false, ...d.me.application, started: true } },
     })),
-
-    refreshPayouts: async () => {
-      if (!LIVE) return;
-      await fetch("/api/stripe/connect", { method: "GET", headers: authHeaders() }).catch(() => null);
-      await loadAccount(session);
-    },
 
     updateProfile: async (patch) => {
       if (!requireAccount()) return false;
@@ -405,24 +401,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     openThread: async (id) => {
       const t = data.threads.find((x) => x.id === id);
-      if (!t) return;
-      if (!LIVE) { if (t.unread) set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, unread: 0 } : x) })); return; }
+      if (!t) return true;
+      if (!LIVE) { if (t.unread) set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, unread: 0 } : x) })); return true; }
       // Already loaded (a new message arrived while the thread is open): just mark it read
       if (t.loaded) {
         set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, unread: 0 } : x) }));
         if (t.unread) await sb!.rpc("mark_thread_read", { p_thread: id });
-        return;
+        return true;
       }
       const [{ data: rows, error }, { data: rx }] = await Promise.all([
-        sb!.from("thread_messages").select("id, thread_id, sender_id, body, flagged, created_at, read_at").eq("thread_id", id).order("created_at").limit(500),
+        sb!.from("thread_messages").select("id, thread_id, sender_id, body, flagged, created_at, read_at").eq("thread_id", id).order("created_at", { ascending: false }).limit(500),
         sb!.from("thread_message_reactions").select("message_id, user_id, thread_id, emoji").eq("thread_id", id),
       ]);
-      if (error) return fail(error);
+      if (error) return false;
       const byMsg = new Map<string, Reaction[]>();
       for (const r of (rx ?? []) as ReactionRow[]) byMsg.set(r.message_id, [...(byMsg.get(r.message_id) ?? []), { userId: r.user_id, emoji: r.emoji }]);
-      set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, loaded: true, unread: 0, messages: (rows as MsgRow[]).map((r) => toMsg(r, d.me.id, byMsg.get(r.id))) } : x) }));
+      set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, loaded: true, unread: 0, messages: (rows as MsgRow[]).slice().reverse().map((r) => toMsg(r, d.me.id, byMsg.get(r.id))) } : x) }));
       // Builders are lazy: without await the update never runs
       if (t.unread) await sb!.rpc("mark_thread_read", { p_thread: id });
+      return true;
     },
 
     reactMessage: async (threadId, msgId, emoji) => {
@@ -451,14 +448,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
 
     setBlocked: async (peerId, blocked) => {
-      if (!requireAccount()) return;
+      if (!requireAccount()) return false;
       if (LIVE) {
         const { error } = blocked
           ? await sb!.from("blocks").insert({ blocker_id: data.me.id, blocked_id: peerId })
           : await sb!.from("blocks").delete().match({ blocker_id: data.me.id, blocked_id: peerId });
-        if (error) return fail(error);
+        if (error) { fail(error); return false; }
       }
-      set((d) => ({ ...d, blocked: blocked ? [...d.blocked, peerId] : d.blocked.filter((x) => x !== peerId) }));
+      set((d) => ({ ...d, blocked: blocked ? [...d.blocked.filter((x) => x !== peerId), peerId] : d.blocked.filter((x) => x !== peerId) }));
+      return true;
     },
 
     report: async ({ subjectId, reason, details, bookingId }) => {
@@ -471,14 +469,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
 
     loadNotifications: async () => {
-      if (!LIVE || !session) return;
-      const { data: rows } = await sb!.rpc("my_notifications");
+      if (!LIVE || !session) return data.notifications.filter((n) => !n.read).length;
+      const { data: rows, error } = await sb!.rpc("my_notifications");
+      if (error) throw new Error("We couldn't load your notifications. Check your connection and try again.");
       const list: AppNotification[] = ((rows ?? []) as Row[]).map((r) => ({
         id: String(r.id), kind: r.kind as AppNotification["kind"], createdAt: String(r.created_at), read: Boolean(r.read),
         amountCents: (r.amount_cents as number) ?? null, body: (r.body as string) ?? null, threadId: (r.thread_id as string) ?? null,
         actor: r.actor ? toPerson(r.actor as Row) : null,
       }));
       set((d) => ({ ...d, notifications: list }));
+      return list.filter((n) => !n.read).length;
     },
 
     markNotificationsRead: async () => {
@@ -502,20 +502,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       set((d) => ({ ...d, me: { ...d.me, prefs: next } }));
       if (LIVE) {
         const { error } = await sb!.from("profiles").update({ notification_prefs: next }).eq("id", data.me.id);
-        if (error) fail(error);
+        if (error) { fail(error); set((d) => ({ ...d, me: { ...d.me, prefs: data.me.prefs } })); }
       }
     },
 
     loadBlocked: async () => {
       if (!LIVE) return data.threads.map((t) => t.peer).filter((p) => data.blocked.includes(p.id));
-      const { data: rows } = await sb!.rpc("my_blocked");
+      const { data: rows, error } = await sb!.rpc("my_blocked");
+      if (error) throw new Error("We couldn't load your blocked list. Try again.");
       return ((rows ?? []) as Row[]).map((r) => toPerson({ ...r, verified: false }));
     },
 
     deleteAccount: async () => {
       if (!LIVE) { showToast("Preview: nothing to delete"); return false; }
+      const folder = data.me.id;
+      const { data: files } = await sb!.storage.from(PHOTO_BUCKET).list(folder, { limit: 1000 });
       const { error } = await sb!.rpc("delete_my_account");
       if (error) { fail(error); return false; }
+      // Photos live outside the database. The session stays valid for storage until sign-out below.
+      if (files?.length) await sb!.storage.from(PHOTO_BUCKET).remove(files.map((f) => `${folder}/${f.name}`)).catch(() => null);
       await sb!.auth.signOut();
       setSession(null); setData(emptyData());
       showToast("Your account was deleted");
@@ -524,9 +529,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     finishOnboarding: () => { try { localStorage.setItem(ONBOARD_KEY, "1"); } catch {} setOnboarded(true); },
     signOut: async () => { await sb?.auth.signOut(); setSession(null); setData(emptyData()); },
-  }), [data, session, signedIn, hydrated, loading, onboarded, toast, unread, showToast, requireAccount, refresh, sb, set, fail, loadAccount, authHeaders]);
+  }), [data, session, signedIn, hydrated, loading, ready, onboarded, toast, unread, showToast, requireAccount, refresh, sb, set, fail, loadAccount]);
 
-  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+  // Actions keep one identity for the whole session (they always run the latest version), so pages that load data in
+  // effects don't fetch again every time something unrelated in the store changes.
+  const latest = useRef(store);
+  latest.current = store;
+  const [actions] = useState(() => Object.fromEntries(Object.entries(store).filter(([, v]) => typeof v === "function")
+    .map(([k]) => [k, (...a: unknown[]) => (latest.current[k as keyof Store] as (...x: unknown[]) => unknown)(...a)])) as Partial<Store>);
+  const value = useMemo(() => ({ ...store, ...actions }), [store, actions]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useApp() {

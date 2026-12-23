@@ -5,6 +5,15 @@ const { withSentryConfig } = sentryConfig;
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: { remotePatterns: [{ protocol: "https", hostname: "**.supabase.co" }] },
+  async headers() {
+    return [{ source: "/:path*", headers: [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      // Nobody else may put fittte in a frame (clickjacking on Pay, Accept and Refund).
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+    ] }];
+  },
   // Fundraising pages were removed when the platform became a fitness-partner marketplace.
   // /@username is served by the profile page in app/u/[username]
   async rewrites() {

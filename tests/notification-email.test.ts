@@ -24,3 +24,11 @@ test("messages never include the message text; follows are not emailed", () => {
 test("email HTML escapes names", () => {
   assert.match(notificationHtml("<b>x</b>", "hi", "https://www.fittte.com"), /&lt;b&gt;x&lt;\/b&gt;/);
 });
+
+test("every booking status the database can send has an email", () => {
+  for (const status of ["requested", "accepted", "declined", "paid", "completed", "cancelled", "refunded", "charge_failed", "cancelled_refunded", "refund_sent", "expired", "disputed", "dispute_won", "dispute_lost", "payment_returned"]) {
+    const n = composeNotificationEmail({ ...base, kind: "booking", body: `${status}|Running|b1`, amount_cents: null });
+    assert.ok(n?.subject && n.text, status);
+    assert.doesNotMatch(n.text, /undefined|null|\s{2,}/, status);
+  }
+});

@@ -1,4 +1,5 @@
 "use client";
+import { safePath } from "@/lib/safe-path";
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/store";
@@ -11,15 +12,14 @@ export default function Page() { return <Suspense><SetupProfile /></Suspense>; }
 function SetupProfile() {
   const params = useSearchParams();
   const setup = params.get("setup") === "1";
-  const { signedIn, loading } = useApp();
+  const { signedIn, ready } = useApp();
   const router = useRouter();
-  useEffect(() => { if (!loading && !signedIn) router.replace("/sign-in"); }, [signedIn, loading, router]);
   useEffect(() => { if (!setup) router.replace("/profile?edit=1"); }, [setup, router]);
-  if (!setup) return null;
+  if (!setup || !ready || !signedIn) return null;
   return (
     <>
       <NavBar small title="Set up your profile" />
-      <ProfileForm setup />
+      <ProfileForm setup next={safePath(params.get("next")) ?? undefined} />
     </>
   );
 }

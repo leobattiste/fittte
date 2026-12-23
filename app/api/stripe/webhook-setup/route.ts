@@ -17,7 +17,7 @@ const DESTINATIONS: { name: string; payload: "snapshot" | "thin"; from: string[]
     "charge.refunded", "charge.dispute.closed"] },
   { name: "fittte connected accounts", payload: "snapshot", from: ["@accounts"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded", "payment_intent.payment_failed",
-    "charge.refunded", "charge.dispute.created", "payout.failed", "account.updated"] },
+    "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "payout.failed", "account.updated"] },
   { name: "fittte accounts v2", payload: "thin", from: ["@accounts"], events: [
     "v2.core.account.updated", "v2.core.account[requirements].updated",
     "v2.core.account[configuration.merchant].capability_status_updated", "v2.core.account[configuration.customer].capability_status_updated"] },
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const livemode = keys.livemode;
   const production = process.env.VERCEL_ENV === "production";
   const reqHost = new URL(req.url).host;
-  if (production && !reqHost.endsWith(".vercel.app")) return json({ error: "Not found." }, 404);
+  if (production && reqHost !== process.env.VERCEL_URL) return json({ error: "Not found." }, 404);
   if (!production && livemode) return json({ error: "Previews use sandbox keys only." }, 403);
   let host: string, url: string;
   if (production) {

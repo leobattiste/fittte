@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Tabs } from "./tabs";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Star, BadgeCheck, CloseX } from "@/components/hi";
+import { ChevronLeft, ChevronRight, BadgeCheck, CloseX } from "@/components/hi";
 
 /* ───────── Avatars ───────── */
 // Fallback when there's no photo: a colorful two-hue gradient, unique per id.
@@ -194,25 +194,6 @@ export function Button({ children, variant = "filled", className, ...p }: React.
   );
 }
 
-export function Chip({ active, children, onClick, icon }: { active?: boolean; children: React.ReactNode; onClick?: () => void; icon?: React.ReactNode }) {
-  return (
-    <button onClick={onClick}
-      className={clsx("pressable inline-flex h-[46px] shrink-0 items-center gap-1.5 rounded-full px-4 text-body font-normal transition-colors",
-        active ? "border border-forest bg-forest text-cream" : "border border-line text-charcoal")}>
-      {icon}{children}
-    </button>
-  );
-}
-
-export function Stars({ value, size = 13 }: { value: number; size?: number }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Star className="fill-current text-current" style={{ width: size, height: size }} />
-      <span className="font-semibold tabular-nums">{value.toFixed(1)}</span>
-    </span>
-  );
-}
-
 export function Verified({ className }: { className?: string }) {
   return <BadgeCheck className={clsx(className ?? "h-6 w-6 text-forest")} aria-label="Verified partner" />;
 }
@@ -326,12 +307,22 @@ export function Toast({ text }: { text: string | null }) {
   return modal ? createPortal(content, modal) : content;
 }
 
-export function Empty({ title, text, action }: { icon?: React.ReactNode; title: string; text: string; action?: React.ReactNode }) {
+export function Empty({ title, text, action, page }: { icon?: React.ReactNode; /** The whole page, so its title is the main heading. */ page?: boolean; title: string; text: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-start px-4 pt-6 text-left">
-      <h3 className="text-title3 font-semibold">{title}</h3>
+      {page ? <h1 className="text-title3 font-semibold">{title}</h1> : <h2 className="text-title3 font-semibold">{title}</h2>}
       <p className="mt-1.5 text-subhead text-charcoal-60">{text}</p>
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+/** Something didn't load: say so and offer another try, instead of showing an empty list. */
+export function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <div className="mx-4 mt-6 rounded-[20px] border border-line p-4" role="alert">
+      <p className="text-body">{text}</p>
+      <Button variant="tinted" className="mt-3" onClick={onRetry}>Try again</Button>
     </div>
   );
 }

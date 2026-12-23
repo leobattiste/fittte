@@ -10,6 +10,7 @@ export default function GeneralSettings() {
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [typed, setTyped] = useState("");
+  const [deleting, setDeleting] = useState(false);
   return <>
       <Group header="Help and legal">
         <Row icon={<LifeBuoy className="h-6 w-6" />} label="FAQs and help" href="/help" />
@@ -39,12 +40,12 @@ export default function GeneralSettings() {
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete account" detent="medium">
         <div className="px-4 pb-[calc(20px+var(--safe-bottom))] pt-1">
-          <p className="text-subhead text-charcoal-60">This permanently deletes your profile, partner profile, gallery and messages. Completed bookings stay with the people who were part of them. This can&apos;t be undone.</p>
+          <p className="text-subhead text-charcoal-60">This permanently deletes your profile, partner profile, photos, posts and messages. Completed bookings stay with the people who were part of them. This can&apos;t be undone.</p>
           <p className="mt-4 text-body">Type <b>DELETE</b> to confirm.</p>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type DELETE to confirm"
             className="mt-2 h-[46px] w-full rounded-full border border-line px-4 text-body outline-none" />
-          <Button className="mt-3 w-full !border-[#D92D20] !bg-[#D92D20]" disabled={typed !== "DELETE"}
-            onClick={async () => { if (await deleteAccount()) { setConfirmDelete(false); router.push("/partners"); } }}>Delete my account</Button>
+          <Button className="mt-3 w-full !border-[#D92D20] !bg-[#D92D20]" disabled={typed !== "DELETE" || deleting}
+            onClick={async () => { setDeleting(true); const done = await deleteAccount(); setDeleting(false); if (done) { setConfirmDelete(false); router.push("/partners"); } }}>{deleting ? "Deleting…" : "Delete my account"}</Button>
         </div>
       </Sheet>
   </>;

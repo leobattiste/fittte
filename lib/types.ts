@@ -21,7 +21,7 @@ export interface Person {
   name: string;
   username: string | null;
   avatarUrl: string | null;
-  /** Approved partner (ID check + fee) */
+  /** Listed partner (paid the application fee) */
   verified: boolean;
 }
 
@@ -45,7 +45,7 @@ export interface Me extends ProfileDetails {
   username: string | null;
   bio: string;
   avatarUrl: string | null;
-  /** Approved partner (ID check + fee). */
+  /** Listed partner (paid the application fee). */
   partner: boolean;
   allowRequests: boolean;
   /** Only people you've messaged or booked with see your details, links and gallery. */
@@ -54,7 +54,6 @@ export interface Me extends ProfileDetails {
   payouts: { connected: boolean; enabled: boolean } | null;
   /** Partner application: optional ID check, the application fee, and whether a draft was started or submitted. */
   application: { identity: "none" | "pending" | "verified" | "failed"; identityError: string | null; feePaid: boolean; started: boolean; submitted: boolean } | null;
-  testBilling: boolean;
   prefs: NotificationPrefs;
   unreadNotifications: number;
 }

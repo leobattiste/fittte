@@ -5,7 +5,7 @@ import { getSupabase, errText } from "@/lib/supabase";
 import { Flag } from "@/components/hi";
 import { useApp } from "@/lib/store";
 import { Tabs } from "@/components/tabs";
-import { NavBar, Button, Empty } from "@/components/ui";
+import { NavBar, Button, Empty, LoadError, Skeleton } from "@/components/ui";
 
 type Tab = "reports" | "applications" | "payments";
 interface AdminApplication {
@@ -21,12 +21,14 @@ const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 interface AdminReport {
   id: string; reason: string; details: string | null; status: string; created_at: string;
   subject: { id: string; name: string; username: string | null }; reporter: string;
+  booking?: { id: string; activity: string; starts_at: string; amount_cents: number; status: string } | null;
 }
 
 export default function Admin() {
-  const { showToast, mode, me } = useApp();
+  const { showToast, mode, me, ready } = useApp();
   const [tab, setTab] = useState<Tab>("reports");
-  const [reports, setReports] = useState<AdminReport[]>([]);
+  const [reports, setReports] = useState<AdminReport[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [apps, setApps] = useState<AdminApplication[] | null>(null);
   const [payments, setPayments] = useState<AdminPayment[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -34,6 +36,7 @@ export default function Admin() {
   const appAction = async (a: AdminApplication, action: "waive" | "unlist") => {
     const who = a.name || "this member";
     if (!window.confirm(action === "waive" ? `Waive the $39 fee for ${who}? They'll be listed as soon as their application is complete.` : `Take ${who} off Partners? Their application stays saved and they can pay to relist.`)) return;
+    if (!sb) return;
     setBusyId(a.user_id);
     const r = action === "waive" ? await sb!.rpc("admin_waive_partner_fee", { p_user: a.user_id }) : await sb!.rpc("admin_unlist_partner", { p_user: a.user_id });
     setBusyId(null);
@@ -45,35 +48,44 @@ export default function Admin() {
   const sb = getSupabase();
 
   const load = useCallback(async () => {
-    if (mode !== "live") return;
+    if (mode !== "live") { setReports([]); setApps([]); setPayments([]); return; }
+    if (!me.isAdmin) return;
+    setFailed(false);
     const [r, a, p] = await Promise.all([sb!.rpc("admin_reports"), sb!.rpc("admin_partner_applications"), sb!.rpc("admin_booking_payments")]);
-    if (r.error) showToast(errText(r.error)); else setReports((r.data ?? []) as AdminReport[]);
-    if (a.error) { showToast(errText(a.error)); setApps([]); } else setApps((a.data ?? []) as AdminApplication[]);
-    if (p.error) { showToast(errText(p.error)); setPayments([]); } else setPayments((p.data ?? []) as AdminPayment[]);
-  }, [mode, sb, showToast]);
-  useEffect(() => { load(); }, [load]);
+    if (r.error || a.error || p.error) setFailed(true);
+    if (!r.error) setReports((r.data ?? []) as AdminReport[]);
+    if (!a.error) setApps((a.data ?? []) as AdminApplication[]);
+    if (!p.error) setPayments((p.data ?? []) as AdminPayment[]);
+  }, [mode, sb, me.isAdmin]);
+  useEffect(() => { if (ready) void load(); }, [ready, load]);
 
+  if (!ready) return <><NavBar title="Admin" /><Skeleton className="mx-4 h-[160px] rounded-[20px]" /></>;
   if (mode === "live" && !me.isAdmin) return <><NavBar title="Admin" /><Empty icon={<Flag className="h-6 w-6" />} title="Admins only" text="This area is for the fittte review team." /></>;
 
   const resolve = async (id: string, status: "actioned" | "dismissed") => {
-    const { error } = await sb!.from("reports").update({ status }).eq("id", id);
+    if (!sb) return;
+    setBusyId(id);
+    const { error } = await sb.from("reports").update({ status }).eq("id", id);
+    setBusyId(null);
     if (error) return showToast(errText(error));
-    load();
+    showToast(status === "actioned" ? "Marked handled" : "Dismissed");
+    void load();
   };
 
   return (
     <>
       <NavBar title="Admin" />
       <div className="mx-4"><Tabs id="admin" label="Admin" value={tab} onChange={setTab} options={[
-        { value: "reports", label: `Reports${reports.length ? ` (${reports.length})` : ""}` },
+        { value: "reports", label: `Reports${reports?.length ? ` (${reports.length})` : ""}` },
         { value: "applications", label: "Applications" },
         { value: "payments", label: "Payments" },
       ]} /></div>
+      {failed && <LoadError text="Some of this couldn't load. Check your connection and try again." onRetry={() => void load()} />}
       <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
 
       {tab === "applications" && (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {apps === null ? <p className="text-subhead text-charcoal-60">Loading…</p> : !apps.length && <p className="text-subhead text-charcoal-60">No partner applications yet.</p>}
+          {apps === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !apps.length && <p className="text-subhead text-charcoal-60">No partner applications yet.</p>}
           {apps?.map((a) => (
             <article key={a.user_id} className="rounded-[20px] border border-line p-4">
               <p className="text-footnote text-charcoal-60">Updated {new Date(a.updated_at).toLocaleString()}</p>
@@ -93,7 +105,7 @@ export default function Admin() {
 
       {tab === "payments" && (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {payments === null ? <p className="text-subhead text-charcoal-60">Loading…</p> : !payments.length && <p className="text-subhead text-charcoal-60">No booking payments yet.</p>}
+          {payments === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !payments.length && <p className="text-subhead text-charcoal-60">No booking payments yet.</p>}
           {payments?.map((b) => (
             <article key={b.id} className="rounded-[20px] border border-line p-4">
               <p className="text-footnote text-charcoal-60">Session {new Date(b.starts_at).toLocaleString()}</p>
@@ -108,16 +120,17 @@ export default function Admin() {
 
       {tab !== "reports" ? null : (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {!reports.length && <p className="text-subhead text-charcoal-60">No open reports.</p>}
-          {reports.map((r) => (
+          {reports === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !reports.length && <p className="text-subhead text-charcoal-60">No open reports.</p>}
+          {reports?.map((r) => (
             <article key={r.id} className="rounded-[20px] border border-line p-4">
               <p className="text-footnote text-charcoal-60">{new Date(r.created_at).toLocaleString()} · from {r.reporter}</p>
               <p className="mt-1 text-headline font-semibold">{r.reason}</p>
               <p className="text-subhead">About <Link className="underline underline-offset-4" href={`/@${r.subject.username ?? r.subject.id}`}>{r.subject.name}</Link></p>
-              {r.details && <p className="mt-1 text-subhead text-charcoal-60">{r.details}</p>}
+              {r.details && <p className="mt-1 whitespace-pre-line break-words text-subhead text-charcoal-60">{r.details}</p>}
+              {r.booking && <p className="mt-1 text-subhead text-charcoal-60">Booking: {r.booking.activity}, {new Date(r.booking.starts_at).toLocaleString()} · {usd(r.booking.amount_cents)} · {r.booking.status}</p>}
               <div className="mt-3 flex gap-2">
-                <Button variant="tinted" className="flex-1" onClick={() => resolve(r.id, "dismissed")}>Dismiss</Button>
-                <Button className="flex-1" onClick={() => resolve(r.id, "actioned")}>Mark handled</Button>
+                <Button variant="tinted" className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "dismissed")}>Dismiss</Button>
+                <Button className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "actioned")}>Mark handled</Button>
               </div>
             </article>
           ))}

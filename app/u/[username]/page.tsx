@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, Flag, Ban, Share, UserRound, Edit, UserCheck, UserAdd } from "@/components/hi";
 import { useApp } from "@/lib/store";
 import { Tabs, TabPanel } from "@/components/tabs";
-import { Portrait, Button, Empty, Sheet } from "@/components/ui";
+import { Portrait, Button, Empty, LoadError, Sheet } from "@/components/ui";
 import { ReportSheet } from "@/components/report-sheet";
 import type { PublicProfile } from "@/lib/types";
 import { profileHref } from "@/lib/links";
@@ -20,16 +20,29 @@ import { locationLabel, linkText, safeHref } from "@/lib/profile-fields";
 export default function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = use(params);
   const router = useRouter();
-  const { loadProfile, me, hydrated, loading, requireAccount, setBlocked, showToast, signedIn, setFollow, following } = useApp();
+  const { loadProfile, me, ready, requireAccount, setBlocked, showToast, signedIn, setFollow, following } = useApp();
   const [p, setP] = useState<PublicProfile | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<"activities" | "feed" | "about">("activities");
   const [companion, setCompanion] = useState<CompanionDetail | null | undefined>(undefined);
   const [booking, setBooking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sheet, setSheet] = useState<null | "more" | "report">(null);
 
-  useEffect(() => { if (p) getCompanion(p.id).then((c) => { setCompanion(c); if (!c) setTab((t) => (t === "activities" ? "feed" : t)); }).catch(() => setCompanion(null)); }, [p]);
-  useEffect(() => { if (hydrated) loadProfile(decodeURIComponent(username)).then(setP); }, [hydrated, loading, username, loadProfile, me.username, me.bio, me.avatarUrl, me.career, me.interests, me.links]);
+  const pid = p?.id;
+  useEffect(() => { if (pid) getCompanion(pid).then((c) => { setCompanion(c); if (!c) setTab((t) => (t === "activities" ? "feed" : t)); }).catch(() => { setCompanion(null); setTab((t) => (t === "activities" ? "feed" : t)); }); }, [pid]);
+  // Reload your own page after you edit it. JSON keeps this from firing when nothing changed.
+  const own = JSON.stringify([me.id, me.name, me.username, me.bio, me.avatarUrl, me.city, me.state, me.career, me.interests, me.languages, me.links]);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    setFailed(false);
+    loadProfile(decodeURIComponent(username)).then((x) => { if (live) setP(x); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [ready, username, loadProfile, own, attempt]);
+
+  if (failed && !p) return <LoadError text="We couldn't load this profile. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (p === undefined || (p && companion === undefined)) return (
     <div aria-busy="true" aria-label="Loading profile" className="animate-pulse px-4 pt-2">
@@ -41,7 +54,7 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
       <div className="mt-6 space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-[20px] bg-cream-200" />)}</div>
     </div>
   );
-  if (p === null) return <Empty icon={<UserRound className="h-6 w-6" />} title="Profile not found" text="This person may have changed their username or isn't available." action={<Link href="/partners"><Button variant="tinted">Find a partner</Button></Link>} />;
+  if (p === null) return <Empty page icon={<UserRound className="h-6 w-6" />} title="Profile not found" text="This person may have changed their username or isn't available." action={<Link href="/partners"><Button variant="tinted">Find a partner</Button></Link>} />;
 
   const mine = p.id === me.id;
   const first = p.name.split(" ")[0];
@@ -94,13 +107,13 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
 
       <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={p.name} hideTitle detent="medium">
         <div className="flex flex-col px-2 pb-[calc(16px+var(--safe-bottom))] pt-2">
-          {!mine && <button onClick={() => { setSheet(null); if (requireAccount()) { setFollow(p.id, !iFollow); showToast(iFollow ? `Unfollowed ${first}` : `Following ${first}`); } }}
+          {!mine && <button onClick={() => { setSheet(null); if (requireAccount()) void setFollow(p.id, !iFollow); }}
             className="flex min-h-[46px] items-center gap-3 px-4 py-3 text-left text-body text-forest">{iFollow ? <UserCheck className="h-6 w-6" /> : <UserAdd className="h-6 w-6" />}{iFollow ? `Unfollow ${first}` : `Follow ${first}`}</button>}
           <button onClick={share} className="flex min-h-[46px] items-center gap-3 px-4 py-3 text-left text-body text-forest"><Share className="h-6 w-6" />Share profile</button>
           {!mine && signedIn && (
             <>
               <button onClick={() => setSheet("report")} className="flex min-h-[46px] items-center gap-3 px-4 py-3 text-left text-body text-forest"><Flag className="h-6 w-6" />Report {first}</button>
-              <button onClick={async () => { setSheet(null); if (!requireAccount()) return; await setBlocked(p.id, true); showToast(`${first} blocked`); router.push("/partners"); }}
+              <button onClick={async () => { setSheet(null); if (!requireAccount()) return; if (!(await setBlocked(p.id, true))) return; showToast(`${first} blocked`); router.push("/partners"); }}
                 className="flex min-h-[46px] items-center gap-3 px-4 py-3 text-left text-body text-[#D92D20]"><Ban className="h-6 w-6" />Block {first}</button>
             </>
           )}
@@ -128,8 +141,8 @@ function About({ p, mine }: { p: PublicProfile; mine: boolean }) {
   ))}</dl>;
   return <div className="mx-4 mt-6 space-y-7">
     {p.bio && <section aria-label="Bio"><h2 className="mb-4 text-headline">Bio</h2><p className="whitespace-pre-line text-body">{p.bio}</p></section>}
-    {filledPersonal.length > 0 && <section aria-label="About you">
-      <h2 className="mb-4 text-headline">About you</h2>{details(filledPersonal)}
+    {filledPersonal.length > 0 && <section aria-label="Details">
+      <h2 className="mb-4 text-headline">{mine ? "About you" : "Details"}</h2>{details(filledPersonal)}
     </section>}
     {p.interests.length > 0 && <section aria-label="Favorite activities">
       <h2 className="mb-4 text-headline">Favorite activities</h2>
@@ -157,7 +170,7 @@ function ProfileFeed({ userId, mine, first, canPost }: { userId: string; mine: b
     <div className="mx-auto mt-4 max-w-[560px]">
       {mine && canPost && <div className="px-4 pb-4"><Button variant="tinted" className="w-full" onClick={() => setCompose(true)}>New post</Button></div>}
       {items.length === 0
-        ? <p className="px-4 text-subhead text-charcoal-60">{mine ? (canPost ? "Share your first workout photo." : "Only approved partners can post.") : `${first} hasn't posted yet.`}</p>
+        ? <p className="px-4 text-subhead text-charcoal-60">{mine ? (canPost ? "Share your first workout photo." : "Only partners can post.") : `${first} hasn't posted yet.`}</p>
         : items.map((p) => <PostCard key={p.id} post={p} onDeleted={() => setItems((l) => l?.filter((x) => x.id !== p.id) ?? null)} />)}
       {mine && <PostComposer open={compose} onClose={() => setCompose(false)} onPosted={load} />}
     </div>

@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/lib/store";
-import { Button } from "@/components/ui";
+import { Button, LoadError } from "@/components/ui";
 import { Tabs } from "@/components/tabs";
 import { Plus } from "@/components/hi";
 import { PostCard } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
 import { listFeed, type FeedMode, type Post } from "@/lib/posts";
 
-/** Main feed: everyone's posts, newest first, plus your saved posts. Approved partners can post. */
+/** Main feed: everyone's posts, newest first, plus your saved posts. Partners can post. */
 export default function PostsPage() {
   const { me, signedIn, showToast } = useApp();
   const [mode, setMode] = useState<Exclude<FeedMode, "author">>("all");
@@ -17,11 +17,12 @@ export default function PostsPage() {
   const [more, setMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [compose, setCompose] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
-    setList(null); setMore(true);
-    listFeed(mode).then((l) => { setList(l); setMore(l.length === 20); }).catch((e) => { showToast((e as Error).message); setList([]); });
-  }, [mode, showToast]);
+    setList(null); setMore(true); setFailed(false);
+    listFeed(mode).then((l) => { setList(l); setMore(l.length === 20); }).catch(() => setFailed(true));
+  }, [mode]);
   useEffect(() => { load(); }, [load]);
 
   const next = async () => {
@@ -43,7 +44,7 @@ export default function PostsPage() {
       {signedIn && <div className="mx-4 mt-2"><Tabs id="feed" label="Posts" value={mode} onChange={setMode} options={[{ value: "all", label: "For you" }, { value: "saved", label: "Saved" }]} /></div>}
 
       <div className="mt-4">
-        {!list ? (
+        {failed ? <LoadError text="We couldn't load posts. Check your connection and try again." onRetry={load} /> : !list ? (
           <div className="space-y-4 px-4 pt-3">{[0, 1].map((i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-[20px] bg-cream-200" />)}</div>
         ) : list.length === 0 ? (
           <div className="px-4 pt-6">

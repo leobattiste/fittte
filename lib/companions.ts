@@ -58,10 +58,10 @@ export const fromRate = (r: Rates) => r.in_person ?? Infinity;
 export const dollarsPerHour = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}/hr`;
 /** Sessions are in person only; old video/audio rates are ignored. */
 export const methodsOf = (r: Rates) => (["in_person"] as Method[]).filter((m) => r[m] != null);
-/** Activities grouped under their categories, in catalog order. */
 /** Main categories a partner offers, in catalog order. */
 export const categoriesOf = (list: string[]) => ACTIVITY_CATEGORIES.filter((c) => c.activities.some((a) => list.includes(a))).map((c) => c.name);
 
+/** Activities grouped under their categories, in catalog order. */
 export const groupActivities = (list: string[]) =>
   ACTIVITY_CATEGORIES.map((c) => ({ category: c, activities: c.activities.filter((a) => list.includes(a)) })).filter((g) => g.activities.length);
 
@@ -149,6 +149,20 @@ export async function saveCompanion(me: CompanionPerson, input: CompanionInput):
       services: input.services ?? [], min_hours: input.minHours ?? 1, notice_hours: input.noticeHours ?? 1 },
     p_activities: input.activities,
   });
+  if (error) throw new Error(errText(error));
+}
+
+/** Photos a partner added in their application, newest first. */
+export interface GalleryPhoto { id: string; url: string }
+export async function listGallery(userId: string): Promise<GalleryPhoto[]> {
+  const sb = getSupabase();
+  if (!sb) return [];
+  const { data, error } = await sb.from("profile_photos").select("id, url").eq("user_id", userId).order("created_at", { ascending: false }).limit(60);
+  if (error) throw new Error(errText(error));
+  return (data ?? []) as GalleryPhoto[];
+}
+export async function removeGalleryPhoto(id: string): Promise<void> {
+  const { error } = await getSupabase()!.from("profile_photos").delete().eq("id", id);
   if (error) throw new Error(errText(error));
 }
 

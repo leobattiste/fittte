@@ -2,6 +2,7 @@
 import { errText, getSupabase } from "./supabase";
 import type { Method } from "./companions-catalog";
 import type { Companion } from "./companions";
+import { stripeFee } from "./partner-draft";
 
 export type BookingStatus = "requested" | "accepted" | "declined" | "paid" | "completed" | "cancelled" | "disputed" | "refunded";
 export const BOOKING_STATUS: Record<BookingStatus, string> = {
@@ -30,6 +31,8 @@ const toBooking = (r: Row): Booking => {
   };
 };
 
+/** What a partner receives for a payment: the price minus Stripe's card fee, which partners cover. */
+export const partnerNet = (amountCents: number) => stripeFee(amountCents).netCents;
 export const totalFor = (rateCents: number, hours: number) => Math.max(Math.round(rateCents * Math.max(hours, 0.5)), 500);
 
 /* ---------- preview (demo) storage ---------- */

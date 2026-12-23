@@ -10,7 +10,7 @@ import { json } from "@/lib/server";
 const PROJECT = "rizfgfptsdeihozgwgee";
 
 export async function GET(req: Request) {
-  if (!new URL(req.url).host.endsWith(".vercel.app")) return json({ error: "Not found." }, 404);
+  if (new URL(req.url).host !== process.env.VERCEL_URL) return json({ error: "Not found." }, 404);
   // Supabase personal access tokens start with sbp_; prefer whichever variable holds one.
   const candidates = [process.env.SECRET_TOKEN, process.env.SUPABASE_ACCESS_TOKEN].filter((t): t is string => Boolean(t?.trim()));
   const token = candidates.find((t) => t.startsWith("sbp_")) ?? candidates[0];

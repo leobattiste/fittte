@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -7,9 +7,10 @@ import { useApp } from "@/lib/store";
 import { Button, Segmented, Sheet } from "@/components/ui";
 import { ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GOALS, INTENSITY, labelOf, METHOD_LABEL, RULES, SAFETY_WARNING, type Method } from "@/lib/companions-catalog";
 import { NOTICE_HOURS, SERVICE_LABEL, type Service } from "@/lib/partner-draft";
-import { DAYS, HOUR_OPTIONS, availabilityLabel, dollarsPerHour, groupActivities, methodsOf, type CompanionDetail } from "@/lib/companions";
+import { DAYS, HOUR_OPTIONS, availabilityLabel, dollarsPerHour, groupActivities, listGallery, methodsOf, removeGalleryPhoto, type CompanionDetail, type GalleryPhoto } from "@/lib/companions";
 import { requestBooking, totalFor } from "@/lib/bookings-api";
 import { dollars } from "@/lib/format";
+import { X } from "@/components/hi";
 
 /** The Activities tab on a partner's profile: what they do, how they meet, rates, availability, area and reviews. */
 export function CompanionTab({ c, mine, onBook }: { c: CompanionDetail; mine: boolean; onBook: () => void }) {
@@ -69,6 +70,8 @@ export function CompanionTab({ c, mine, onBook }: { c: CompanionDetail; mine: bo
 
       {!mine && <Button className="w-full sm:w-fit sm:px-8" onClick={onBook}>Book {c.person.name.split(" ")[0]}</Button>}
 
+      <Gallery userId={c.userId} name={c.person.name} mine={mine} />
+
       <section aria-label="Reviews">
         <h2 className="mb-3 text-headline">Reviews{c.reviews ? ` · ★ ${c.rating?.toFixed(1)} (${c.reviews})` : ""}</h2>
         {c.reviewList.length ? (
@@ -84,6 +87,32 @@ export function CompanionTab({ c, mine, onBook }: { c: CompanionDetail; mine: bo
   );
 }
 
+/** The partner's own photos from their application. Hidden when there are none or the profile is private. */
+function Gallery({ userId, name, mine }: { userId: string; name: string; mine: boolean }) {
+  const { showToast } = useApp();
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  useEffect(() => { listGallery(userId).then(setPhotos).catch(() => setPhotos([])); }, [userId]);
+  if (!photos.length) return null;
+  const remove = async (id: string) => {
+    if (!confirm("Remove this photo from your profile?")) return;
+    try { await removeGalleryPhoto(id); setPhotos((l) => l.filter((x) => x.id !== id)); showToast("Photo removed"); }
+    catch (e) { showToast((e as Error).message); }
+  };
+  return (
+    <section aria-label="Photos">
+      <h2 className="mb-3 text-headline">Photos</h2>
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">{photos.map((x, i) => (
+        <li key={x.id} className="relative aspect-[4/5] overflow-hidden rounded-[14px] bg-cream-200">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={x.url} alt={`${name}, photo ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+          {mine && <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => void remove(x.id)}
+            className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full border border-line bg-white"><X className="h-4 w-4" strokeWidth={2.4} /></button>}
+        </li>
+      ))}</ul>
+    </section>
+  );
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 const possessive = (t: string) => (t.endsWith("s") ? `${t}'` : `${t}'s`);
 const noticeLabel = (h: number) => NOTICE_HOURS.find((n) => n.value === h)?.label ?? `${h} ${h === 1 ? "hour" : "hours"}`;
@@ -95,6 +124,8 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
   const router = useRouter();
   const methods = methodsOf(c.rates);
   const tomorrow = isoDate(new Date(Date.now() + Math.max(864e5, (Math.max(c.noticeHours || 1, 1) + 1) * 3600e3)));
+  // Same-day bookings are fine when the partner's notice allows it. Bookings open 6 months ahead.
+  const earliest = isoDate(new Date(Date.now() + Math.max(c.noticeHours || 1, 1) * 3600e3)), last = isoDate(new Date(Date.now() + 179 * 864e5));
   const [activity, setActivity] = useState(c.activities[0] ?? "");
   const [method] = useState<Method>(methods[0] ?? "in_person");
   const [date, setDate] = useState(tomorrow);
@@ -113,11 +144,17 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
   const flagged = FLAGGED_ACTIVITIES.has(activity);
   const startsAt = useMemo(() => new Date(`${date}T${time}:00`), [date, time]);
   const weekday = DAYS[(startsAt.getDay() + 6) % 7];
-  const offDay = c.availability.days.length > 0 && !c.availability.days.includes(weekday);
+  const validDate = !Number.isNaN(startsAt.getTime());
+  const offDay = validDate && c.availability.days.length > 0 && !c.availability.days.includes(weekday);
+  const usual = c.availability.hours[weekday];
+  const endTime = validDate ? new Date(startsAt.getTime() + hours * 3600e3) : startsAt;
+  const ends = endTime.getDate() !== startsAt.getDate() ? "24:00" : `${pad(endTime.getHours())}:${pad(endTime.getMinutes())}`;
+  const offHours = validDate && !offDay && Boolean(usual) && (time < usual!.from || ends > usual!.to);
 
   const submit = async () => {
     if (!signedIn) { requireAccount(); return; }
     if (!activity) { showToast("Pick a workout"); return; }
+    if (!validDate) { showToast("Pick a date"); return; }
     if (startsAt.getTime() < Date.now() + notice * 3600e3) { showToast(`${c.person.name.split(" ")[0] || "This partner"} needs at least ${possessive(noticeLabel(notice))} notice`); return; }
     if (method === "in_person" && !location.trim()) { showToast("Add a public place to meet"); return; }
     if (flagged && !understood) { showToast("Read and confirm the safety note"); return; }
@@ -144,11 +181,11 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
 
         <div className="grid grid-cols-2 gap-2">
           <label className="block"><span className="mb-2 block text-headline">Date</span>
-            <input type="date" min={tomorrow} value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
+            <input type="date" min={earliest} max={last} value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
           <label className="block"><span className="mb-2 block text-headline">Time</span>
             <select value={time} onChange={(e) => setTime(e.target.value)} className={field}>{HOUR_OPTIONS.slice(0, -1).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         </div>
-        <p className={clsx("-mt-3 text-subhead", offDay ? "text-[#B54708]" : "text-charcoal-60")}>{offDay ? "Outside their usual days. Ask in Messages first. " : ""}Usually: {availabilityLabel(c.availability)}</p>
+        <p className={clsx("-mt-3 text-subhead", offDay || offHours ? "text-[#B54708]" : "text-charcoal-60")}>{offDay ? "Outside their usual days. Ask in Messages first. " : offHours ? "Outside their usual hours. Ask in Messages first. " : ""}Usually: {availabilityLabel(c.availability)}</p>
 
         <label className="block"><span className="mb-2 block text-headline">How long</span>
           <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className={field}>
@@ -158,7 +195,7 @@ export function BookingSheet({ c, open, onClose }: { c: CompanionDetail; open: b
         {c.recurring && (
           <div><span className="mb-2 block text-headline">How often</span>
             <div className="row-card"><Segmented<"once" | "weekly"> options={[{ value: "once", label: "One time" }, { value: "weekly", label: "Every week" }]} value={weekly ? "weekly" : "once"} onChange={(v) => setWeekly(v === "weekly")} /></div>
-            {weekly && <p className="mt-2 text-subhead text-charcoal-60">Same day and time each week. You pay the first session now; after that your card is charged about a day before each session. Either of you can stop anytime.</p>}
+            {weekly && <p className="mt-2 text-subhead text-charcoal-60">Same day and time each week. You pay the first session once they accept; after that your card is charged 1 to 2 days before each session. Either of you can stop anytime.</p>}
           </div>
         )}
 

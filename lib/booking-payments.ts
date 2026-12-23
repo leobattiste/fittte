@@ -1,5 +1,6 @@
 import "server-only";
 import type Stripe from "stripe";
+import * as Sentry from "@sentry/nextjs";
 import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
 import { getChargeReadiness } from "@/lib/stripe-connect";
 
@@ -7,7 +8,7 @@ import { getChargeReadiness } from "@/lib/stripe-connect";
  * Booking payments use direct charges on the partner's connected account (Stripe-Account header).
  * The client pays once the partner has accepted, and the money lands in the partner's Stripe balance.
  * The partner is the merchant of record: refunds and disputes debit the partner's balance.
- * Connected accounts are platform-managed (fees_collector: application), so Stripe bills its processing fee to fittte.
+ * New partner accounts use platform pricing (fees_collector: application), so Stripe bills its processing fee to fittte.
  * fittte passes exactly that fee on: application_fee_amount = Stripe's standard US card fee (2.9% + 30¢).
  * fittte keeps no booking fee or commission on top.
  */
@@ -37,6 +38,8 @@ export interface BookingDeps {
   chargeTerms?: (accountId: string) => Promise<{ ready: boolean; platformPaysFees: boolean }>;
   livemode: () => boolean;
   publishableKey: () => string | null;
+  /** Error monitoring for problems nobody sees in the app. */
+  report?: (error: unknown, extra: Record<string, unknown>) => void;
   /** Current time in ms (injectable for tests). */
   now?: () => number;
 }
@@ -81,6 +84,27 @@ export function createBookingPayments(input: BookingDeps) {
     return b && b.student_account === account ? b : null;
   };
 
+  /**
+   * Records a booking payment. If the booking can't take it (cancelled while Checkout was open, or already paid
+   * another way), the client gets their money back instead of paying for nothing.
+   */
+  const recordPayment = async (b: ServerBooking, pi: string | null, account: string, session?: string) => {
+    if (b.payment_intent && pi && b.payment_intent !== pi) { await returnPayment(b.id, pi, account); return false; }
+    const { error } = await setStatus(b.id, "paid", { pi: pi ?? undefined, session });
+    if (error) throw new Error("Couldn't record booking payment");
+    if (!pi) return true;
+    const after = await booking(b.id);
+    if (after && after.payment_intent !== pi) { await returnPayment(b.id, pi, account); return false; }
+    return true;
+  };
+  const returnPayment = async (bookingId: string, pi: string, account: string) => {
+    try {
+      await deps.stripe().refunds.create({ payment_intent: pi, refund_application_fee: false, metadata: { booking_id: bookingId, reason: "booking_not_open" } },
+        { stripeAccount: account, idempotencyKey: `booking-return-${pi}` });
+    } catch (e) { if ((e as { code?: string }).code !== "charge_already_refunded") throw e; }
+    deps.report?.(new Error("Returned a payment for a booking that wasn't open"), { booking: bookingId, payment_intent: pi });
+  };
+
   return {
     setStatus, booking,
 
@@ -97,6 +121,10 @@ export function createBookingPayments(input: BookingDeps) {
       const amount = Math.round(b.amount_cents);
       if (!Number.isInteger(amount) || amount < 50) return fail("This booking has an invalid amount.", 409);
       const meta = { booking_id: b.id, kind: "booking", series_id: b.series_id ?? "" };
+      // Checkout closes when the session starts, when that falls inside what Stripe allows (30 minutes to 24 hours).
+      const start = b.starts_at ? Math.floor(Date.parse(b.starts_at) / 1000) : null;
+      const left = start ? start - deps.now() / 1000 : null;
+      const expires = start && left && left > 35 * 60 && left < 23.5 * 3600 ? start : null;
       try {
         const session = await deps.stripe().checkout.sessions.create({
           mode: "payment",
@@ -110,7 +138,8 @@ export function createBookingPayments(input: BookingDeps) {
           // Only offer methods that complete in embedded Checkout.
           ui_mode: "embedded_page",
           redirect_on_completion: "never",
-        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded-v3` });
+          ...(expires ? { expires_at: expires } : {}),
+        }, { stripeAccount: b.student_account, idempotencyKey: `booking-checkout-${b.id}-${amount}-embedded-v4${expires ? `-${expires}` : ""}` });
         return json({ clientSecret: session.client_secret, publishableKey: deps.publishableKey(), stripeAccount: b.student_account });
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
     },
@@ -158,9 +187,8 @@ export function createBookingPayments(input: BookingDeps) {
           const b = await owned(s.metadata.booking_id, account);
           if (!b || s.payment_status !== "paid") return true;
           const pi = idOf(s.payment_intent);
-          const { error } = await setStatus(b.id, "paid", { pi: pi ?? undefined, session: s.id });
-          if (error) throw new Error("Couldn't record booking payment");
-          if (b.series_id && pi) {
+          const recorded = await recordPayment(b, pi, account!, s.id);
+          if (recorded && b.series_id && pi) {
             const intent = await deps.stripe().paymentIntents.retrieve(pi, {}, scope);
             const customer = idOf(intent.customer), pm = idOf(intent.payment_method);
             if (customer && pm) {
@@ -175,8 +203,7 @@ export function createBookingPayments(input: BookingDeps) {
           if (pi.metadata?.kind !== "booking") return false;
           const b = await owned(pi.metadata.booking_id, account);
           if (!b) return true;
-          const { error } = await setStatus(b.id, "paid", { pi: pi.id });
-          if (error) throw new Error("Couldn't record booking payment");
+          await recordPayment(b, pi.id, account!);
           return true;
         }
         case "payment_intent.payment_failed": {
@@ -196,20 +223,23 @@ export function createBookingPayments(input: BookingDeps) {
           const pi = await deps.stripe().paymentIntents.retrieve(piId, {}, scope);
           if (pi.metadata?.kind !== "booking") return false;
           const b = await owned(pi.metadata.booking_id, account);
-          if (!b) return true;
+          // A returned duplicate payment isn't a refund of the booking itself.
+          if (!b || b.payment_intent !== piId) return true;
           const { error } = await setStatus(b.id, "refunded");
           if (error) throw new Error("Couldn't record the refund");
           return true;
         }
-        case "charge.dispute.created": {
+        case "charge.dispute.created":
+        case "charge.dispute.closed": {
           const d = event.data.object as Stripe.Dispute;
           const piId = idOf(d.payment_intent);
           if (!piId) return false;
           const pi = await deps.stripe().paymentIntents.retrieve(piId, {}, scope);
           if (pi.metadata?.kind !== "booking") return false;
           const b = await owned(pi.metadata.booking_id, account);
-          if (!b) return true;
-          const { error } = await setStatus(b.id, "disputed");
+          if (!b || b.payment_intent !== piId) return true;
+          // Closed: lost means the client has the money back; won or withdrawn puts the booking back.
+          const { error } = await setStatus(b.id, event.type === "charge.dispute.created" ? "disputed" : d.status === "lost" ? "refunded" : "completed");
           if (error) throw new Error("Couldn't record the dispute");
           return true;
         }
@@ -229,7 +259,8 @@ export function createBookingPayments(input: BookingDeps) {
       let charged = 0, failed = 0, skipped = 0;
       for (const d of (data ?? []) as DueSession[]) {
         // Only charge partners whose card_payments capability is active right now.
-        const t = d.account && d.account_enabled ? await terms(d.account) : null;
+        // One partner's Stripe problem must not stop everyone else's sessions from being charged.
+        const t = d.account && d.account_enabled ? await terms(d.account).catch((e: unknown) => { deps.report?.(e, { booking: d.id }); return null; }) : null;
         if (!d.account || !t?.ready) { skipped++; continue; }
         const { data: claimed } = await deps.rpc("server_mark_charge_attempt", { p_secret: deps.secret(), p_booking: d.id });
         if (!claimed) continue;
@@ -243,7 +274,10 @@ export function createBookingPayments(input: BookingDeps) {
         } catch (e) {
           const code = (e as { code?: string }).code;
           if ((e as { type?: string }).type === "StripeInvalidRequestError") describeStripeError(e);
-          const msg = code === "authentication_required" ? "Your bank asked to confirm this payment. Pay for this session to keep it." : "Your saved card was declined. Pay for this session to keep it.";
+          const card = (e as { type?: string }).type === "StripeCardError";
+          if (!card) deps.report?.(e, { booking: d.id });
+          const msg = code === "authentication_required" ? "Your bank asked to confirm this payment. Pay for this session to keep it."
+            : card ? "Your saved card was declined. Pay for this session to keep it." : "We couldn't charge your saved card. Pay for this session to keep it.";
           await deps.rpc("server_booking_charge_error", { p_secret: deps.secret(), p_booking: d.id, p_error: msg }); failed++;
         }
       }
@@ -265,7 +299,14 @@ const service = createBookingPayments({
   chargeTerms: async (accountId) => { const r = await getChargeReadiness(accountId); return { ready: r.chargesEnabled, platformPaysFees: r.platformPaysFees }; },
   livemode: () => paymentMode().livemode,
   publishableKey: () => billingConfiguration().publishableKey,
+  report: (error, extra) => Sentry.captureException(error, { tags: { area: "bookings" }, extra }),
 });
+
+/** Unexpected failures still answer with JSON the app can show, and are reported. */
+async function answer(run: () => Promise<Response>): Promise<Response> {
+  try { return await run(); }
+  catch (e) { Sentry.captureException(e, { tags: { area: "bookings" } }); return fail("Something went wrong on our side. Try again in a moment.", 503); }
+}
 
 async function load(req: Request): Promise<{ user: { id: string }; b: ServerBooking } | Response> {
     // Webhook secrets come from env or from destinations registered by /api/stripe/webhook-setup.
@@ -273,24 +314,19 @@ async function load(req: Request): Promise<{ user: { id: string }; b: ServerBook
   const user = await userFrom(req);
   if (!user) return fail("Sign in again.", 401);
   const { bookingId } = (await req.json().catch(() => ({}))) as { bookingId?: string };
-  if (!bookingId || !/^[0-9a-f-]{36}$/i.test(bookingId)) return fail("Booking not found.", 404);
-  const b = await service.booking(bookingId).catch(() => null);
+  if (typeof bookingId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookingId)) return fail("Booking not found.", 404);
+  const b = await service.booking(bookingId);
   if (!b) return fail("Booking not found.", 404);
   return { user, b };
 }
 
-export async function pay(req: Request) {
-  const r = await load(req); if (r instanceof Response) return r;
-  return service.checkout(r.b, r.user.id);
-}
-export async function complete(req: Request) {
-  const r = await load(req); if (r instanceof Response) return r;
-  return service.complete(r.b, r.user.id);
-}
-export async function refund(req: Request) {
-  const r = await load(req); if (r instanceof Response) return r;
-  return service.refund(r.b, r.user.id);
-}
+const route = (run: (b: ServerBooking, userId: string) => Promise<Response>) => (req: Request) => answer(async () => {
+  const r = await load(req);
+  return r instanceof Response ? r : run(r.b, r.user.id);
+});
+export const pay = route(service.checkout);
+export const complete = route(service.complete);
+export const refund = route(service.refund);
 export const handleBookingEvent = (event: Stripe.Event) => service.handleEvent(event);
 export const closeOldBookings = () => service.closeOldBookings();
 export async function chargeDueSeries() {

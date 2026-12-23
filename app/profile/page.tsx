@@ -28,7 +28,7 @@ function AccountSettings() {
       <Group header="Partner" footer={me.partner ? "Your partner profile, bookings, customers, reviews and payouts are in Dashboard." : undefined}>
         {me.partner
           ? <Row icon={<LayoutDashboard className="h-6 w-6" />} label="Dashboard" href="/dashboard" />
-          : <Row icon={<Dumbbell className="h-6 w-6" />} label={partnerCta(me)} sub={me.application?.started ? "Your draft is saved. Pick up where you left off." : "Set up your profile, connect payouts and pay a one-time $39 fee"} href="/dashboard" />}
+          : <Row icon={<Dumbbell className="h-6 w-6" />} label={partnerCta(me)} sub={me.application?.started ? "Your draft is saved. Pick up where you left off." : "Set up your profile, pay a one-time $39 fee, then connect payouts"} href="/dashboard" />}
         {(me.partner || me.application?.started) && <IdentityRow />}
       </Group>
 

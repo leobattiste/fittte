@@ -9,7 +9,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useApp, REACTIONS } from "@/lib/store";
 import { screenMessage } from "@/lib/format";
 import type { Message, Person } from "@/lib/types";
-import { Avatar, Button, Sheet, Group, Row } from "@/components/ui";
+import { Avatar, Button, LoadError, Sheet, Group, Row, Skeleton } from "@/components/ui";
 import { ReportSheet } from "@/components/report-sheet";
 
 const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤗","🙏","👏","🙌","💪","👍","❤️","💛","💚","💙","🔥","✨","🎉","🎓","📚","☕","🍕","😮","😢","😅","🤞","✅","💯","👋","🤝"];
@@ -30,7 +30,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 function Chat({ id }: { id: string }) {
   const search = useSearchParams();
   const router = useRouter();
-  const { threads, sendMessage, openThread, respondThread, setBlocked, blocked, showToast, signedIn, loading, me, reactMessage, unsendMessage } = useApp();
+  const { threads, sendMessage, openThread, respondThread, setBlocked, blocked, showToast, signedIn, ready, me, reactMessage, unsendMessage } = useApp();
   const toId = search.get("to");
   const toName = search.get("name");
   const thread = id === "new" ? threads.find((t) => t.peer.id === toId) : threads.find((t) => t.id === id);
@@ -49,7 +49,9 @@ function Chat({ id }: { id: string }) {
   const warning = useMemo(() => screenMessage(text), [text]);
   const isBlocked = peer ? blocked.includes(peer.id) : false;
 
-  useEffect(() => { if (thread && (!thread.loaded || thread.unread)) openThread(thread.id); }, [thread?.id, thread?.loaded, thread?.unread, openThread]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [failed, setFailed] = useState(false);
+  const load = async (t: string) => { setFailed(false); if (!(await openThread(t))) setFailed(true); };
+  useEffect(() => { if (thread && (!thread.loaded || thread.unread)) void load(thread.id); }, [thread?.id, thread?.loaded, thread?.unread, openThread]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [thread?.messages.length, peerTyping]);
 
   // Live typing and "in this chat" status over a Realtime channel per thread (nothing is stored)
@@ -82,9 +84,12 @@ function Chat({ id }: { id: string }) {
     void ch.send({ type: "broadcast", event: "typing", payload: { user: me.id, typing } });
   }, [me.id]);
   useEffect(() => { if (id === "new" && thread) router.replace(`/messages/${thread.id}`); }, [id, thread, router]);
-  useEffect(() => { if (!loading && !signedIn) router.replace(`/sign-in?next=${encodeURIComponent(`/messages/${id}`)}`); }, [loading, signedIn, router, id]);
+  useEffect(() => { if (ready && !signedIn) router.replace(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`); }, [ready, signedIn, router, id]);
 
-  if (!peer) return loading ? null : (
+  if (!ready) return (
+    <div className="px-4" aria-busy="true" aria-label="Loading conversation"><Skeleton className="h-[70px] w-full rounded-[20px]" /><Skeleton className="mt-3 h-[320px] w-full rounded-[20px]" /></div>
+  );
+  if (!peer) return (
     <div className="px-8 pt-24 text-center text-subhead text-charcoal-60">This conversation isn&apos;t available. <Link className="text-forest underline" href="/messages">Back to messages</Link></div>
   );
   const first = peer.name.split(" ")[0];
@@ -128,7 +133,8 @@ function Chat({ id }: { id: string }) {
 
 
       <div className="mx-4 mb-2 mt-3 flex-1 space-y-1 rounded-[20px] border border-line px-3 pb-4 pt-3">
-        {thread && !thread.loaded && (
+        {thread && !thread.loaded && failed && <LoadError text="We couldn't load this conversation. Check your connection and try again." onRetry={() => void load(thread.id)} />}
+        {thread && !thread.loaded && !failed && (
           <div aria-busy="true" aria-label="Loading messages" className="flex animate-pulse flex-col gap-2 pt-4">
             {[["self-start", "w-2/3"], ["self-end", "w-1/2"], ["self-start", "w-1/2"], ["self-end", "w-3/5"]].map(([side, w], i) => <div key={i} className={`h-10 rounded-[20px] bg-cream-200 ${side} ${w}`} />)}
           </div>
@@ -138,7 +144,7 @@ function Chat({ id }: { id: string }) {
             <h2 className="text-title3 font-semibold">Message {first}</h2>
             <p className="mt-1 max-w-[460px] text-subhead text-charcoal-60">Your first message arrives as a request. {first} can accept, ignore or decline it, and never has to reply.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {[`Rooting for you, ${first}!`, "Good luck this semester.", "Happy to share advice if it helps."].map((t) => (
+              {["Hi! Are you free to work out this week?", "Where do you usually train?", "I'm new to this. Is that okay?"].map((t) => (
                 <button key={t} onClick={() => setText(t)} className="pressable rounded-full border border-line px-4 py-2.5 text-subhead text-forest">{t}</button>
               ))}
             </div>
@@ -221,7 +227,7 @@ function Chat({ id }: { id: string }) {
         ) : declined ? (
           <p className="py-3 text-center text-subhead text-charcoal-60">{first} isn&apos;t accepting messages from you.</p>
         ) : isBlocked ? (
-          <button onClick={() => { setBlocked(peer.id, false); showToast("Unblocked"); }} className="w-full py-3 text-body text-forest">Unblock {first}</button>
+          <button onClick={async () => { if (await setBlocked(peer.id, false)) showToast("Unblocked"); }} className="w-full py-3 text-body text-forest">Unblock {first}</button>
         ) : (
           <>
             {warning && (
@@ -269,7 +275,7 @@ function Chat({ id }: { id: string }) {
           <Row icon={<UserRound className="h-6 w-6" />} label="View profile" href={profileHref} />
           <Row icon={<Flag className="h-6 w-6" />} label={`Report ${first}`} onClick={() => setSheet("report")} />
           <Row icon={<Ban className="h-6 w-6" />} label={isBlocked ? `Unblock ${first}` : `Block ${first}`}
-            onClick={() => { setBlocked(peer.id, !isBlocked); setSheet(null); showToast(isBlocked ? "Unblocked" : `${first} blocked`); }} />
+            onClick={async () => { setSheet(null); if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? "Unblocked" : `${first} blocked`); }} />
         </Group>
       </Sheet>
       <Sheet open={picked !== null} onClose={() => setPicked(null)} title="Message" hideTitle detent="auto">

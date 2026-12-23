@@ -126,7 +126,6 @@ export function paymentMode(): { livemode: boolean; mode: "sandbox" | "live" } {
   return { livemode: keys.livemode, mode: keys.livemode ? "live" : "sandbox" };
 }
 
-export const stripeConfigured = billingConfiguration().configured;
 const integrationSuffix = Array.from(randomBytes(8), (n) => String.fromCharCode(97 + n % 26)).join("");
 const integrationIdentifier = process.env.STRIPE_INTEGRATION_IDENTIFIER ?? `fittte-checkout-${integrationSuffix}`;
 export function stripeIntegrationIdentifier(requestId?: string) {

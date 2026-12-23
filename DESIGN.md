@@ -160,11 +160,15 @@ Gray `#F1F1F1` blocks with a soft pulse, shaped like the content they replace. N
 Black pill near the bottom. It slides up, then fades out. One short sentence. Never use a toast for something the person must act on.
 While a sheet is open, the toast renders inside the topmost native dialog so feedback stays visible above the backdrop. It moves back to the parent sheet or page when that sheet closes.
 
+### Failed to load (`LoadError`)
+Every list or page that reads data has four states: loading (`Skeleton`), empty (`Empty`), failed (`LoadError` with a Try again button) and ready. Never show an empty state for a failed load, and never show "Sign in" or an empty form while the account is still loading (wait for `ready` from `useApp()`).
+
 ### Avatars and photo fallbacks
 When a person has no photo, `toneOf(id)` in `components/ui.tsx` picks one of 14 hand-picked color pairs (ember, cherry, berry, violet, indigo, ocean, lagoon, mint, olive, caramel, sunset, slate, fern, orchid), stable per id. The pairs span warm and cool so a grid doesn't look all purple. Initials and icons on it are always white, so every pair stays dark enough for white text; check that before adding a new pair. Don't add gray placeholder squares.
 
 ### Photos
 - Photos fade in on load (the `.img-fade` class).
+- Partner photos from the application show on the Activities tab in a 3-column 4:5 grid (4 columns from `sm`); the owner can remove them.
 - Post photos are 4:5. Profile photos use the profile shape: 22% rounded corners, tilted -4° (`Avatar`).
 
 ---
@@ -196,7 +200,7 @@ Rules:
 |---|---|
 | Partners (`/partners`) | Title, one line, search pill + filter button (count badge) + sort button. The filter sheet opens with Category (a row of 76px name-only tiles, selected = dark fill), the chosen category's activities as a checklist, then Location, Time of day, Experience, Fitness goal, Intensity, Environment, Gender ("No preference") and Hourly rate min/max. `/students` redirects here. |
 | Categories (`/categories`) | One bordered card per category (1 column on phones, 2 from 640px, 3 on desktop): 48px round outlined icon, bold name, one-line description. Links to `/partners?c=slug`. |
-| Posts (`/posts`) | Max-width 560, one-line description under the title, tabs For you / Saved. Approved partners get a round + button to post. Post cards: "@username · time" header, 4:5 photos with round prev/next arrows and a pill indicator, Like / Comment / Share / Bookmark. `/p/[id]` shows the post and comments with a fixed comment bar. |
+| Posts (`/posts`) | Max-width 560, one-line description under the title, tabs For you / Saved. Partners get a round + button to post. The ··· menu on a card is Delete post (yours) or Report post (others, signed in). Post cards: "@username · time" header, 4:5 photos with round prev/next arrows and a pill indicator, Like / Comment / Share / Bookmark. `/p/[id]` shows the post and comments with a fixed comment bar. |
 | Profile (`/@username`) | Buttons Book, Message, ··· (Follow lives in ···). "@username · ID verified" under the name when the live ID check passed. Tabs Training (activities, fitness style, "Book X for" services, rates with minimum booking and notice needed, when and where, reviews), Posts (3-column 4:5 grid), About (About you, Links). |
 | Booking sheet | Workout, "In person · $X/hr", date and time, how long (from the partner's minimum booking up to 6 hours), one time or every week (if the partner takes weekly), where to meet, note. Times inside the partner's notice window are refused with a toast. Flagged activities show a safety note. |
 | Bookings (`/bookings`) | What you booked as a client. Upcoming / Past tabs, booking cards. Actions follow the session time: before it starts, Pay, Cancel, or Cancel and refund (with a confirm); after it starts, Report a problem (opens the report sheet with booking reasons); after it ends, Mark complete (client or partner), then Leave a review. Partners see Refund client on paid or completed sessions. Paid sessions complete automatically 48 hours after they end unless reported; unanswered or unpaid requests are cancelled once their start time passes. |

@@ -1,4 +1,5 @@
 "use client";
+import { safePath } from "@/lib/safe-path";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,6 +17,8 @@ export function SignInPageBody() {
 export function SignInModalBody({ next, startMode }: { next: string; startMode: "in" | "up" }) {
   return <Suspense><SignIn nextOverride={next} modeOverride={startMode} /></Suspense>;
 }
+
+const setupPath = (next: string | null) => `/profile/account?setup=1${next && next !== "/" ? `&next=${encodeURIComponent(next)}` : ""}`;
 
 function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOverride?: "in" | "up" } = {}) {
   const router = useRouter();
@@ -59,8 +62,9 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   /** New accounts go to profile setup; existing ones to Partners unless their profile is incomplete. */
   const routeAfter = async (userId: string | undefined, isNew: boolean) => {
     finishOnboarding();
-    if (isNew) return router.replace("/profile/account?setup=1");
-    if (next && next.startsWith("/") && !next.startsWith("//")) return router.replace(next);
+    const target = safePath(next);
+    if (isNew) return router.replace(setupPath(target));
+    if (target) return router.replace(target);
     const sb = getSupabase();
     if (sb && userId) {
       const { data } = await sb.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
@@ -83,9 +87,11 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
       if (mode === "up") {
         const res = await sb.auth.signUp({
           email: e, password,
-          options: { emailRedirectTo: `${location.origin}/profile/account?setup=1` },
+          options: { emailRedirectTo: `${location.origin}${setupPath(safePath(next))}` },
         });
         if (res.error) return setError(res.error.message);
+        // Supabase answers like this, and sends nothing, when the address already has a confirmed account.
+        if (res.data.user && !res.data.session && !res.data.user.identities?.length) { setMode("in"); return setError("You may already have an account with this email. Sign in, or tap Forgot password."); }
         if (!res.data.session) { setCodeCooldown(60); setCode(""); return setSent("confirm"); }
         showToast("Welcome to fittte");
         return routeAfter(res.data.user?.id, true);

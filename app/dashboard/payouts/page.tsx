@@ -83,7 +83,7 @@ export default function PayoutsPage() {
             {!preview && !summary.configured ? (
               <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren&apos;t available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
             ) : !summary.connected && !preview ? (
-              session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding prepare={async () => {}} onExit={() => void refresh()} />
+              session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding onExit={() => void refresh()} />
             ) : (
               <>
                 <section className="rounded-[20px] border border-line p-4">

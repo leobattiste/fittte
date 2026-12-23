@@ -14,7 +14,7 @@ import { Group, Avatar, Button } from "@/components/ui";
  * Profile form, used in the Edit profile sheet and, with `setup`, on the first-run page after sign-up.
  * Everything except name, photo and bio follows the Private profile setting in Privacy.
  */
-export function ProfileForm({ setup = false, onSaved }: { setup?: boolean; onSaved?: () => void }) {
+export function ProfileForm({ setup = false, next = "/partners", onSaved }: { setup?: boolean; next?: string; onSaved?: () => void }) {
   const { me, updateProfile, uploadPhoto, showToast } = useApp();
   const router = useRouter();
   const [name, setName] = useState(me.name);
@@ -38,24 +38,24 @@ export function ProfileForm({ setup = false, onSaved }: { setup?: boolean; onSav
     if (!name.trim()) { showToast("Add your name"); return; }
     if (setup && !username) { showToast("Choose a username"); return; }
     const kept = cleanLinks(det.links);
-    const bad = (["linkedin", "website", "portfolio"] as const).find((k) => det.links[k]?.trim() && !kept[k]);
-    if (bad) { showToast(`Check your ${bad === "linkedin" ? "LinkedIn" : bad === "website" ? "website" : "portfolio"} link`); return; }
+    const bad = (["instagram", "strava", "website"] as const).find((k) => det.links[k]?.trim() && !kept[k]);
+    if (bad) { showToast(`Check your ${bad === "instagram" ? "Instagram" : bad === "strava" ? "Strava" : "website"} link`); return; }
     setBusy(true);
     const ok = await updateProfile({ name: name.trim(), username: username || null, bio, avatarUrl: avatar, ...det });
     setBusy(false);
     if (!ok) return;
-    if (setup) { showToast("You're all set"); router.replace("/partners"); } else { showToast("Profile saved"); onSaved?.(); }
+    if (setup) { showToast("You're all set"); router.replace(next); } else { showToast("Profile saved"); onSaved?.(); }
   };
 
   return (
     <>
       {setup && <p className="px-4 pb-3 text-subhead text-charcoal-60">Add your name and a username so people know who they&apos;re booking or talking with. You can change these anytime.</p>}
       <div className="flex flex-col items-center pt-2">
-        <button onClick={() => file.current?.click()} className="relative" aria-label="Change profile photo">
+        <button type="button" disabled={busy} onClick={() => file.current?.click()} className="relative disabled:opacity-60" aria-label="Change profile photo">
           <Avatar person={{ id: me.id || "me", name: name || "?", avatarUrl: avatar }} size={96} />
           <span className="absolute -bottom-1 -right-1 grid h-9 w-9 place-items-center rounded-full border border-line bg-cream"><Camera className="h-5 w-5" /></span>
         </button>
-        <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { const url = await uploadPhoto(f); if (url) setAvatar(url); } }} />
+        <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setBusy(true); const url = await uploadPhoto(f); if (url) setAvatar(url); setBusy(false); } }} />
         {avatar && <button onClick={() => setAvatar(null)} className="mt-2 text-subhead text-charcoal-60 underline underline-offset-4">Remove photo</button>}
       </div>
 
@@ -65,16 +65,16 @@ export function ProfileForm({ setup = false, onSaved }: { setup?: boolean; onSav
         {!userOk && <p className="px-4 text-footnote text-[#D92D20]">{reserved ? "That username isn't available" : "At least 3 characters: letters, numbers or _"}</p>}
         <label className="block rounded-[20px] border border-line p-4">
           <span className="text-headline">Bio</span>
-          <textarea value={bio} onChange={(e) => setBio(e.target.value.slice(0, 500))} rows={4} placeholder="A little about you"
+          <textarea value={bio} onChange={(e) => setBio(e.target.value.slice(0, 600))} rows={4} placeholder="A little about you"
             className="mt-1 w-full resize-none bg-transparent text-body text-charcoal-60 outline-none focus:text-charcoal" />
-          <span className="block text-right text-caption text-charcoal-60">{bio.length}/500</span>
+          <span className="block text-right text-caption text-charcoal-60">{bio.length}/600</span>
         </label>
       </Group>
 
       {setup ? (
         <div className="px-4 pt-6">
           <Button className="w-full" onClick={save} disabled={busy}>{busy ? "Saving…" : "Continue"}</Button>
-          <button onClick={() => router.replace("/partners")} className="mt-2 h-[46px] w-full text-body text-charcoal-60">Skip for now</button>
+          <button type="button" onClick={() => router.replace(next)} className="mt-2 h-[46px] w-full text-body text-charcoal-60">Skip for now</button>
         </div>
       ) : (<>
       <Group header="About you">

@@ -22,7 +22,7 @@ export default function Welcome() {
       <ul className="mt-9 flex flex-col gap-2.5">
         {[
           { Icon: Compass, t: "Hire", d: "Find a fitness partner and book in the app." },
-          { Icon: HandHelping, t: "Work", d: "Verify your ID, pick your activities and get paid." },
+          { Icon: HandHelping, t: "Work", d: "Set up your profile, pick your activities and get paid." },
           { Icon: MessageCircle, t: "Talk", d: "Message before and after a booking to agree on the details." },
         ].map(({ Icon, t, d }) => (
           <li key={t} className="flex gap-4 rounded-[20px] border border-line p-4">

@@ -90,7 +90,7 @@ export function Landing() {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-cream focus:p-3">Skip to content</a>
       <header className="pt-[var(--safe-top)]">
         <div className={wrap + " flex min-h-[76px] items-center justify-between gap-3"}>
-          <Link href="/" aria-label="fittte home" className="shrink-0 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
+          <Link href="/" aria-label="fittte home" className="-my-3 shrink-0 py-3 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
           <nav aria-label="Main navigation" className="flex items-center gap-5 sm:gap-8">
             <a href="#how-it-works" className="hidden text-body hover:underline sm:inline">How it works</a>
             <Link href={signedIn ? "/partners" : "/sign-in"} onClick={enter} className="inline-flex min-h-[46px] items-center whitespace-nowrap text-body text-forest hover:underline">{signedIn ? "Open app" : "Sign in"}</Link>
@@ -163,7 +163,7 @@ export function Landing() {
       <footer className="mt-12 border-t border-line sm:mt-16">
         <div className={wrap + " grid gap-12 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-16"}>
           <div className="max-w-[480px]">
-            <Link href="/" aria-label="fittte home" className="inline-block text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
+            <Link href="/" aria-label="fittte home" className="-my-3 inline-block py-3 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
             <p className="mt-3 text-[16px] leading-[1.6] text-charcoal-60">fittte: work out with a partner.</p>
             <h2 className="mt-8 text-[20px] font-semibold tracking-[-0.02em]">Get launch updates</h2>
             <p className="mt-1 text-[16px] leading-[1.6] text-charcoal-60">Hear when booking opens. No spam.</p>

@@ -1,13 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
 import { Button, Group, Switch } from "./ui";
 import { Camera, ChevronRight, Plus, X } from "./hi";
 import { LocationInput } from "./location";
+import { fuzz } from "@/lib/geo";
 import { Tabs, TabPanel } from "./tabs";
-import { InAppCheckout, type CheckoutSession } from "./in-app-checkout";
+import type { CheckoutSession } from "./in-app-checkout";
 import { postApi, useIdentityCheck } from "./identity-check";
 import { ACTIVITY_CATEGORIES, ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GOALS, INTENSITY, LANGUAGES, MAX_CATEGORIES, RULES, SAFETY_WARNING } from "@/lib/companions-catalog";
 import { DAYS, DAY_NAME, HOUR_OPTIONS, type Day, type DayHours } from "@/lib/companions";
@@ -16,6 +18,8 @@ import {
   demoPayFee, draftProblems, emptyDraft, isPreview, loadApplication, saveApplication, sectionOf, stripeFee, submitApplication,
   type ApplicationState, type PartnerDraft, type Section,
 } from "@/lib/partner-draft";
+
+const InAppCheckout = dynamic(() => import("./in-app-checkout").then((m) => m.InAppCheckout), { ssr: false });
 
 const FEE = "$39";
 const DEFAULT_HOURS: DayHours = { from: "10:00", to: "18:00" };
@@ -27,7 +31,6 @@ const maxBirthdate = () => { const d = new Date(); d.setFullYear(d.getFullYear()
 const chip = (on: boolean) => clsx("pressable inline-flex h-[40px] items-center rounded-full border px-4 text-body", on ? "border-forest bg-forest text-cream" : "border-line");
 const card = "row-card divide-y divide-line overflow-hidden rounded-[20px] border border-line";
 const pill = "row-card flex h-[46px] items-center gap-3 rounded-full border border-line px-4";
-
 
 /**
  * Become a partner: the whole application in tabs, saved to the account as a draft while you type.
@@ -252,7 +255,7 @@ export function PartnerApplication() {
         <Group header="Location" footer="The city you live in. You'll set where you meet clients under Availability.">
           <div className="row-card">
             <LocationInput label="Your city" placeholder="City or neighborhood" value={[draft.personal.city, draft.personal.state].filter(Boolean).join(", ")} onError={showToast}
-              onPick={(p) => set("personal", { city: p.city ?? p.label.split(",")[0], state: p.state, lat: p.lat, lng: p.lng })}
+              onPick={(p) => set("personal", { city: p.city ?? p.label.split(",")[0], state: p.state, lat: fuzz(p.lat), lng: fuzz(p.lng) })}
               onClear={() => set("personal", { city: null, state: null, lat: null, lng: null })} />
           </div>
         </Group>
@@ -274,14 +277,14 @@ export function PartnerApplication() {
                 {l}<X className="h-4 w-4" strokeWidth={2.4} />
               </button>
             ))}
-            <label className="relative inline-flex h-[40px] items-center gap-1.5 rounded-full border border-line px-4 text-body">
+            {draft.profile.languages.length < 10 && <label className="relative inline-flex h-[40px] items-center gap-1.5 rounded-full border border-line px-4 text-body">
               <Plus className="h-4 w-4" strokeWidth={2.4} />Add language
               <select aria-label="Add a language" value="" onChange={(e) => { if (e.target.value) set("profile", { languages: [...draft.profile.languages, e.target.value] }); }}
                 className="absolute inset-0 cursor-pointer opacity-0">
                 <option value="">Add a language</option>
                 {LANGUAGES.filter((l) => !draft.profile.languages.includes(l)).map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
         </Group>
         <Group header="Fitness experience" footer="These describe you. Clients use them to filter partners.">
@@ -325,7 +328,7 @@ export function PartnerApplication() {
 
       {/* 6. Pricing */}
       <TabPanel id="apply" value="pricing" selected={tab}>
-        <PricingSection managed draft={draft} set={set} />
+        <PricingSection draft={draft} set={set} />
         {next("pricing")}
       </TabPanel>
 
@@ -334,8 +337,8 @@ export function PartnerApplication() {
         <SubmitSection app={app} ready={ready} busy={busy} confirming={confirming} onEdit={go} onPay={() => void payFee()} onSubmit={() => void submit()} />
       </TabPanel>
 
-      <InAppCheckout session={checkout} title="Application fee" onClose={() => setCheckout(null)}
-        onComplete={() => { setCheckout(null); setConfirming(true); showToast("Confirming your payment…"); }} />
+      {checkout && <InAppCheckout session={checkout} title="Application fee" onClose={() => setCheckout(null)}
+        onComplete={() => { setCheckout(null); setConfirming(true); showToast("Confirming your payment…"); }} />}
     </div>
   );
 }
@@ -489,11 +492,11 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
       <Group header="Service area" footer="Clients see your city and how far you'll go, never your exact location.">
         <div className="row-card">
           <LocationInput label="Area you meet in" placeholder="City or neighborhood" value={[av.city, av.state].filter(Boolean).join(", ")} onError={toast}
-            onPick={(x) => set("availability", { city: x.city ?? x.label.split(",")[0], state: x.state, lat: x.lat, lng: x.lng })}
+            onPick={(x) => set("availability", { city: x.city ?? x.label.split(",")[0], state: x.state, lat: fuzz(x.lat), lng: fuzz(x.lng) })}
             onClear={() => set("availability", { city: null, state: null, lat: null, lng: null })} />
         </div>
         {p.city && p.lat != null && av.lat == null && (
-          <Button variant="tinted" className="row-card self-start" onClick={() => set("availability", { city: p.city, state: p.state, lat: p.lat, lng: p.lng })}>Use {p.city}</Button>
+          <Button variant="tinted" className="row-card self-start" onClick={() => set("availability", { city: p.city, state: p.state, lat: fuzz(p.lat!), lng: p.lng == null ? null : fuzz(p.lng) })}>Use {p.city}</Button>
         )}
         <label className={pill}>
           <span className="shrink-0 text-body">Travel up to</span>
@@ -508,7 +511,7 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
   );
 }
 
-function PricingSection({ draft, set, managed }: { managed: boolean | null; draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
+function PricingSection({ draft, set }: { draft: PartnerDraft; set: <K extends keyof PartnerDraft>(k: K, p: Partial<PartnerDraft[K]>) => void }) {
   const pc = draft.pricing;
   const [text, setText] = useState(pc.rateCents ? String(pc.rateCents / 100) : "");
   const onRate = (v: string) => {
@@ -560,7 +563,6 @@ function PricingSection({ draft, set, managed }: { managed: boolean | null; draf
           </dl>
           <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
             <li>If you refund a client, the processing fee isn&apos;t returned.</li>
-            {managed === false && <li>Stripe charges $15 for each payment dispute.</li>}
           </ul>
         </div>
       </Group>
@@ -603,7 +605,7 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
         <div className="row-card rounded-[20px] border border-line p-4">
           <p className="text-title3 font-semibold">{FEE} <span className="text-body font-normal text-charcoal-60">one time</span></p>
           <p className="mt-1 text-body">Helps support fittte&apos;s infrastructure and operations. We don&apos;t charge booking fees or take commissions from your earnings.</p>
-          {app.submitted ? <p className="mt-3 text-body font-semibold">Payment received. Check your dashboard for your listing status.</p>
+          {app.submitted ? <p className="mt-3 text-body font-semibold">You&apos;re in. Check your dashboard for your listing status.</p>
             : confirming ? <p className="mt-3 text-body" role="status">Confirming your payment…</p>
             : feeLive ? (<>
               <p className="mt-3 text-body">Fee paid. Submit your application.</p>

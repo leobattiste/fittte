@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { loadStripe } from "@stripe/stripe-js";
+// "pure" doesn't inject Stripe's script just because this file was imported.
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { Sheet } from "./ui";
 
@@ -25,13 +26,4 @@ export function InAppCheckout({ session, title, onClose, onComplete }: { session
       )}
     </Sheet>
   );
-}
-
-/** Stripe Identity's own modal, opened over fittte. Resolves with an error message, or null when submitted. */
-export async function verifyIdentityInApp(publishableKey: string, clientSecret: string): Promise<string | null> {
-  const stripe = await loadStripe(publishableKey);
-  if (!stripe) return "Couldn't load the ID check. Try again.";
-  const { error } = await stripe.verifyIdentity(clientSecret);
-  if (!error) return null;
-  return error.code === "session_cancelled" ? "ID check closed. You can continue it anytime." : (error.message ?? "The ID check didn't finish. Try again.");
 }

@@ -8,7 +8,7 @@ const BOOKING = { id: "11111111-1111-4111-8111-111111111111", client_id: "client
   title: "Weightlifting", series_id: null as string | null, payment_intent: null as string | null, student_account: "acct_partner", student_enabled: true,
   starts_at: undefined as string | undefined, ends_at: undefined as string | undefined };
 
-function fixture(opts: { ready?: boolean; partnerPaysStripe?: boolean; booking?: Partial<typeof BOOKING>; due?: unknown[]; piStatus?: string; piMeta?: Record<string, string> } = {}) {
+function fixture(opts: { ready?: boolean; partnerPaysStripe?: boolean; booking?: Partial<typeof BOOKING>; now?: number; badAccount?: string; due?: unknown[]; piStatus?: string; piMeta?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const call = (name: string, ...args: unknown[]) => { calls.push({ name, args }); };
   const b = { ...BOOKING, ...opts.booking };
@@ -22,12 +22,18 @@ function fixture(opts: { ready?: boolean; partnerPaysStripe?: boolean; booking?:
   } as unknown as Stripe;
   const rpc = async (name: string, args: Record<string, unknown>) => {
     call(name, args);
-    if (name === "server_booking") return { data: b, error: null };
+    if (name === "server_booking") return { data: { ...b }, error: null };
+    // Like the database: only open bookings can be paid, and the first payment recorded is the one that counts.
+    if (name === "server_set_booking") {
+      const to = args.p_status as string;
+      if (to !== "paid" || b.status === "accepted") { b.status = to; b.payment_intent ??= (args.p_payment_intent as string | null) ?? null; }
+      return { data: null, error: null };
+    }
     if (name === "server_series_due") return { data: opts.due ?? [], error: null };
     if (name === "server_mark_charge_attempt") return { data: true, error: null };
     return { data: null, error: null };
   };
-  const svc = createBookingPayments({ stripe: () => client, rpc, secret: () => "s", chargesReady: async () => opts.ready ?? true,
+  const svc = createBookingPayments({ stripe: () => client, rpc, secret: () => "s", chargesReady: async (id) => { if (id === opts.badAccount) throw new Error("Stripe is down"); return opts.ready ?? true; }, ...(opts.now ? { now: () => opts.now! } : {}),
     ...(opts.partnerPaysStripe ? { chargeTerms: async () => ({ ready: opts.ready ?? true, platformPaysFees: false }) } : {}), livemode: () => false, publishableKey: () => "pk_test_x" });
   return { svc, calls, b };
 }
@@ -40,7 +46,7 @@ test("checkout is a direct charge on the partner's account with a server-compute
   assert.equal(res.status, 200);
   const [params, options] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams, Stripe.RequestOptions];
   assert.equal(options.stripeAccount, "acct_partner");
-  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded-v3`);
+  assert.equal(options.idempotencyKey, `booking-checkout-${b.id}-2200-embedded-v4`);
   assert.equal(params.ui_mode, "embedded_page", "checkout stays in the app");
   assert.equal(params.redirect_on_completion, "never");
   assert.equal("return_url" in params, false);
@@ -166,4 +172,57 @@ test("older Stripe-managed accounts already pay Stripe's fee themselves, so no f
   assert.equal((await svc.checkout(b, "client")).status, 200);
   const [params] = calls.find((c) => c.name === "checkout.create")!.args as [Stripe.Checkout.SessionCreateParams];
   assert.equal(params.payment_intent_data?.application_fee_amount, undefined);
+});
+
+const checkoutDone = (id: string, pi: string) => ev("checkout.session.completed", { id: `cs_${pi}`, payment_status: "paid", payment_intent: pi, metadata: { kind: "booking", booking_id: id } });
+
+test("paying for a booking that was cancelled meanwhile sends the money back", async () => {
+  const { svc, calls, b } = fixture({ booking: { status: "cancelled" } });
+  await svc.handleEvent(checkoutDone(b.id, "pi_late"));
+  const refund = calls.find((c) => c.name === "refunds.create");
+  assert.equal((refund?.args[0] as { payment_intent: string }).payment_intent, "pi_late");
+  assert.deepEqual(refund?.args[1], { stripeAccount: "acct_partner", idempotencyKey: "booking-return-pi_late" });
+  assert.equal(b.status, "cancelled");
+});
+
+test("a second payment for a paid booking is returned and doesn't cancel the booking", async () => {
+  const { svc, calls, b } = fixture({ booking: { status: "paid", payment_intent: "pi_first" } });
+  await svc.handleEvent(checkoutDone(b.id, "pi_second"));
+  assert.equal((calls.find((c) => c.name === "refunds.create")?.args[0] as { payment_intent: string }).payment_intent, "pi_second");
+  await svc.handleEvent(ev("charge.refunded", { id: "ch_2", refunded: true, payment_intent: "pi_second" }));
+  assert.equal(b.status, "paid");
+  assert.equal(b.payment_intent, "pi_first");
+});
+
+test("duplicate deliveries of the same payment never refund it", async () => {
+  const { svc, calls, b } = fixture();
+  await svc.handleEvent(checkoutDone(b.id, "pi_1"));
+  await svc.handleEvent(ev("payment_intent.succeeded", { id: "pi_1", metadata: { kind: "booking", booking_id: b.id } }));
+  assert.equal(calls.some((c) => c.name === "refunds.create"), false);
+});
+
+test("closed disputes settle the booking: lost is a refund, won puts it back", async () => {
+  for (const [status, expected] of [["lost", "refunded"], ["won", "completed"], ["warning_closed", "completed"]]) {
+    const { svc, calls } = fixture({ booking: { status: "disputed", payment_intent: "pi_1" } });
+    await svc.handleEvent(ev("charge.dispute.closed", { id: "dp_1", status, payment_intent: "pi_1" }));
+    assert.deepEqual(rpcStatus(calls), [expected]);
+  }
+});
+
+test("checkout closes at the session's start time when that's within a day", async () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const soon = fixture({ now, booking: { starts_at: "2026-12-23T18:00:00Z" } });
+  await soon.svc.checkout(soon.b, "client");
+  const [params, options] = soon.calls.find((c) => c.name === "checkout.create")!.args as [{ expires_at?: number }, { idempotencyKey: string }];
+  assert.equal(params.expires_at, Date.parse("2026-12-23T18:00:00Z") / 1000);
+  assert.ok(options.idempotencyKey.endsWith(`-v4-${params.expires_at}`));
+  const later = fixture({ now, booking: { starts_at: "2026-12-30T18:00:00Z" } });
+  await later.svc.checkout(later.b, "client");
+  assert.equal((later.calls.find((c) => c.name === "checkout.create")!.args[0] as { expires_at?: number }).expires_at, undefined);
+});
+
+test("one partner's Stripe problem doesn't stop other weekly charges", async () => {
+  const due = (id: string, account: string) => ({ id, amount_cents: 2200, fee_cents: 0, title: "Yoga", customer: "cus", payment_method: "pm", account, account_enabled: true });
+  const { svc } = fixture({ badAccount: "acct_bad", due: [due("a", "acct_bad"), due("b", "acct_partner")] });
+  assert.deepEqual(await svc.chargeDueSeries(), { charged: 1, failed: 0, skipped: 1 });
 });

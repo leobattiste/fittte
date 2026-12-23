@@ -14,12 +14,6 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
-export function hashTone(id: string) {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return Math.abs(h) % 8;
-}
-
 export function errText(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e);
   return m.replace(/^.*?ERROR:\s*/, "").replace(/\s*\(SQLSTATE.*$/, "");

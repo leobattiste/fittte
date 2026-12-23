@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
-import { Avatar } from "@/components/ui";
+import { Avatar, LoadError, Skeleton } from "@/components/ui";
 import { Tabs, TabPanel } from "@/components/tabs";
 import { BookingList } from "@/components/booking-list";
-import { myBookings, type Booking } from "@/lib/bookings-api";
+import { myBookings, partnerNet, type Booking } from "@/lib/bookings-api";
 import { getCompanion, setCompanionStatus, dollarsPerHour, availabilityLabel, methodsOf, type CompanionDetail, type Review as ServiceReview } from "@/lib/companions";
 import { METHOD_LABEL } from "@/lib/companions-catalog";
 import { profileHref } from "@/lib/links";
 import { dollars } from "@/lib/format";
 import { EditProfileSheet } from "@/components/edit-profile-sheet";
-import { PartnerApplication } from "@/components/partner-application";
+import dynamic from "next/dynamic";
+
+// Only applicants need the application; partners shouldn't download it.
+const PartnerApplication = dynamic(() => import("@/components/partner-application").then((m) => m.PartnerApplication), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 type Tab = "bookings" | "companion" | "customers" | "reviews" | "profile";
 const TABS: { value: Tab; label: string }[] = [
@@ -25,25 +28,28 @@ const EARNED = new Set(["completed"]);
 
 export default function Page() { return <Suspense><Dashboard /></Suspense>; }
 
-/** Approved partners run their business here: bookings, partner profile, customers, reviews and profile. */
+/** Partners run their business here: bookings, partner profile, customers, reviews and profile. */
 function Dashboard() {
-  const { me, signedIn, showToast } = useApp();
+  const { me, signedIn, ready, showToast } = useApp();
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>((TABS.find((t) => t.value === params.get("tab"))?.value) ?? "bookings");
   useEffect(() => { const t = TABS.find((x) => x.value === params.get("tab"))?.value; if (t) setTab(t); }, [params]);
   const [list, setList] = useState<Booking[] | null>(null);
   const [reviews, setReviews] = useState<{ rating: number | null; count: number; jobs: number; items: ServiceReview[] } | null>(null);
 
-  const load = useCallback(() => myBookings().then((l) => setList(l.filter((b) => b.partnerId === me.id))).catch((e) => { showToast((e as Error).message); setList([]); }), [me.id, showToast]);
-  useEffect(() => { if (signedIn && me.id) load(); }, [signedIn, me.id, load]);
+  const [bookingsError, setBookingsError] = useState<string | null>(null);
+  const load = useCallback(() => myBookings().then((l) => { setBookingsError(null); setList(l.filter((b) => b.partnerId === me.id)); })
+    .catch(() => { setBookingsError("We couldn't load your bookings. Check your connection and try again."); showToast("Couldn't load your bookings"); }), [me.id, showToast]);
+  useEffect(() => { if (signedIn && me.id && me.partner) void load(); }, [signedIn, me.id, me.partner, load]);
   const [companion, setCompanion] = useState<CompanionDetail | null | undefined>(undefined);
+  const [companionError, setCompanionError] = useState(false);
   const loadCompanion = useCallback(() => {
-    if (!me.id) return;
+    if (!me.id || !me.partner) return;
     getCompanion(me.id).then((d) => {
-      setCompanion(d);
+      setCompanionError(false); setCompanion(d);
       setReviews({ rating: d?.rating ?? null, count: d?.reviews ?? 0, jobs: d?.jobs ?? 0, items: d?.reviewList ?? [] });
-    }).catch(() => { setCompanion(null); setReviews({ rating: null, count: 0, jobs: 0, items: [] }); });
-  }, [me.id]);
+    }).catch(() => setCompanionError(true));
+  }, [me.id, me.partner]);
   useEffect(() => { loadCompanion(); }, [loadCompanion]);
   // No partner profile yet: start on the Companion tab.
   useEffect(() => { if (companion === null && !params.get("tab")) setTab("companion"); }, [companion, params]);
@@ -51,11 +57,12 @@ function Dashboard() {
   const stats = useMemo(() => {
     const l = list ?? [];
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
-    const earned = l.filter((b) => EARNED.has(b.status)).reduce((n, b) => n + b.amountCents - b.feeCents, 0);
-    const thisMonth = l.filter((b) => EARNED.has(b.status) && new Date(b.startsAt) >= month).reduce((n, b) => n + b.amountCents - b.feeCents, 0);
+    const earned = l.filter((b) => EARNED.has(b.status)).reduce((n, b) => n + partnerNet(b.amountCents), 0);
+    const thisMonth = l.filter((b) => EARNED.has(b.status) && new Date(b.startsAt) >= month).reduce((n, b) => n + partnerNet(b.amountCents), 0);
     return { earned, thisMonth, upcoming: l.filter((b) => UPCOMING.has(b.status)).length, requests: l.filter((b) => b.status === "requested").length };
   }, [list]);
 
+  if (!ready) return <DashboardSkeleton />;
   if (!signedIn) return <div className="px-4"><h1 className="text-largetitle font-bold">Dashboard</h1><p className="mt-2 text-body text-charcoal-60"><button type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))} className="underline underline-offset-4">Sign in</button> to see your dashboard.</p></div>;
   if (!me.partner) return <PartnerApplication />;
 
@@ -70,17 +77,28 @@ function Dashboard() {
         </div>
       )}
       <div className="mt-2 grid grid-cols-3 gap-2 px-4 lg:max-w-[720px]">
-        <Stat label="This month" value={list ? dollars(stats.thisMonth) : "—"} note="earned" />
+        <Stat label="This month" value={list ? dollars(stats.thisMonth) : "—"} note="After fees" />
         <Stat label="Upcoming" value={list ? String(stats.upcoming) : "—"} note={stats.requests ? `${stats.requests} to answer` : undefined} />
         <Stat label="Rating" value={reviews?.rating != null && reviews.count ? `★ ${reviews.rating.toFixed(1)}` : "New"} note={reviews?.count ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : undefined} />
       </div>
 
       <div className="mx-4 mt-5"><Tabs id="dashboard" label="Dashboard" value={tab} onChange={setTab} options={TABS} /></div>
-      <TabPanel id="dashboard" value="bookings" selected={tab}><BookingList side="partner" list={list} load={load} highlight={params.get("b")} /></TabPanel>
-      <TabPanel id="dashboard" value="companion" selected={tab}><CompanionSummary c={companion} reload={loadCompanion} /></TabPanel>
-      <TabPanel id="dashboard" value="customers" selected={tab}><Customers list={list} /></TabPanel>
-      <TabPanel id="dashboard" value="reviews" selected={tab}><Reviews data={reviews} /></TabPanel>
+      <TabPanel id="dashboard" value="bookings" selected={tab}><BookingList side="partner" list={list} load={load} highlight={params.get("b")} error={bookingsError} /></TabPanel>
+      <TabPanel id="dashboard" value="companion" selected={tab}>{companionError && !companion ? <LoadError text="We couldn't load your partner profile." onRetry={loadCompanion} /> : <CompanionSummary c={companion} reload={loadCompanion} />}</TabPanel>
+      <TabPanel id="dashboard" value="customers" selected={tab}>{bookingsError && !list ? <LoadError text={bookingsError} onRetry={() => void load()} /> : <Customers list={list} />}</TabPanel>
+      <TabPanel id="dashboard" value="reviews" selected={tab}>{companionError && !reviews ? <LoadError text="We couldn't load your reviews." onRetry={loadCompanion} /> : <Reviews data={reviews} />}</TabPanel>
       <TabPanel id="dashboard" value="profile" selected={tab}><ProfileTab earned={stats.earned} jobs={reviews?.jobs ?? 0} /></TabPanel>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="px-4" aria-busy="true" aria-label="Loading">
+      <Skeleton className="h-[42px] w-[220px] rounded-full" />
+      <Skeleton className="mt-5 h-[92px] w-full max-w-[720px] rounded-[20px]" />
+      <Skeleton className="mt-5 h-[46px] w-full rounded-full" />
+      <Skeleton className="mt-4 h-[150px] w-full rounded-[20px]" />
     </div>
   );
 }
@@ -90,7 +108,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div className="min-w-0 rounded-[20px] border border-line p-3">
       <p className="truncate text-subhead text-charcoal-60">{label}</p>
       <p className="mt-0.5 truncate text-title3 font-semibold">{value}</p>
-      {note && <p className="truncate text-footnote text-charcoal-60">{note}</p>}
+      {note && <p className="text-footnote text-charcoal-60">{note}</p>}
     </div>
   );
 }
@@ -103,7 +121,7 @@ function Customers({ list }: { list: Booking[] | null }) {
       if (!b.peer) continue;
       const c = by.get(b.peer.id) ?? { peer: b.peer, count: 0, spent: 0, last: b.startsAt };
       c.count += 1;
-      if (b.status === "paid" || b.status === "completed") c.spent += b.amountCents - b.feeCents;
+      if (b.status === "paid" || b.status === "completed") c.spent += b.amountCents;
       if (b.startsAt > c.last) c.last = b.startsAt;
       by.set(b.peer.id, c);
     }

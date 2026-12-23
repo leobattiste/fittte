@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     if (data === "limited") return reply({ error: "Too many attempts. Please try again in 15 minutes." }, 429, { "Retry-After": "900" });
     if (data === "invalid") return reply({ error: "Enter a valid email address." }, 400);
     if (data !== "ok") return failed();
-    return reply({ ok: true, message: "You're on the list. We'll email you when giving opens." });
+    return reply({ ok: true, message: "You're on the list. We'll email you when booking opens." });
   } catch {
     return failed();
   }

@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
+import { useReducedMotion } from "@/components/use-reduced-motion";
 
 /**
  * Pinned horizontal carousel: while the page scrolls down, the section stays on screen
@@ -30,7 +31,7 @@ export function ScrollCarousel({ header, items }: { header: React.ReactNode; ite
     if (view.current) ro.observe(view.current);
     if (track.current) ro.observe(track.current);
     return () => ro.disconnect();
-  }, []);
+  }, [reduce]);
 
   const cards = items.map(([name, text]) => (
     <li key={name} className="w-[280px] shrink-0 rounded-[20px] border border-line p-5 sm:w-[320px]">

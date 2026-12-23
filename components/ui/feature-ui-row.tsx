@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { motion, useInView } from "motion/react";
+import { useReducedMotion } from "@/components/use-reduced-motion";
 import clsx from "clsx";
 
 const ease = [0.42, 0, 0, 1] as const;

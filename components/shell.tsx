@@ -28,8 +28,6 @@ const ABOUT_LINKS = [
   { href: "/legal/safety", label: "Trust & safety" },
 ];
 
-
-
 /** Desktop width for each page. See DESIGN.md › Layout. */
 function pageWidth(path: string) {
   if (path === "/partners" || path.startsWith("/@") || path.startsWith("/u/")) return "page-wide";
@@ -49,22 +47,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
   const path = usePathname();
   const router = useRouter();
-  const { toast, unread, onboarded, hydrated, session, signOut, showToast, me, signedIn, loading } = useApp();
+  const { toast, unread, ready, session, signOut, showToast, me, signedIn } = useApp();
   const showTabs = path !== "/welcome";
 
   const scrollRef = useRef<HTMLElement>(null);
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
 
-  useEffect(() => {
-    if (hydrated && !onboarded && !path.startsWith("/dashboard/payouts/") && path !== "/" && path !== "/welcome" && path !== "/sign-in" && path !== "/reset-password" && !path.startsWith("/legal") && !path.startsWith("/service/") && !path.startsWith("/partners") && !path.startsWith("/u/")) router.replace("/welcome");
-  }, [hydrated, onboarded, path, router]);
-
+  const leaving = useRef(false);
   const [menu, setMenu] = useState(false);
   useEffect(() => { setMenu(false); }, [path]);
   const inNotifs = path === "/notifications";
   const publicProfile = signedIn && me.id ? `/@${me.username ?? me.id}` : "/sign-in";
-  const PRIVATE = ["/messages", "/profile", "/notifications", "/bookings", "/dashboard"];
-  // Dashboard is for approved partners: bookings with them, customers, reviews, profile.
+  const PRIVATE = ["/messages", "/profile", "/notifications", "/bookings", "/dashboard", "/admin"];
+  // Dashboard is for listed partners: bookings with them, customers, reviews, profile.
   const seller = signedIn && me.partner;
   const tabs = (signedIn ? TABS : TABS.filter((t) => !PRIVATE.includes(t.href))).map((t) => t.href === "/dashboard" && !seller ? { ...t, label: partnerCta(me) } : t);
   const sepAfter = signedIn ? ["/posts", "/messages", "/profile"] : ["/posts"];
@@ -80,8 +75,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { setAuth(null); }, [path]);
   useEffect(() => { if (signedIn) setAuth(null); }, [signedIn]);
   useEffect(() => {
-    if (hydrated && !loading && !signedIn && PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace(path.startsWith("/dashboard/payouts/") ? `/sign-in?next=${encodeURIComponent(path)}` : "/sign-in");
-  }, [hydrated, loading, signedIn, path, router]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Come back to the same page (say, a booking linked from an email) after signing in.
+    if (ready && !signedIn && !leaving.current && PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace(`/sign-in?next=${encodeURIComponent(path + location.search)}`);
+    if (signedIn) leaving.current = false;
+  }, [ready, signedIn, path, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leave = () => { leaving.current = true; setMenu(false); void signOut().then(() => { showToast("Signed out"); router.push("/partners"); }); };
   const iconBtn = "relative grid h-[46px] w-[46px] place-items-center rounded-full text-forest";
 
   if (path === "/") return <>{children}<Toast text={toast} /></>;
@@ -92,7 +90,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <header className="relative z-40 shrink-0 bg-cream pb-3 pt-[calc(var(--safe-top)+12px)]">
           <div className="header-inner flex items-center justify-between px-4">
           <div className="flex items-center gap-8">
-            <Link href="/partners" className="flex items-center" aria-label="fittte home">
+            <Link href="/partners" className="-my-3 flex items-center py-3" aria-label="fittte home">
               <span className="text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</span>
             </Link>
             <nav className="hidden items-center border-b border-line lg:flex" aria-label="Primary">
@@ -109,7 +107,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
           <div className="-mr-[11px] flex items-center">
-            {signedIn ? (
+            {!ready ? <span className="h-[46px] w-[92px]" aria-hidden /> : signedIn ? (
               <>
                 <Link href={publicProfile} aria-label="My profile" aria-current={path === publicProfile ? "page" : undefined} className={iconBtn}>
                   <UserCircle className="h-6 w-6" />
@@ -168,7 +166,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
           {session && <div className="mx-4 h-px bg-line" />}
           {session && (
-            <button onClick={() => { setMenu(false); signOut().then(() => showToast("Signed out")); }}
+            <button onClick={leave}
               className="flex min-h-[52px] items-center gap-3 px-4 py-4 text-left text-[#D92D20]">
               <LogOut className="h-6 w-6" />
               <span className="flex-1 text-body font-normal">Sign out</span>

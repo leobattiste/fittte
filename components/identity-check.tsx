@@ -2,7 +2,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
-import { verifyIdentityInApp } from "./in-app-checkout";
+
+/** Stripe Identity's own modal, opened over fittte. Resolves with an error message, or null when submitted. */
+async function verifyIdentityInApp(publishableKey: string, clientSecret: string): Promise<string | null> {
+  const { loadStripe } = await import("@stripe/stripe-js/pure");
+  const stripe = await loadStripe(publishableKey).catch(() => null);
+  if (!stripe) return "Couldn't load the ID check. Try again.";
+  const { error } = await stripe.verifyIdentity(clientSecret);
+  if (!error) return null;
+  return error.code === "session_cancelled" ? "ID check closed. You can continue it anytime." : (error.message ?? "The ID check didn't finish. Try again.");
+}
 
 /** Authenticated POST to one of our API routes. Throws the server's message on failure. */
 export async function postApi<T = Record<string, unknown>>(path: string): Promise<T> {

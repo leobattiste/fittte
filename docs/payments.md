@@ -36,7 +36,7 @@ A partner can take payments only when `configuration.merchant.capabilities.card_
 3. The money lands in the partner's Stripe balance. The partner is the merchant of record.
 4. "Mark complete" moves no money; it closes the booking and opens reviews.
 5. Refunds (`/api/bookings/refund`) run on the partner's account and come out of their balance. Disputes do too.
-6. Weekly series: the first Checkout saves the card on the partner's account. `/api/cron/series` (Vercel Cron, `CRON_SECRET`) charges it off-session about a day before each session, only if the partner's account is still ready.
+6. Weekly series: the first Checkout saves the card on the partner's account. `/api/cron/series` (Vercel Cron, `CRON_SECRET`) charges it off-session 1 to 2 days before each session, only if the partner's account is still ready.
 
 ## Webhook
 
@@ -47,7 +47,7 @@ Each deployment registers its own destinations with `GET /api/stripe/webhook-set
 | Destination | Secret | Events |
 | --- | --- | --- |
 | Platform (snapshot) | `STRIPE_WEBHOOK_SECRET` | `identity.verification_session.*`, `checkout.session.completed` / `async_payment_succeeded` (application fee, which also submits the application) |
-| Connected accounts (snapshot) | `STRIPE_CONNECT_WEBHOOK_SECRET` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.created`, `payout.failed`, `account.updated` |
+| Connected accounts (snapshot) | `STRIPE_CONNECT_WEBHOOK_SECRET` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`, `payout.failed`, `account.updated` |
 | Connected accounts (thin, v2) | `STRIPE_THIN_WEBHOOK_SECRET` | `v2.core.account.updated`, `v2.core.account[requirements].updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[configuration.customer].capability_status_updated` |
 
 Create each destination on API version `2026-11-18.endive` (pinned in `lib/server.ts`).

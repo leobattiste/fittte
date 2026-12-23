@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
-import { Button, Group, NavBar, Switch } from "@/components/ui";
+import { Button, Group, LoadError, NavBar, Switch } from "@/components/ui";
 import { ChevronRight } from "@/components/hi";
 import { LocationInput } from "@/components/location";
+import { fuzz } from "@/lib/geo";
 import { ACTIVITY_CATEGORIES, MAX_CATEGORIES, ENVIRONMENTS, EXPERIENCE, FLAGGED_ACTIVITIES, GENDERS, GOALS, INTENSITY, METHODS, RULES, SAFETY_WARNING, type Method } from "@/lib/companions-catalog";
 import { DAYS, DAY_NAME, HOUR_OPTIONS, getCompanion, saveCompanion, type CompanionInput, type Day, type DayHours } from "@/lib/companions";
 import { MIN_HOURS, NOTICE_HOURS, SERVICES } from "@/lib/partner-draft";
@@ -22,18 +23,21 @@ const EMPTY: CompanionInput = {
  * whether you take weekly bookings, your days and times, and where you meet in person.
  */
 export default function CompanionEditor() {
-  const { me, showToast, hydrated, loading } = useApp();
+  const { me, showToast, ready } = useApp();
   const router = useRouter();
   const [f, setF] = useState<CompanionInput>({ ...EMPTY, city: me.city, state: me.state });
   const [rate, setRate] = useState<Record<Method, string>>({ in_person: "", video: "", audio: "" });
   const [open, setOpen] = useState<string>("");
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const up = (p: Partial<CompanionInput>) => setF((x) => ({ ...x, ...p }));
   const back = "/dashboard?tab=companion";
 
   useEffect(() => {
     if (!me.id) return;
+    setFailed(false);
     getCompanion(me.id).then((c) => {
       if (c) {
         setF({ status: c.status, rates: c.rates, recurring: c.recurring, availability: c.availability, city: c.city, state: c.state, lat: c.lat, lng: c.lng, radiusMiles: c.radiusMiles, activities: c.activities,
@@ -42,11 +46,15 @@ export default function CompanionEditor() {
         setRate({ in_person: c.rates.in_person ? String(c.rates.in_person / 100) : "", video: c.rates.video ? String(c.rates.video / 100) : "", audio: c.rates.audio ? String(c.rates.audio / 100) : "" });
       }
       setLoaded(true);
-    }).catch(() => setLoaded(true));
-  }, [me.id]);
+      // Never show an empty form over a saved profile: saving it would erase everything.
+    }).catch(() => setFailed(true));
+  }, [me.id, attempt]);
+  const outsider = ready && !me.partner;
+  useEffect(() => { if (outsider) router.replace("/dashboard"); }, [outsider, router]);
 
-  if (hydrated && !loading && !me.partner) { if (typeof window !== "undefined") router.replace("/dashboard"); return null; }
-  if (!loaded || !hydrated) return <div className="space-y-2.5 px-4">{[0, 1, 2].map((i) => <div key={i} className="h-[46px] animate-pulse rounded-full bg-cream-200" />)}</div>;
+  if (outsider) return null;
+  if (failed) return <LoadError text="We couldn't load your partner profile. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />;
+  if (!loaded || !ready) return <div className="space-y-2.5 px-4">{[0, 1, 2].map((i) => <div key={i} className="h-[46px] animate-pulse rounded-full bg-cream-200" />)}</div>;
 
   // Sessions are in person only, so that rate is always on.
   const offered = (m: Method) => m === "in_person" || f.rates[m] != null;
@@ -202,7 +210,7 @@ export default function CompanionEditor() {
           })}
           <label className="flex min-h-[62px] items-center gap-3 px-4">
             <span className="shrink-0 text-body">Note</span>
-            <input value={f.availability.note ?? ""} onChange={(e) => up({ availability: { ...f.availability, note: e.target.value.slice(0, 120) } })} placeholder="Not during finals week"
+            <input value={f.availability.note ?? ""} onChange={(e) => up({ availability: { ...f.availability, note: e.target.value.slice(0, 120) } })} placeholder="Optional, like “Mornings before work”"
               className="min-w-0 flex-1 bg-transparent text-right text-body placeholder:text-charcoal/40 focus:outline-none" />
           </label>
         </div>
@@ -212,7 +220,7 @@ export default function CompanionEditor() {
         <Group header="Where you meet" footer="Clients see your city and how far you'll go, never your exact location.">
           <div className="row-card">
             <LocationInput label="City and state" placeholder="City or neighborhood" value={[f.city, f.state].filter(Boolean).join(", ")}
-              onPick={(p) => up({ city: p.city ?? p.label.split(",")[0], state: p.state, lat: p.lat, lng: p.lng })} onClear={() => up({ city: null, state: null, lat: null, lng: null })} onError={showToast} />
+              onPick={(p) => up({ city: p.city ?? p.label.split(",")[0], state: p.state, lat: fuzz(p.lat), lng: fuzz(p.lng) })} onClear={() => up({ city: null, state: null, lat: null, lng: null })} onError={showToast} />
           </div>
           <label className="row-card flex h-[46px] items-center gap-3 rounded-full border border-line px-4">
             <span className="shrink-0 text-body">Travel up to</span>
@@ -240,7 +248,7 @@ export default function CompanionEditor() {
         )}
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <Button disabled={busy} onClick={() => save("active")} className="w-full sm:flex-1">{f.status === "active" ? "Save" : "Go live"}</Button>
-          <Button variant="tinted" disabled={busy} onClick={() => save(f.status === "active" ? "paused" : "draft")} className="w-full sm:flex-1">{f.status === "active" ? "Save and pause" : "Save draft"}</Button>
+          <Button variant="tinted" disabled={busy} onClick={() => save(f.status === "draft" ? "draft" : "paused")} className="w-full sm:flex-1">{f.status === "active" ? "Save and pause" : f.status === "paused" ? "Save, stay paused" : "Save draft"}</Button>
         </div>
       </div>
     </div>
