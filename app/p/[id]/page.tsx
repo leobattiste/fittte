@@ -59,7 +59,7 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
                 <p className="break-words text-subhead"><Link href={profileHref(c.author)} className="font-semibold">{c.author.name}</Link> {c.body}</p>
                 <p className="mt-0.5 text-footnote text-charcoal-60">
                   {ago(c.createdAt)}
-                  {signedIn && (c.author.id === me.id || post.author.id === me.id) && <> · <button type="button" onClick={() => remove(c.id)} className="underline underline-offset-2">Delete</button></>}
+                  {signedIn && (c.author.id === me.id || post.author.id === me.id || me.isAdmin) && <> · <button type="button" onClick={() => remove(c.id)} className="underline underline-offset-2">Delete</button></>}
                 </p>
               </div>
             </li>

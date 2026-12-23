@@ -69,9 +69,9 @@ export function createBookingPayments(input: BookingDeps) {
   const terms = async (accountId: string) => deps.chargeTerms ? deps.chargeTerms(accountId) : { ready: await deps.chargesReady(accountId), platformPaysFees: true };
   // Stripe-managed (older) accounts already pay Stripe's fee themselves; only platform-managed ones get it passed on.
   const feeFor = (amount: number, platformPaysFees: boolean) => applicationFee(amount, (platformPaysFees ? cardProcessingFee(amount) : 0) + PLATFORM_FEE_CENTS);
-  const setStatus = (id: string, status: string, extra: { pi?: string; session?: string; error?: string } = {}) =>
+  const setStatus = (id: string, status: string, extra: { pi?: string; session?: string; error?: string; /** Who did it, so the other side gets told. */ actor?: string } = {}) =>
     deps.rpc("server_set_booking", { p_secret: deps.secret(), p_booking: id, p_status: status, p_payment_intent: extra.pi ?? null, p_session: extra.session ?? null,
-      p_transfer: null, p_charge_error: extra.error ?? null });
+      p_transfer: null, p_charge_error: extra.error ?? null, p_actor: extra.actor ?? null });
   const booking = async (id: string): Promise<ServerBooking | null> => {
     const { data, error } = await deps.rpc("server_booking", { p_secret: deps.secret(), p_booking: id });
     if (error) throw new Error("Couldn't load booking");
@@ -102,6 +102,8 @@ export function createBookingPayments(input: BookingDeps) {
       await deps.stripe().refunds.create({ payment_intent: pi, refund_application_fee: false, metadata: { booking_id: bookingId, reason: "booking_not_open" } },
         { stripeAccount: account, idempotencyKey: `booking-return-${pi}` });
     } catch (e) { if ((e as { code?: string }).code !== "charge_already_refunded") throw e; }
+    const { error } = await deps.rpc("server_note_payment_returned", { p_secret: deps.secret(), p_booking: bookingId });
+    if (error) deps.report?.(new Error("Couldn't tell a client their payment was returned"), { booking: bookingId });
     deps.report?.(new Error("Returned a payment for a booking that wasn't open"), { booking: bookingId, payment_intent: pi });
   };
 
@@ -149,7 +151,7 @@ export function createBookingPayments(input: BookingDeps) {
       if (![b.client_id, b.student_id].includes(userId)) return fail("You can't complete this booking.", 403);
       if (b.status !== "paid") return fail("Only paid bookings can be completed.", 409);
       if (b.ends_at && Date.parse(b.ends_at) > deps.now()) return fail("You can mark this complete once the session has ended.", 409);
-      const { error } = await setStatus(b.id, "completed");
+      const { error } = await setStatus(b.id, "completed", { actor: userId });
       if (error) return fail("Couldn't save. Try again.", 500);
       return json({ ok: true });
     },
@@ -169,7 +171,7 @@ export function createBookingPayments(input: BookingDeps) {
         await deps.stripe().refunds.create({ payment_intent: b.payment_intent, refund_application_fee: false, metadata: { booking_id: b.id } },
           { stripeAccount: b.student_account, idempotencyKey: `booking-refund-${b.id}` });
       } catch (e) { const d = describeStripeError(e); return fail(d.message, d.status); }
-      const { error } = await setStatus(b.id, "refunded");
+      const { error } = await setStatus(b.id, "refunded", { actor: userId });
       if (error) return fail("Refund sent, but the booking didn't update. Refresh in a minute.", 500);
       return json({ ok: true });
     },

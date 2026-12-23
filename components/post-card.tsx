@@ -74,6 +74,7 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
             {more && <div className="absolute right-0 top-12 z-10 w-44 overflow-hidden rounded-[20px] border border-line bg-cream">
               {mine ? <button type="button" onClick={remove} className="h-[46px] w-full px-4 text-left text-body text-[#D92D20]">Delete post</button>
                 : <button type="button" onClick={() => { setMore(false); setReporting(true); }} className="h-[46px] w-full px-4 text-left text-body">Report post</button>}
+              {!mine && me.isAdmin && <button type="button" onClick={remove} className="h-[46px] w-full border-t border-line px-4 text-left text-body text-[#D92D20]">Delete post</button>}
             </div>}
           </div>
         )}

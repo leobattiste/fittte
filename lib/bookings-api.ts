@@ -59,7 +59,9 @@ export async function requestBooking(c: Companion, me: { id: string }, input: Bo
     return id;
   }
   const { data, error } = await sb.rpc("request_companion_booking", { p_student: c.userId, p_activity: input.activity, p_method: input.method, p_starts: input.startsAt,
-    p_hours: input.hours, p_location: input.location, p_note: input.note, p_weekly: input.weekly });
+    p_hours: input.hours, p_location: input.location, p_note: input.note, p_weekly: input.weekly,
+    // Weekly sessions keep the same clock time when daylight saving changes.
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null });
   if (error) throw new Error(errText(error));
   return String(data);
 }

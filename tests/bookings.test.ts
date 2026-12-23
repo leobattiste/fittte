@@ -226,3 +226,10 @@ test("one partner's Stripe problem doesn't stop other weekly charges", async () 
   const { svc } = fixture({ badAccount: "acct_bad", due: [due("a", "acct_bad"), due("b", "acct_partner")] });
   assert.deepEqual(await svc.chargeDueSeries(), { charged: 1, failed: 0, skipped: 1 });
 });
+
+test("the person who refunds or completes is passed on, so the other side is told", async () => {
+  const a = fixture({ booking: { status: "paid", payment_intent: "pi_1", starts_at: new Date(Date.now() + 864e5).toISOString() } });
+  await a.svc.refund(a.b, a.b.client_id);
+  const set = a.calls.find((c) => c.name === "server_set_booking")!.args[0] as { p_actor: string };
+  assert.equal(set.p_actor, a.b.client_id);
+});
