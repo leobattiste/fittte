@@ -46,6 +46,8 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     body: [
       ["What we collect", "Your account details, the result of your ID check if you take one (Stripe keeps the ID images, not us), profile, partner profile, bookings, messages, reviews and reports, plus basic device and usage information."],
       ["What others see", "Your name, username, photo, bio, activities, rates and reviews are public. Your details, links and photos are public too, unless you make your profile private in Privacy; then only people you've talked or booked with see them. Booking details are shared only with the other person on the booking. Your email address, phone number and exact location are never shown."],
+      ["Location", "The iPhone app uses your location only when you tap \"Near me\" or \"Use my location\". It's rounded to about a mile before it leaves your phone and used to find partners near you. Places you search for a session, and the forecast for one, come from Apple."],
+      ["Apple Health and Calendar", "If you ask it to, the iPhone app saves a finished session to Apple Health as a workout, or adds a session to your calendar. It never reads your health data or your calendar, and neither is sent to us."],
       ["Payments", "Stripe processes payments and payouts. We never see full card or bank numbers."],
       ["How we use it", "To run the marketplace, verify partners, process bookings and payments, keep people safe, send notifications you've chosen and improve the service. We don't sell your information."],
       ["Who we share it with", "Service providers that help us run the app (hosting, email, payments, error tracking), and authorities when the law requires it or someone's safety is at risk."],

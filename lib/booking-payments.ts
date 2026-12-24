@@ -36,6 +36,8 @@ export interface BookingDeps {
   chargesReady: (accountId: string) => Promise<boolean>;
   /** Readiness plus who Stripe bills for processing. When it's fittte (platform-managed accounts) the card fee is passed on. */
   chargeTerms?: (accountId: string) => Promise<{ ready: boolean; platformPaysFees: boolean }>;
+  /** Turns on Apple Pay for the site on the partner's account. Paying by card works without it. */
+  wallets?: (accountId: string) => Promise<void>;
   livemode: () => boolean;
   publishableKey: () => string | null;
   /** Error monitoring for problems nobody sees in the app. */
@@ -62,6 +64,18 @@ function describeStripeError(e: unknown): { message: string; status: number } {
   }
   if (err.type === "StripeConnectionError" || err.type === "StripeAPIError") return { message: "Couldn't reach Stripe. Try again in a moment.", status: 503 };
   return { message: "Payment couldn't be started. Try again.", status: 500 };
+}
+
+/** Apple Pay shows in embedded Checkout only where the domain is registered on the account that takes the payment. */
+export const APPLE_PAY_DOMAIN = "www.fittte.com";
+const registered = new Set<string>();
+/** Registers the domain once per account: Stripe asks not to repeat it, so an existing one is looked for first. */
+export async function registerApplePay(client: Stripe, accountId: string, seen = registered) {
+  if (seen.has(accountId)) return;
+  const on = { stripeAccount: accountId, timeout: 4000, maxNetworkRetries: 0 };
+  const { data } = await client.paymentMethodDomains.list({ domain_name: APPLE_PAY_DOMAIN, limit: 1 }, on);
+  if (!data.length) await client.paymentMethodDomains.create({ domain_name: APPLE_PAY_DOMAIN }, on);
+  seen.add(accountId);
 }
 
 export function createBookingPayments(input: BookingDeps) {
@@ -127,6 +141,7 @@ export function createBookingPayments(input: BookingDeps) {
       const start = b.starts_at ? Math.floor(Date.parse(b.starts_at) / 1000) : null;
       const left = start ? start - deps.now() / 1000 : null;
       const expires = start && left && left > 35 * 60 && left < 23.5 * 3600 ? start : null;
+      await deps.wallets?.(b.student_account).catch((e) => deps.report?.(e, { account: b.student_account }));
       try {
         const session = await deps.stripe().checkout.sessions.create({
           mode: "payment",
@@ -299,6 +314,7 @@ const service = createBookingPayments({
   stripe, rpc: (name, args) => db().rpc(name, args), secret: () => SECRET,
   chargesReady: async (accountId) => (await getChargeReadiness(accountId)).chargesEnabled,
   chargeTerms: async (accountId) => { const r = await getChargeReadiness(accountId); return { ready: r.chargesEnabled, platformPaysFees: r.platformPaysFees }; },
+  wallets: (accountId) => registerApplePay(stripe(), accountId),
   livemode: () => paymentMode().livemode,
   publishableKey: () => billingConfiguration().publishableKey,
   report: (error, extra) => Sentry.captureException(error, { tags: { area: "bookings" }, extra }),

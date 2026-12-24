@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type Stripe from "stripe";
-import { applicationFee, cardProcessingFee, createBookingPayments, PLATFORM_FEE_CENTS } from "../lib/booking-payments";
+import { applicationFee, cardProcessingFee, createBookingPayments, PLATFORM_FEE_CENTS, registerApplePay } from "../lib/booking-payments";
 
 type Call = { name: string; args: unknown[] };
 const BOOKING = { id: "11111111-1111-4111-8111-111111111111", client_id: "client", student_id: "partner", status: "accepted", amount_cents: 2200, fee_cents: 0,
@@ -232,4 +232,24 @@ test("the person who refunds or completes is passed on, so the other side is tol
   await a.svc.refund(a.b, a.b.client_id);
   const set = a.calls.find((c) => c.name === "server_set_booking")!.args[0] as { p_actor: string };
   assert.equal(set.p_actor, a.b.client_id);
+});
+
+test("Apple Pay's domain is registered once per partner account, and never twice at Stripe", async () => {
+  const calls: string[] = []; let there = false;
+  const client = { paymentMethodDomains: {
+    list: async (_: unknown, o: { stripeAccount: string }) => { calls.push(`list ${o.stripeAccount}`); return { data: there ? [{ id: "pmd_1" }] : [] }; },
+    create: async (d: { domain_name: string }, o: { stripeAccount: string }) => { calls.push(`create ${d.domain_name} ${o.stripeAccount}`); there = true; },
+  } } as unknown as Stripe;
+  const seen = new Set<string>();
+  await registerApplePay(client, "acct_a", seen); await registerApplePay(client, "acct_a", seen);
+  assert.deepEqual(calls, ["list acct_a", "create www.fittte.com acct_a"]);
+  await registerApplePay(client, "acct_a", new Set());
+  assert.equal(calls.at(-1), "list acct_a");
+});
+test("checkout still opens when Apple Pay can't be turned on", async () => {
+  let reported = 0;
+  const svc = createBookingPayments({ stripe: () => ({ checkout: { sessions: { create: async () => ({ client_secret: "cs" }) } } }) as unknown as Stripe, rpc: async () => ({ data: null, error: null }), secret: () => "s", chargesReady: async () => true,
+    wallets: async () => { throw new Error("no"); }, livemode: () => false, publishableKey: () => "pk_test_x", report: () => { reported++; } });
+  assert.equal((await svc.checkout(BOOKING, "client")).status, 200);
+  assert.equal(reported, 1);
 });
