@@ -70,7 +70,7 @@ end $do$;
 
 create or replace function public.admin_suspend_member(p_user uuid, p_reason text default null) returns jsonb
 language plpgsql security definer set search_path to '' as $$
-declare me uuid := auth.uid(); b record; paid int := 0; ended int := 0; n int;
+declare me uuid := auth.uid(); b record; paid int := 0; ended int := 0;
 begin
   if not public.is_admin(me) then raise exception 'Admins only'; end if;
   if p_user = me then raise exception 'You can''t suspend yourself'; end if;
