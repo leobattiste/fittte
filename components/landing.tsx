@@ -8,6 +8,7 @@ import { Hero04 } from "@/components/ui/hero-04";
 import { ScrollCarousel } from "@/components/ui/scroll-carousel";
 import { FeatureUIRow, ServicesVisual, MessagesVisual, PostsVisual, VisualPanel, PartnerJourneyVisual, ClientJourneyVisual } from "@/components/ui/feature-ui-row";
 import { Plus } from "@/components/hi";
+import { linkButton } from "@/components/ui";
 import { ACTIVITY_CATEGORIES } from "@/lib/companions-catalog";
 
 const photo = "https://images.pexels.com/photos/6456303/pexels-photo-6456303.jpeg?auto=compress&cs=tinysrgb&w=1600";
@@ -43,7 +44,7 @@ const faqs = [
   ["When does it launch?", "We haven't announced a launch date. Join the launch list and we'll email you when booking opens."],
 ];
 
-export function Landing() {
+export function Landing({ launched = false, appStore = null }: { launched?: boolean; appStore?: string | null }) {
   const { signedIn, finishOnboarding, me } = useApp();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -106,7 +107,7 @@ export function Landing() {
           primaryAlt="Two people training together in a gym"
           secondaryAlt="Two people working out on rowing machines"
           animation="subtle"
-          primaryCTA={{ ctaEnabled: true, text: "Get early access", link: "#launch-signup", variant: "default" }}
+          primaryCTA={launched ? { ctaEnabled: true, text: "Find a partner", link: "/partners", variant: "default" } : { ctaEnabled: true, text: "Get early access", link: "#launch-signup", variant: "default" }}
         />
 
         <section id="why" className={wrap + " scroll-mt-6 py-12 sm:py-16 lg:py-20"}>
@@ -155,7 +156,7 @@ export function Landing() {
         <section id="faqs" className={wrap + " py-12 sm:py-16"}>
           <div className="grid w-full gap-7">
             <h2 className={heading}>Frequently asked questions.</h2>
-            <div className="group-list w-full">{faqs.map(([question, answer]) => <details key={question} className="group"><summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-body [&::-webkit-details-marker]:hidden">{question}<Plus aria-hidden="true" className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-45" /></summary><p className="px-4 pb-5 text-body leading-[1.5] text-muted">{answer}</p></details>)}</div>
+            <div className="group-list w-full">{(launched ? faqs.filter(([q]) => q !== "When does it launch?") : faqs).map(([question, answer]) => <details key={question} className="group"><summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-body [&::-webkit-details-marker]:hidden">{question}<Plus aria-hidden="true" className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-45" /></summary><p className="px-4 pb-5 text-body leading-[1.5] text-muted">{answer}</p></details>)}</div>
           </div>
         </section>
 
@@ -165,6 +166,7 @@ export function Landing() {
           <div className="max-w-[480px]">
             <Link href="/" aria-label="fittte home" className="-my-3 inline-block py-3 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
             <p className="mt-3 text-[17px] leading-[1.6] text-muted">fittte: work out with a partner.</p>
+            {launched ? <div className="mt-8 flex flex-wrap gap-2"><Link href="/partners" onClick={enter} className={button}>Find a partner</Link>{appStore && <a href={appStore} className={linkButton.tinted}>Get the iPhone app</a>}</div> : <>
             <h2 className="mt-8 text-[20px] font-semibold tracking-[-0.02em]">Get launch updates</h2>
             <p className="mt-1 text-[17px] leading-[1.6] text-muted">Hear when booking opens. No spam.</p>
             <div className="mt-4">
@@ -177,6 +179,7 @@ export function Landing() {
               <p id="launch-feedback" role={state === "error" ? "alert" : "status"} aria-live={state === "error" ? "assertive" : "polite"} className={state === "error" ? "mt-3 text-[17px] text-ink" : state === "success" ? "mt-3 text-[17px] font-medium text-ink" : "sr-only"}>{feedback}</p>
             </form>
             </div>
+            </>}
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
             {footerLinks.map(({ title, links }) => (

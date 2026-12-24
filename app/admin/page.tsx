@@ -5,9 +5,10 @@ import { getSupabase, errText } from "@/lib/supabase";
 import { Flag } from "@/components/hi";
 import { useApp } from "@/lib/store";
 import { Tabs } from "@/components/tabs";
+import { AccountsPanel, LaunchPanel, SuspendSheet, type Target } from "@/components/admin-tools";
 import { NavBar, Button, Empty, LoadError, Skeleton } from "@/components/ui";
 
-type Tab = "reports" | "applications" | "payments";
+type Tab = "reports" | "accounts" | "applications" | "payments" | "launch";
 interface AdminApplication {
   user_id: string; name: string | null; username: string | null; started_at: string | null; updated_at: string; submitted_at: string | null;
   identity: string; identity_live: boolean; fee_paid: boolean; fee_live: boolean; fee_amount: number | null; fee_waived: boolean; fee_refunded_at: string | null;
@@ -20,7 +21,7 @@ interface AdminPayment {
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 interface AdminReport {
   id: string; reason: string; details: string | null; status: string; created_at: string;
-  subject: { id: string; name: string; username: string | null }; reporter: string;
+  subject: { id: string; name: string; username: string | null; suspended?: boolean; admin?: boolean }; reporter: string;
   booking?: { id: string; activity: string; starts_at: string; amount_cents: number; status: string } | null;
 }
 
@@ -32,6 +33,8 @@ export default function Admin() {
   const [apps, setApps] = useState<AdminApplication[] | null>(null);
   const [payments, setPayments] = useState<AdminPayment[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [suspending, setSuspending] = useState<Target | null>(null);
+  const [accountsKey, setAccountsKey] = useState(0);
   /** Waive an applicant's fee (lists them if their application is complete), or take a partner off Partners. */
   const appAction = async (a: AdminApplication, action: "waive" | "unlist") => {
     const who = a.name || "this member";
@@ -77,11 +80,16 @@ export default function Admin() {
       <NavBar title="Admin" />
       <div className="mx-4"><Tabs id="admin" label="Admin" value={tab} onChange={setTab} options={[
         { value: "reports", label: `Reports${reports?.length ? ` (${reports.length})` : ""}` },
+        { value: "accounts", label: "Accounts" },
         { value: "applications", label: "Applications" },
         { value: "payments", label: "Payments" },
+        { value: "launch", label: "Launch" },
       ]} /></div>
       {failed && <LoadError text="Some of this couldn't load. Check your connection and try again." onRetry={() => void load()} />}
       <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+
+      {tab === "accounts" && <AccountsPanel key={accountsKey} onSuspend={setSuspending} />}
+      {tab === "launch" && <LaunchPanel />}
 
       {tab === "applications" && (
         <div className="flex flex-col gap-3 px-4 pt-4">
@@ -125,18 +133,20 @@ export default function Admin() {
             <article key={r.id} className="card p-4">
               <p className="text-footnote text-muted">{new Date(r.created_at).toLocaleString()} · from {r.reporter}</p>
               <p className="mt-1 text-headline font-semibold">{r.reason}</p>
-              <p className="text-subhead">About <Link className="underline underline-offset-4" href={`/@${r.subject.username ?? r.subject.id}`}>{r.subject.name}</Link></p>
+              <p className="text-subhead">About <Link className="underline underline-offset-4" href={`/@${r.subject.username ?? r.subject.id}`}>{r.subject.name}</Link>{r.subject.suspended && <span className="text-danger"> · Suspended</span>}</p>
               {r.details && <p className="mt-1 whitespace-pre-line break-words text-subhead text-muted">{r.details}</p>}
               {r.booking && <p className="mt-1 text-subhead text-muted">Booking: {r.booking.activity}, {new Date(r.booking.starts_at).toLocaleString()} · {usd(r.booking.amount_cents)} · {r.booking.status}</p>}
               <div className="mt-3 flex gap-2">
                 <Button variant="tinted" className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "dismissed")}>Dismiss</Button>
                 <Button className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "actioned")}>Mark handled</Button>
               </div>
+              {!r.subject.suspended && !r.subject.admin && r.subject.id !== me.id && <button type="button" onClick={() => setSuspending(r.subject)} className="mt-1 min-h-[44px] text-body text-danger">Suspend {r.subject.name}</button>}
             </article>
           ))}
         </div>
       )}
       </div>
+      <SuspendSheet target={suspending} onClose={() => setSuspending(null)} onDone={() => { setAccountsKey((k) => k + 1); void load(); }} />
     </>
   );
 }

@@ -102,7 +102,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
         if (confirmation.error) return setError("We couldn’t send your confirmation code. Try again shortly.");
         setCode(""); setCodeCooldown(60); setSent("confirm"); return;
       }
-      if (res.error) return setError(res.error.message === "Invalid login credentials" ? "That email and password don't match. Try again, or tap Forgot password." : res.error.message);
+      if (res.error) return setError(res.error.message === "Invalid login credentials" ? "That email and password don't match. Try again, or tap Forgot password." : res.error.code === "user_banned" ? "This account is suspended. Email support@fittte.com." : res.error.message);
       showToast("Signed in");
       routeAfter(res.data.user?.id, false);
     } catch { setError("Check your connection and try again."); }

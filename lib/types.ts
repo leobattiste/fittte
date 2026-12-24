@@ -62,7 +62,7 @@ export interface NotificationPrefs { requests: boolean; follows: boolean; messag
 
 export interface AppNotification {
   id: string;
-  kind: "request" | "message" | "follow" | "booking" | "review";
+  kind: "request" | "message" | "follow" | "booking" | "review" | "report";
   createdAt: string;
   read: boolean;
   amountCents: number | null;

@@ -12,6 +12,10 @@ export function composeNotificationEmail(n: EmailNotice): { subject: string; tex
     const [stars] = (n.body ?? "").split("|");
     return { subject: `${who} left you a review`, text: `${who} left you a ${stars || "new"}-star review.`, link: `${SITE}/dashboard?tab=reviews` };
   }
+  if (n.kind === "report") {
+    const [reason, about] = (n.body ?? "").split("|");
+    return { subject: `New report: ${reason || "no reason given"}`, text: `Someone reported ${about || "a member"} on fittte (${reason || "no reason given"}). Read it and decide what to do in Admin.`, link: `${SITE}/admin` };
+  }
   if (n.kind === "booking") {
     const [status, activity, id] = (n.body ?? "").split("|");
     const what = activity || "a session";
@@ -31,6 +35,8 @@ export function composeNotificationEmail(n: EmailNotice): { subject: string; tex
       dispute_won: [`Dispute settled in your favor`, `The payment dispute for ${what} closed in your favor.`],
       dispute_lost: [`Dispute closed for ${what}`, `The payment dispute for ${what} went to your client, so the payment was refunded.`],
       payment_returned: [`Your payment for ${what} is being returned`, `${what} was no longer open when you paid, so ${money(n.amount_cents) || "your payment"} is on its way back to your card.`],
+      partner_unavailable: [`Your session for ${what} can't go ahead`, `Your partner's account on fittte was closed, so ${what} can't go ahead. Cancel it in Bookings and you'll get a full refund.`],
+      client_unavailable: [`Your session for ${what} can't go ahead`, `Your client's account on fittte was closed, so ${what} can't go ahead. Refund it from the booking in your Dashboard.`],
       charge_failed: [`Your card wasn't charged for ${what}`, `We couldn't charge your saved card for ${what}. Pay in the app to keep the session.`],
     };
     const l = lines[status];

@@ -21,12 +21,17 @@ test("messages never include the message text; follows are not emailed", () => {
   assert.equal(composeNotificationEmail({ ...base, kind: "follow", body: null }), null);
 });
 
+test("a report tells the admin who and why, and opens Admin", () => {
+  const m = composeNotificationEmail({ ...base, kind: "report", body: "Harassment|Ana" })!;
+  assert.match(m.subject, /Harassment/); assert.match(m.text, /Ana/); assert.match(m.link, /\/admin$/);
+});
+
 test("email HTML escapes names", () => {
   assert.match(notificationHtml("<b>x</b>", "hi", "https://www.fittte.com"), /&lt;b&gt;x&lt;\/b&gt;/);
 });
 
 test("every booking status the database can send has an email", () => {
-  for (const status of ["requested", "accepted", "declined", "paid", "completed", "cancelled", "refunded", "charge_failed", "cancelled_refunded", "refund_sent", "expired", "disputed", "dispute_won", "dispute_lost", "payment_returned"]) {
+  for (const status of ["requested", "accepted", "declined", "paid", "completed", "cancelled", "refunded", "charge_failed", "cancelled_refunded", "refund_sent", "expired", "disputed", "dispute_won", "dispute_lost", "payment_returned", "partner_unavailable", "client_unavailable"]) {
     const n = composeNotificationEmail({ ...base, kind: "booking", body: `${status}|Running|b1`, amount_cents: null });
     assert.ok(n?.subject && n.text, status);
     assert.doesNotMatch(n.text, /undefined|null|\s{2,}/, status);

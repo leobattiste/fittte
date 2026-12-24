@@ -31,12 +31,15 @@ function describe(n: AppNotification): { text: React.ReactNode; href: string } {
       const plain: Record<string, string> = {
         expired: "wasn't confirmed in time, so it was cancelled.", refund_sent: "was refunded to your client.",
         dispute_won: "is settled: the payment dispute closed in your favor.", dispute_lost: "was refunded: the payment dispute went to your client.",
+        partner_unavailable: "can't go ahead: your partner's account was closed. Cancel it for a full refund.",
+        client_unavailable: "can't go ahead: your client's account was closed. Refund it from the booking.",
         payment_returned: "was no longer open, so your payment is on its way back to your card.",
       };
       if (plain[status]) return { text: <><b>{svc || "A booking"}</b> {plain[status]}</>, href: link };
       if (status === "completed") return { text: <><b>{who}</b> marked <b>{svc || "a booking"}</b> complete.</>, href: link };
       return { text: <><b>{who}</b> {verb[status] ?? "updated"} <b>{svc || "a booking"}</b>{status === "paid" && n.amountCents ? ` (${dollars(n.amountCents)})` : ""}.</>, href: id ? `/bookings?b=${id}` : "/bookings" };
     }
+    case "report": { const [reason, name] = (n.body ?? "").split("|"); return { text: <>New report about <b>{name || "a member"}</b>: {reason}.</>, href: "/admin" }; }
     case "review": { const [stars] = (n.body ?? "").split("|"); return { text: <><b>{who}</b> left you a {stars}-star review.</>, href: "/dashboard?tab=reviews" }; }
     default: return { text: <>{n.body}</>, href: "/notifications" };
   }

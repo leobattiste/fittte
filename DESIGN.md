@@ -249,3 +249,7 @@ Follow this guide for every visual request. Reuse the shared components, classes
 - 12 categories, 76 activities in `lib/companions-catalog.ts`. Partners pick activities from up to 3 categories; partner cards list main categories only.
 - Sessions are in person only. One hourly rate per partner.
 - Some activities carry an injury safety note, shown in the editor when picked and in the booking sheet.
+
+## Admin (`/admin`)
+
+Tabs: Reports, Accounts, Applications, Payments, Launch. Suspending always opens a sheet that says what will happen first; paid sessions are never refunded automatically. Launch holds the switch that turns the homepage from the launch list to "Find a partner".
