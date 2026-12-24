@@ -6,7 +6,7 @@ import Link from "next/link";
 import { partnerCta } from "@/lib/links";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/store";
-import { Button, NavBar, Skeleton } from "@/components/ui";
+import { Button, NavBar, Skeleton, Row } from "@/components/ui";
 import type { PayoutSummary } from "@/lib/types";
 
 const StripePayouts = dynamic(() => import("@/components/stripe-payouts").then((m) => m.StripePayouts), { ssr: false });
@@ -68,40 +68,40 @@ export default function PayoutsPage() {
 
 
   if (!hydrated || loading || !signedIn) return <><NavBar title="Earnings" /><div className="px-4 pt-3"><PayoutSkeleton /></div></>;
-  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-charcoal-60">You can set up payouts after you submit your partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
+  if (!preview && !me.partner) return <><NavBar title="Payouts" /><div className="px-4"><p className="text-body text-muted">You can set up payouts after you submit your partner application.</p><Link href="/dashboard" className="mt-4 inline-block text-body underline underline-offset-4">{partnerCta(me)}</Link></div></>;
 
   return (
     <>
       <NavBar title="Payouts" />
       <div className="px-4 pb-8 pt-3">
-        {preview && <p className="mb-3 text-footnote text-charcoal-60">Preview: these balances and bank details are examples. No money can be withdrawn.</p>}
-        {error && <div className="mb-4 rounded-[20px] border border-line p-4" role="alert"><p className="text-subhead">{error}</p><Button variant="tinted" className="mt-3 w-full" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Retry"}</Button></div>}
+        {preview && <p className="mb-3 text-footnote text-muted">Preview: these balances and bank details are examples. No money can be withdrawn.</p>}
+        {error && <div className="mb-4 card p-4" role="alert"><p className="text-subhead">{error}</p><Button variant="tinted" className="mt-3 w-full" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Retry"}</Button></div>}
         {!summary && !error && <PayoutSkeleton />}
         {summary && (
           <>
-            {!preview && summary.configured && summary.livemode === false && <p className="mb-3 text-footnote text-charcoal-60">Test mode: these are example funds. No real money is charged or paid out.</p>}
+            {!preview && summary.configured && summary.livemode === false && <p className="mb-3 text-footnote text-muted">Test mode: these are example funds. No real money is charged or paid out.</p>}
             {!preview && !summary.configured ? (
-              <div className="rounded-[20px] border border-line p-4"><h2 className="text-title3 font-semibold">Payouts aren&apos;t available yet</h2><p className="mt-2 text-subhead text-charcoal-60">Please check back later.</p></div>
+              <div className="card p-4"><h2 className="text-title3 font-semibold">Payouts aren&apos;t available yet</h2><p className="mt-2 text-subhead text-muted">Please check back later.</p></div>
             ) : !summary.connected && !preview ? (
               session && <StripePayouts key={session.user.id} userId={session.user.id} onboarding onExit={() => void refresh()} />
             ) : (
               <>
-                <section className="rounded-[20px] border border-line p-4">
+                <section className="card p-4">
                   <h2 className="text-title3 font-semibold">{preview ? "Example balance" : accountStatus[summary.status]}</h2>
-                  {!preview && !summary.payoutsEnabled && <p className="mt-2 text-subhead text-charcoal-60">{!summary.bank ? "Add your bank account below to receive direct deposits." : summary.requirementsDue ? "More information is needed before you can withdraw. Complete your setup below." : "Your account is being reviewed. Withdrawals will be available when verification is complete."}</p>}
+                  {!preview && !summary.payoutsEnabled && <p className="mt-2 text-subhead text-muted">{!summary.bank ? "Add your bank account below to receive direct deposits." : summary.requirementsDue ? "More information is needed before you can withdraw. Complete your setup below." : "Your account is being reviewed. Withdrawals will be available when verification is complete."}</p>}
                   <dl className="mt-4 grid grid-cols-2 gap-4">
-                    <div><dt className="text-charcoal-60 text-headline">Available to withdraw</dt><dd className="mt-1 text-title1 font-bold tabular-nums text-money">{formatMoney(summary.balance.availableCents, summary.currency)}</dd></div>
-                    <div><dt className="text-charcoal-60 text-headline">Pending earnings</dt><dd className="mt-1 text-title1 font-semibold tabular-nums">{formatMoney(summary.balance.pendingCents, summary.currency)}</dd></div>
+                    <div><dt className="text-subhead text-muted">Available to withdraw</dt><dd className="mt-1 text-title1 font-bold tabular-nums text-money">{formatMoney(summary.balance.availableCents, summary.currency)}</dd></div>
+                    <div><dt className="text-subhead text-muted">Pending earnings</dt><dd className="mt-1 text-title1 font-semibold tabular-nums">{formatMoney(summary.balance.pendingCents, summary.currency)}</dd></div>
                   </dl>
                   <dl className="mt-4 flex flex-col gap-2 border-t border-line pt-4 text-subhead">
-                    {summary.bank && <div className="flex justify-between gap-3"><dt className="text-charcoal-60">Bank account</dt><dd>{summary.bank.bankName || "Bank account"} ···· {summary.bank.last4}</dd></div>}
-                    <div className="flex justify-between gap-3"><dt className="text-charcoal-60">Deposit schedule</dt><dd className="capitalize">{summary.payoutSchedule.interval}</dd></div>
+                    {summary.bank && <div className="flex justify-between gap-3"><dt className="text-muted">Bank account</dt><dd>{summary.bank.bankName || "Bank account"} ···· {summary.bank.last4}</dd></div>}
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Deposit schedule</dt><dd className="capitalize">{summary.payoutSchedule.interval}</dd></div>
                   </dl>
                 </section>
-                <p className="mt-2 px-1 text-footnote text-charcoal-60">Stripe&apos;s processing fee (2.9% + 30¢) comes out of each payment. Pending earnings are still settling; refunds and disputes may affect your balance.</p>
+                <p className="mt-2 px-1 text-footnote text-muted">Stripe&apos;s processing fee (2.9% + 30¢) comes out of each payment. Pending earnings are still settling; refunds and disputes may affect your balance.</p>
 
                 {!preview && session && (!summary.chargesEnabled || summary.requirementsDue || !summary.bank) && <StripePayouts key={session.user.id} userId={session.user.id} onboarding onExit={() => void refresh()} />}
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="group-list mt-5">
                   {[
                     { section: "payouts", title: "Withdraw funds", detail: "Withdrawal and deposit schedule" },
                     { section: "payments", title: "Transaction history", detail: "Client payments, refunds and disputes" },
@@ -109,24 +109,18 @@ export default function PayoutsPage() {
                     { section: "documents", title: "Tax documents", detail: "View available financial documents" },
                     { section: "balances", title: "Balance details", detail: "Review available and pending funds" },
                     { section: "notification_banner", title: "Account notices", detail: "Check verification and account updates" },
-                  ].map(item => preview ? (
-                    <div key={item.section} className="rounded-[20px] border border-line p-4">
-                      <p className="text-headline">{item.title}</p><p className="mt-1 text-subhead text-charcoal-60">{item.detail}</p>
-                    </div>
-                  ) : <Link key={item.section} href={"/dashboard/payouts/" + item.section} className="pressable flex items-center justify-between gap-3 rounded-[20px] border border-line p-4">
-                    <div><p className="text-headline">{item.title}</p><p className="mt-1 text-subhead text-charcoal-60">{item.detail}</p></div><span aria-hidden>›</span>
-                  </Link>)}
+                  ].map(item => <Row key={item.section} label={item.title} sub={item.detail} href={preview ? undefined : "/dashboard/payouts/" + item.section} />)}
                 </div>
 
                 <section className="mt-7">
-                  <h2 className="text-title3 font-semibold">Withdrawal history</h2>
-                  {summary.payouts.length ? <ul className="mt-3 flex flex-col gap-2.5">{summary.payouts.map((p) => (
-                    <li key={p.id} className="rounded-[20px] border border-line p-4">
+                  <h2 className="px-4 text-subhead text-muted">Withdrawal history</h2>
+                  {summary.payouts.length ? <ul className="group-list mt-2">{summary.payouts.map((p) => (
+                    <li key={p.id} className="p-4">
                       <div className="flex justify-between gap-3"><span className="text-body font-semibold tabular-nums">{formatMoney(p.amountCents, p.currency)}</span><span className="text-subhead">{payoutStatus[p.status] ?? p.status}</span></div>
-                      <p className="mt-1 text-footnote text-charcoal-60">{(p.status === "in_transit" || p.status === "pending") && p.arrivalDate ? `Estimated arrival ${date(p.arrivalDate)}` : `Created ${date(p.createdAt)}`}</p>
+                      <p className="mt-1 text-footnote text-muted">{(p.status === "in_transit" || p.status === "pending") && p.arrivalDate ? `Estimated arrival ${date(p.arrivalDate)}` : `Created ${date(p.createdAt)}`}</p>
                     </li>
-                  ))}</ul> : <p className="mt-2 text-subhead text-charcoal-60">No withdrawals yet. Deposits to your bank will appear here.</p>}
-                  <p className="mt-3 text-footnote text-charcoal-60">A payout marked “On its way” is still traveling to your bank. Arrival estimates can change.</p>
+                  ))}</ul> : <p className="mt-2 text-subhead text-muted">No withdrawals yet. Deposits to your bank will appear here.</p>}
+                  <p className="mt-3 text-footnote text-muted">A payout marked “On its way” is still traveling to your bank. Arrival estimates can change.</p>
                 </section>
 
               </>
@@ -142,7 +136,7 @@ export default function PayoutsPage() {
 function PayoutSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading payout details">
-      <div className="rounded-[20px] border border-line p-4">
+      <div className="card p-4">
         <Skeleton className="h-6 w-48" />
         <Skeleton className="mt-5 h-4 w-32" />
         <Skeleton className="mt-2 h-9 w-36" />
@@ -151,7 +145,7 @@ function PayoutSkeleton() {
         <Skeleton className="mt-5 h-12 w-full" />
       </div>
       <Skeleton className="mt-7 h-6 w-48" />
-      <Skeleton className="mt-3 h-[88px] w-full rounded-[20px]" />
+      <Skeleton className="mt-3 h-[88px] w-full rounded-card" />
     </div>
   );
 }

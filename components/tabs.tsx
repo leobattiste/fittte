@@ -1,14 +1,25 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import clsx from "clsx";
+
+/** Keeps the chosen tab in view in a strip that scrolls sideways, without moving the page. */
+export function useTabInView(value: string) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current, on = el?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"]');
+    if (el && on) el.scrollTo({ left: on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
+  return strip;
+}
 
 export function Tabs<T extends string>({ id, label, options, value, onChange, className }: {
   id: string; label: string; options: { value: T; label: string; disabled?: boolean }[];
   value: T; onChange: (value: T) => void; className?: string;
 }) {
+  const strip = useTabInView(value);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  return <div className={clsx("text-tabs no-scrollbar", className)} role="tablist" aria-label={label}>
+  return <div ref={strip} className={clsx("text-tabs no-scrollbar", className)} role="tablist" aria-label={label}>
     {options.map((option, index) => <button key={option.value} type="button" role="tab"
       id={`${id}-tab-${option.value}`} aria-controls={`${id}-panel-${option.value}`}
       aria-selected={value === option.value} tabIndex={value === option.value ? 0 : -1} aria-disabled={option.disabled || undefined}

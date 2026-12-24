@@ -25,8 +25,8 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
 
   if (failed && !post) return <LoadError text="We couldn't load this post. Check your connection and try again." onRetry={load} />;
 
-  if (post === undefined) return <div className="mx-auto max-w-[560px] px-4"><div className="aspect-[4/5] animate-pulse rounded-[20px] bg-cream-200" /></div>;
-  if (post === null) return <div className="mx-auto max-w-[560px]"><NavBar back="/posts" title="Post" /><p className="px-4 text-body text-charcoal-60">This post isn&apos;t available. It may have been deleted.</p></div>;
+  if (post === undefined) return <div className="mx-auto max-w-[560px] px-4"><div className="skeleton aspect-[4/5] rounded-card" /></div>;
+  if (post === null) return <div className="mx-auto max-w-[560px]"><NavBar back="/posts" title="Post" /><p className="px-4 text-body text-muted">This post isn&apos;t available. It may have been deleted.</p></div>;
 
   const send = async () => {
     if (!requireAccount() || !text.trim()) return;
@@ -44,20 +44,20 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
   };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[560px] pb-28">
+    <div className="mx-auto w-full min-w-0 max-w-[560px] pb-32">
       <NavBar back="/posts" title="Post" large={false} />
       <div className="h-2" />
       <PostCard key={post.id} post={post} linkComments={false} onDeleted={() => router.replace("/posts")} />
       <section aria-label="Comments" className="px-4 pt-4">
         <h2 className="text-headline">{post.comments ? `Comments · ${post.comments}` : "Comments"}</h2>
-        {post.commentList.length === 0 && <p className="mt-2 text-subhead text-charcoal-60">No comments yet. Start the conversation.</p>}
+        {post.commentList.length === 0 && <p className="mt-2 text-subhead text-muted">No comments yet. Start the conversation.</p>}
         <ul className="mt-3 space-y-4">
           {post.commentList.map((c) => (
             <li key={c.id} className="flex gap-3">
               <Link href={profileHref(c.author)}><Avatar person={c.author} size={32} /></Link>
               <div className="min-w-0 flex-1">
                 <p className="break-words text-subhead"><Link href={profileHref(c.author)} className="font-semibold">{c.author.name}</Link> {c.body}</p>
-                <p className="mt-0.5 text-footnote text-charcoal-60">
+                <p className="mt-0.5 text-footnote text-muted">
                   {ago(c.createdAt)}
                   {signedIn && (c.author.id === me.id || post.author.id === me.id || me.isAdmin) && <> · <button type="button" onClick={() => remove(c.id)} className="underline underline-offset-2">Delete</button></>}
                 </p>
@@ -66,12 +66,12 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
           ))}
         </ul>
       </section>
-      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-cream px-4 pb-[calc(12px+var(--safe-bottom))] pt-3">
-        <div className="mx-auto flex max-w-[560px] items-center gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="footer-fade fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8">
+        <div className="glass mx-auto flex max-w-[528px] items-center gap-1 rounded-full p-1">
           <input id="comment-box" value={text} onChange={(e) => setText(e.target.value.slice(0, COMMENT_MAX))} placeholder={signedIn ? "Add a comment…" : "Sign in to comment"}
             onFocus={() => { if (!signedIn) requireAccount(); }} aria-label="Add a comment"
-            className="h-[46px] min-w-0 flex-1 rounded-full border border-line px-4 text-body outline-none placeholder:text-charcoal-60" />
-          <button type="submit" disabled={busy || !text.trim()} aria-label="Post comment" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-forest text-cream disabled:opacity-40"><ArrowUp className="h-5 w-5" /></button>
+            className="h-[46px] min-w-0 flex-1 bg-transparent px-4 text-body outline-none" />
+          <button type="submit" disabled={busy || !text.trim()} aria-label="Post comment" className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-ink text-paper disabled:bg-chip disabled:text-muted"><ArrowUp className="h-5 w-5" /></button>
         </div>
       </form>
     </div>

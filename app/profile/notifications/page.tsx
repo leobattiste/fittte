@@ -1,6 +1,6 @@
 "use client";
 import { useApp } from "@/lib/store";
-import { NavBar, Group, Row, Switch } from "@/components/ui";
+import { Group, Row, Switch } from "@/components/ui";
 import type { NotificationPrefs } from "@/lib/types";
 
 export default function NotificationSettings() {
@@ -10,7 +10,6 @@ export default function NotificationSettings() {
   );
   return (
     <>
-      <NavBar small title="Notification settings" />
       <Group footer="These control what appears on your Notifications page. Bookings and reviews always show up there.">
         {t("requests", "Message requests", "When someone new messages you")}
         {t("messages", "New messages", "When someone replies in a conversation")}

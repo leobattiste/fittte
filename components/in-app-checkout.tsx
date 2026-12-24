@@ -13,7 +13,8 @@ export function CheckoutForm({ session, onComplete }: { session: CheckoutSession
   const stripe = useMemo(() => loadStripe(session.publishableKey, session.stripeAccount ? { stripeAccount: session.stripeAccount } : undefined), [session.publishableKey, session.stripeAccount]);
   return (
     <EmbeddedCheckoutProvider key={session.clientSecret} stripe={stripe} options={{ fetchClientSecret: async () => session.clientSecret, onComplete }}>
-      <EmbeddedCheckout />
+      {/* Stripe draws this form on white in both looks. */}
+      <div className="overflow-hidden rounded-card bg-white py-2"><EmbeddedCheckout /></div>
     </EmbeddedCheckoutProvider>
   );
 }
@@ -22,7 +23,7 @@ export function CheckoutForm({ session, onComplete }: { session: CheckoutSession
 export function InAppCheckout({ session, title, onClose, onComplete }: { session: CheckoutSession | null; title: string; onClose: () => void; onComplete: () => void }) {
   return (
     <Sheet open={Boolean(session)} onClose={onClose} title={title} detent="large">
-      {session && <div className="px-1 pb-6"><CheckoutForm session={session} onComplete={onComplete} /></div>}
+      {session && <div className="px-3 pb-6"><CheckoutForm session={session} onComplete={onComplete} /></div>}
     </Sheet>
   );
 }

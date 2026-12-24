@@ -9,7 +9,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Comment, HeartLike, MoreHorizontal
 import { profileHref } from "@/lib/links";
 import { ago, deletePost, setLiked, setSaved, type Post } from "@/lib/posts";
 
-const LIKED = "#E5484D";
+const LIKED = "rgb(var(--alert))";
 
 /** One post: author row, swipeable photos, actions (like, comment, share, bookmark), likes, caption, comment count. */
 export function PostCard({ post, onDeleted, linkComments = true }: { post: Post; onDeleted?: () => void; linkComments?: boolean }) {
@@ -59,29 +59,29 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
   const onScroll = () => { const el = strip.current; if (el) setIndex(Math.round(el.scrollLeft / el.clientWidth)); };
 
   return (
-    <article className="mx-4 mb-4 min-w-0 rounded-[20px] border border-line p-3">
+    <article className="card mx-4 mb-4 min-w-0 p-3">
       <header className="flex items-center gap-3 pb-3">
         <Link href={profileHref(p.author)} className="flex min-w-0 flex-1 items-center gap-3">
           <Avatar person={p.author} size={36} />
           <span className="min-w-0">
             <span className="block truncate text-subhead font-semibold">{p.author.name}</span>
-            <span className="block truncate text-[12px] leading-4 text-charcoal-60">{p.author.username ? `@${p.author.username} · ` : ""}{ago(p.createdAt)}</span>
+            <span className="block truncate text-footnote text-muted">{p.author.username ? `@${p.author.username} · ` : ""}{ago(p.createdAt)}</span>
           </span>
         </Link>
         {signedIn && (
           <div className="relative -my-2 -mr-2">
             <button type="button" aria-label="Post options" aria-expanded={more} onClick={() => setMore((v) => !v)} className="grid h-[46px] w-[46px] place-items-center rounded-full"><MoreHorizontal className="h-5 w-5" /></button>
-            {more && <div className="absolute right-0 top-12 z-10 w-44 overflow-hidden rounded-[20px] border border-line bg-cream">
-              {mine ? <button type="button" onClick={remove} className="h-[46px] w-full px-4 text-left text-body text-[#D92D20]">Delete post</button>
-                : <button type="button" onClick={() => { setMore(false); setReporting(true); }} className="h-[46px] w-full px-4 text-left text-body">Report post</button>}
-              {!mine && me.isAdmin && <button type="button" onClick={remove} className="h-[46px] w-full border-t border-line px-4 text-left text-body text-[#D92D20]">Delete post</button>}
+            {more && <div className="glass absolute right-0 top-12 z-10 w-52 rounded-[28px] p-1.5">
+              {mine ? <button type="button" onClick={remove} className="h-[46px] w-full rounded-[22px] px-4 text-left active:bg-chip text-body text-danger">Delete post</button>
+                : <button type="button" onClick={() => { setMore(false); setReporting(true); }} className="h-[46px] w-full rounded-[22px] px-4 text-left active:bg-chip text-body">Report post</button>}
+              {!mine && me.isAdmin && <button type="button" onClick={remove} className="h-[46px] w-full rounded-[22px] px-4 text-left active:bg-chip text-body text-danger">Delete post</button>}
             </div>}
           </div>
         )}
       </header>
 
-      <div className="relative overflow-hidden rounded-[14px]">
-        <div ref={strip} onScroll={onScroll} onClick={tap} className="no-scrollbar flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto bg-cream-200">
+      <div className="relative overflow-hidden rounded-[18px]">
+        <div ref={strip} onScroll={onScroll} onClick={tap} className="no-scrollbar flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto bg-fill">
           {p.photos.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={src + i} src={src} alt={p.caption ? `${p.author.name}: ${p.caption.slice(0, 80)}` : `Photo ${i + 1} by ${p.author.name}`}
@@ -91,12 +91,12 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
         {p.photos.length > 1 && (
           <>
             {index > 0 && <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); go(index - 1); }}
-              className="absolute left-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-black/35 text-white"><ChevronLeft className="h-4 w-4" /></button>}
+              className="absolute left-2 top-1/2 glass-clear grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full"><ChevronLeft className="h-4 w-4" /></button>}
             {index < p.photos.length - 1 && <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); go(index + 1); }}
-              className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-black/35 text-white"><ChevronRight className="h-4 w-4" /></button>}
+              className="absolute right-2 top-1/2 glass-clear grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full"><ChevronRight className="h-4 w-4" /></button>}
             {/* Pill indicator: the current photo stretches into a bar. */}
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center" aria-hidden>
-              <div className="flex items-center gap-1 rounded-full bg-black/35 px-2 py-1.5">
+              <div className="flex items-center gap-1 glass-clear rounded-full px-2 py-1.5">
                 {p.photos.map((_, i) => <span key={i} className={clsx("h-1.5 rounded-full bg-white transition-all duration-300", i === index ? "w-4" : "w-1.5 opacity-60")} />)}
               </div>
             </div>
@@ -122,10 +122,10 @@ export function PostCard({ post, onDeleted, linkComments = true }: { post: Post;
         {p.likes > 0 && <p className="text-subhead font-semibold">{p.likes.toLocaleString()} {p.likes === 1 ? "like" : "likes"}</p>}
         {p.caption && (
           <p className="whitespace-pre-line break-words text-subhead">
-            {full ? p.caption : <>{p.caption.slice(0, 140).trimEnd()}… <button type="button" onClick={() => setFull(true)} className="text-charcoal-60">more</button></>}
+            {full ? p.caption : <>{p.caption.slice(0, 140).trimEnd()}… <button type="button" onClick={() => setFull(true)} className="text-muted">more</button></>}
           </p>
         )}
-        {linkComments && p.comments > 0 && <Link href={href} className="block text-subhead text-charcoal-60">View {p.comments === 1 ? "1 comment" : `all ${p.comments} comments`}</Link>}
+        {linkComments && p.comments > 0 && <Link href={href} className="flex min-h-[44px] items-center text-subhead text-muted">View {p.comments === 1 ? "1 comment" : `all ${p.comments} comments`}</Link>}
       </div>
       <ReportSheet open={reporting} onClose={() => setReporting(false)} name={p.author.name.split(" ")[0]} subjectId={p.author.id} postId={p.id} />
     </article>

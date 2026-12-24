@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { Avatar, Button, LoadError, Sheet } from "@/components/ui";
-import { Search, SlidersHorizontal, ArrowUpDown, ChevronDown, Check, X } from "@/components/hi";
+import { Search, SlidersHorizontal, ArrowUpDown, Check, X } from "@/components/hi";
 import { LocationInput } from "@/components/location";
 import type { Place } from "@/lib/geo";
 import { ACTIVITY_CATEGORIES, ENVIRONMENTS, EXPERIENCE, GENDERS, GOALS, INTENSITY, TIMES, categoryOf, type Environment, type Experience, type Gender, type Goal, type Intensity, type TimeOfDay } from "@/lib/companions-catalog";
@@ -117,22 +117,22 @@ function Partners() {
 
   const active = (Object.keys(NONE) as (keyof Filters)[]).filter((k) => k !== "miles" && k !== "subs" && f[k] !== NONE[k]).length;
   const catLabel = f.subs.length === 1 ? f.subs[0] : f.subs.length > 1 ? `${categoryOf(f.category)?.name ?? ""} · ${f.subs.length}` : f.category ? categoryOf(f.category)?.name ?? "" : "";
-  const iconBtn = "pressable relative grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full border border-line";
+  const iconBtn = "pressable relative grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-chip";
 
   return (
     <div className="min-w-0 overflow-x-clip pb-10">
       <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Partners</h1></div>
-      <p className="px-4 text-body text-charcoal-60">Find a fitness partner for lifting, running, yoga, sports and more.</p>
+      <p className="px-4 text-body text-muted">Find a fitness partner for lifting, running, yoga, sports and more.</p>
 
       <div className="mt-4 flex gap-2 px-4">
-        <label className="flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-full border border-line px-4">
-          <Search className="h-5 w-5 shrink-0 text-charcoal-60" />
+        <label className="field-box flex h-[50px] min-w-0 flex-1 items-center gap-2 rounded-full bg-chip px-4">
+          <Search className="h-5 w-5 shrink-0 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search partners or workouts" aria-label="Search partners"
-            className="min-w-0 flex-1 bg-transparent text-body placeholder:text-charcoal/40 focus:outline-none" />
+            className="min-w-0 flex-1 bg-transparent text-body focus:outline-none" />
         </label>
         <button type="button" onClick={() => { setDraft(f); setOpen(true); }} aria-label={`Filters${active ? `, ${active} on` : ""}`} className={iconBtn}>
           <SlidersHorizontal className="h-5 w-5" />
-          {active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-[12px] text-cream">{active}</span>}
+          {active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-blue px-1 text-caption font-semibold text-white">{active}</span>}
         </button>
         {/* Sort: the icon is the button; the browser's own dropdown opens on tap. */}
         <label className={iconBtn}>
@@ -145,23 +145,23 @@ function Partners() {
 
       {catLabel && (
         <div className="mt-3 px-4">
-          <button type="button" onClick={() => setF((x) => ({ ...x, category: "", subs: [] }))} className="pressable inline-flex h-[40px] max-w-full items-center gap-1.5 rounded-full border border-line pl-4 pr-3 text-body" aria-label={`Clear ${catLabel}`}>
-            <span className="truncate">{catLabel}</span><X className="h-4 w-4 shrink-0 text-charcoal-60" />
+          <button type="button" onClick={() => setF((x) => ({ ...x, category: "", subs: [] }))} className="pick pressable max-w-full" aria-label={`Clear ${catLabel}`}>
+            <span className="truncate">{catLabel}</span><X className="h-4 w-4 shrink-0 text-muted" />
           </button>
         </div>
       )}
 
       {failed ? <LoadError text="We couldn't load partners. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} /> : results === null ? (
-        <div className="mt-6 grid gap-2.5 px-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[114px] animate-pulse rounded-[20px] bg-cream-200" />)}</div>
+        <div className="mt-6 grid gap-2.5 px-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-[116px] rounded-card" />)}</div>
       ) : results.length === 0 ? (
         <div className="mt-8 px-4">
           <h2 className="text-title3 font-semibold">{all?.length ? "No matches" : "No partners yet"}</h2>
-          <p className="mt-1 max-w-[520px] text-body text-charcoal-60">{all?.length ? "Try a different search or fewer filters." : "Partners are setting up their profiles. Check back soon."}</p>
+          <p className="mt-1 max-w-[520px] text-body text-muted">{all?.length ? "Try a different search or fewer filters." : "Partners are setting up their profiles. Check back soon."}</p>
           {all?.length ? <Button variant="tinted" className="mt-4 w-fit" onClick={() => { setQ(""); setF(NONE); }}>Clear search and filters</Button> : null}
         </div>
       ) : (
         <>
-          {searching ? <p className="mt-5 px-4 text-subhead text-charcoal-60">{results.length} {results.length === 1 ? "partner" : "partners"}{f.place ? ` within ${f.miles} mi of ${f.place.label.split(",").slice(0, 2).join(",")}` : ""} · {SORTS.find(([v]) => v === sort)![1]}</p> : <div className="mt-5" />}
+          {searching ? <p className="mt-5 px-4 text-subhead text-muted">{results.length} {results.length === 1 ? "partner" : "partners"}{f.place ? ` within ${f.miles} mi of ${f.place.label.split(",").slice(0, 2).join(",")}` : ""} · {SORTS.find(([v]) => v === sort)![1]}</p> : <div className="mt-5" />}
           <div className="mt-2 grid gap-2.5 px-4 md:grid-cols-2 xl:grid-cols-3">{results.map((c) => <PartnerCard key={c.userId} c={c} />)}</div>
         </>
       )}
@@ -171,7 +171,7 @@ function Partners() {
         <div className="space-y-5 px-4 pb-[calc(20px+var(--safe-bottom))] pt-1">
           <CategoryPicker category={draft.category} subs={draft.subs} onChange={(category, subs) => setDraft({ ...draft, category, subs })} />
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-headline">Location</legend>
+            <legend className="mb-2 px-4 text-subhead text-muted">Location</legend>
             <LocationInput value={draft.place?.label ?? ""} placeholder="City, address or gym" onPick={(p) => setDraft({ ...draft, place: p })} onClear={() => setDraft({ ...draft, place: null })} onError={showToast} />
             {draft.place && <div className="mt-2"><Dropdown label="Distance" value={String(draft.miles)} onChange={(v) => setDraft({ ...draft, miles: Number(v) })} options={[1, 3, 5, 10, 25, 50, 100].map((m) => [String(m), `Within ${m} mi`])} /></div>}
           </fieldset>
@@ -181,7 +181,7 @@ function Partners() {
           <Dropdown label="Environment" value={draft.environment} onChange={(v) => setDraft({ ...draft, environment: v as Filters["environment"] })} any="Any" options={pairs(ENVIRONMENTS)} />
           <Dropdown label="Gender" value={draft.gender} onChange={(v) => setDraft({ ...draft, gender: v as Filters["gender"] })} any="No preference" options={pairs(GENDERS)} />
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-headline">Hourly rate</legend>
+            <legend className="mb-2 px-4 text-subhead text-muted">Hourly rate</legend>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1"><Dropdown label="Min rate" hideLabel value={draft.minRate ? String(draft.minRate) : ""} onChange={(v) => setDraft({ ...draft, minRate: Number(v) || 0 })} any="No min" options={RATE_STEPS.map((n) => [String(n), `$${n}/hr`])} /></div>
               <div className="min-w-0 flex-1"><Dropdown label="Max rate" hideLabel value={draft.maxRate ? String(draft.maxRate) : ""} onChange={(v) => setDraft({ ...draft, maxRate: Number(v) || 0 })} any="No max" options={RATE_STEPS.map((n) => [String(n), `$${n}/hr`])} /></div>
@@ -210,26 +210,26 @@ function CategoryPicker({ category, subs, onChange }: { category: string; subs: 
   const toggle = (a: string) => onChange(category, subs.includes(a) ? subs.filter((x) => x !== a) : [...subs, a]);
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 text-headline">Category</legend>
+      <legend className="mb-2 px-4 text-subhead text-muted">Category</legend>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {ACTIVITY_CATEGORIES.map((c) => {
           const on = c.slug === category;
           return (
             <button key={c.slug} type="button" aria-pressed={on} onClick={() => onChange(on ? "" : c.slug, [])}
-              className={clsx("pressable flex h-[76px] w-[132px] shrink-0 flex-col justify-end rounded-[20px] border p-3 text-left", on ? "border-forest bg-forest text-cream" : "border-line")}>
+              className={clsx("pressable flex h-[76px] w-[132px] shrink-0 flex-col justify-end rounded-[24px] p-3.5 text-left", on ? "bg-ink text-paper" : "bg-card")}>
               <span className="text-body font-semibold leading-tight">{c.name}</span>
             </button>
           );
         })}
       </div>
       {cat && (
-        <div className="mt-3 overflow-hidden rounded-[20px] border border-line">
-          <button type="button" onClick={() => onChange(category, [])} className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-line px-4 text-left text-body">
+        <div className="group-list mt-3">
+          <button type="button" onClick={() => onChange(category, [])} className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 text-left text-body">
             All {cat.name}{subs.length === 0 && <Check className="h-5 w-5 shrink-0" />}
           </button>
-          {cat.activities.map((a, i) => (
+          {cat.activities.map((a) => (
             <button key={a} type="button" role="checkbox" aria-checked={subs.includes(a)} onClick={() => toggle(a)}
-              className={clsx("flex min-h-[46px] w-full items-center justify-between gap-3 px-4 text-left text-body", i < cat.activities.length - 1 && "border-b border-line")}>
+              className={"flex min-h-[50px] w-full items-center justify-between gap-3 px-4 text-left text-body"}>
               {a}{subs.includes(a) && <Check className="h-5 w-5 shrink-0" />}
             </button>
           ))}
@@ -243,13 +243,12 @@ function CategoryPicker({ category, subs, onChange }: { category: string; subs: 
 function Dropdown({ label, value, onChange, options, any, hideLabel }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; any?: string; hideLabel?: boolean }) {
   return (
     <label className="block min-w-0">
-      <span className={hideLabel ? "sr-only" : "mb-2 block text-headline"}>{label}</span>
+      <span className={hideLabel ? "sr-only" : "mb-2 block px-4 text-subhead text-muted"}>{label}</span>
       <span className="relative block">
-        <select value={value} onChange={(e) => onChange(e.target.value)} className="h-[46px] w-full appearance-none rounded-full border border-line bg-transparent pl-4 pr-11 text-body focus:outline-none">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className="field">
           {any !== undefined && <option value="">{any}</option>}
           {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-charcoal-60" />
       </span>
     </label>
   );
@@ -259,12 +258,12 @@ function PartnerCard({ c }: { c: Companion }) {
   const p = c.person;
   const where = c.rates.in_person != null && c.city ? [c.city, c.state].filter(Boolean).join(", ") : "";
   return (
-    <Link href={profileHref(p)} className="pressable flex min-w-0 items-center gap-3.5 rounded-[20px] border border-line p-3">
+    <Link href={profileHref(p)} className="card pressable flex min-w-0 items-center gap-4 p-3.5">
       <Avatar person={{ id: p.id, name: p.name, avatarUrl: p.avatarUrl }} size={88} />
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-headline font-semibold">{p.name}</h3>
-        <p className="line-clamp-2 text-body text-charcoal">{categoriesOf(c.activities).join(", ")}</p>
-        <p className="truncate text-[12px] leading-4 text-charcoal-60">{dollarsPerHour(fromRate(c.rates))}{where ? ` · ${where}` : ""}{c.idVerified ? " · ID verified" : ""}</p>
+        <p className="line-clamp-2 text-subhead text-muted">{categoriesOf(c.activities).join(", ")}</p>
+        <p className="mt-1 truncate text-subhead">{dollarsPerHour(fromRate(c.rates))}{where ? ` · ${where}` : ""}{c.idVerified ? " · ID verified" : ""}</p>
       </div>
     </Link>
   );

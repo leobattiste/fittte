@@ -93,7 +93,7 @@ export default async function Legal({ params }: { params: Promise<{ doc: string 
           {d.body.map(([h, p]) => (
             <section key={h} id={slug(h)} className="scroll-mt-6">
               <h2 className="text-headline">{h}</h2>
-              <p className="mt-1 text-body leading-6 text-charcoal/80">{p}</p>
+              <p className="mt-1 text-body leading-6 text-ink/85">{p}</p>
             </section>
           ))}
         </article>
@@ -102,7 +102,7 @@ export default async function Legal({ params }: { params: Promise<{ doc: string 
         <p className="text-subhead font-semibold">Contents</p>
         <ul className="mt-2 flex flex-col border-l border-line">
           {d.body.map(([h]) => (
-            <li key={h}><a href={`#${slug(h)}`} className="-ml-px block border-l border-transparent py-1.5 pl-4 text-subhead text-charcoal-60 hover:border-forest hover:text-charcoal">{h}</a></li>
+            <li key={h}><a href={`#${slug(h)}`} className="-ml-px block border-l border-transparent py-1.5 pl-4 text-subhead text-muted hover:border-ink hover:text-ink">{h}</a></li>
           ))}
         </ul>
       </nav>

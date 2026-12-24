@@ -13,11 +13,11 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
       <div className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto lg:no-scrollbar"><Messages /></div>
       <div className={clsx("min-w-0", root && "lg:hidden")}>{children}</div>
       {root && (
-        <div className="hidden min-h-[420px] place-items-center rounded-[20px] border border-line p-8 text-center lg:grid">
+        <div className="hidden min-h-[420px] place-items-center card p-8 text-center lg:grid">
           <div>
             <p className="text-title3 font-semibold">Select a conversation</p>
-            <p className="mt-1 text-subhead text-charcoal-60">Choose a message on the left to read and reply. To start a new one, open a profile and choose Message.</p>
-            <Link href="/partners" className="mt-4 inline-flex h-[46px] items-center rounded-full border border-line px-5 text-body text-forest">Find a partner</Link>
+            <p className="mt-1 text-subhead text-muted">Choose a message on the left to read and reply. To start a new one, open a profile and choose Message.</p>
+            <Link href="/partners" className="mt-4 pressable inline-flex h-[50px] items-center rounded-full bg-chip px-5 text-body">Find a partner</Link>
           </div>
         </div>
       )}

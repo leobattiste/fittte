@@ -18,16 +18,16 @@ export function ReportSheet({ open, onClose, name, subjectId, bookingId, postId 
   };
   return (
     <Sheet open={open} onClose={onClose} title={bookingId ? "Report a problem" : postId ? "Report post" : `Report ${name}`} detent="large">
-      <p className="px-8 pb-2 text-center text-subhead text-charcoal-60">{bookingId ? `About your session with ${name}. Our team reviews every report and may ask for a refund.` : "Reports are confidential. Our team reviews every one."}</p>
+      <p className="px-8 pb-2 text-center text-subhead text-muted">{bookingId ? `About your session with ${name}. Our team reviews every report and may ask for a refund.` : "Reports are confidential. Our team reviews every one."}</p>
       <label className="block px-4 pb-1 pt-2">
-        <span className="mb-2 block text-headline">What happened? <span className="font-normal text-charcoal-60">Optional</span></span>
+        <span className="mb-2 block px-4 text-subhead text-muted">What happened? Optional.</span>
         <textarea value={details} onChange={(e) => setDetails(e.target.value.slice(0, 1000))} rows={3} placeholder="Anything that helps us review it"
-          className="w-full resize-none rounded-[20px] border border-line bg-transparent p-4 text-body placeholder:text-charcoal-60 focus:outline-none" />
+          className="field-area" />
       </label>
       <Group header="Choose a reason to send">
         {(bookingId ? BOOKING_REASONS : postId ? POST_REASONS : PERSON_REASONS).map((r) => <Row key={r} label={r} chevron onClick={() => send(r)} />)}
       </Group>
-      <p className="px-8 pt-4 text-center text-footnote text-charcoal-60">If you&apos;re in immediate danger, call 911.</p>
+      <p className="px-8 pt-4 text-center text-footnote text-muted">If you&apos;re in immediate danger, call 911.</p>
     </Sheet>
   );
 }

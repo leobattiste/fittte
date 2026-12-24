@@ -48,23 +48,23 @@ export default function Help() {
       <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">FAQs</h1></div>
 
       <div className="flex gap-2 px-4 pt-3">
-        <label className="flex h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line px-4">
-          <Search className="h-6 w-6 shrink-0 text-charcoal-60" />
+        <label className="field-box flex h-[50px] min-w-0 flex-1 items-center gap-2.5 rounded-full bg-chip px-4">
+          <Search className="h-6 w-6 shrink-0 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help"
-            className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-charcoal-60" aria-label="Search help" />
-          {q && <button aria-label="Clear search" onClick={() => setQ("")}><X className="h-6 w-6 text-charcoal-60" /></button>}
+            className="min-w-0 flex-1 bg-transparent text-body outline-none " aria-label="Search help" />
+          {q && <button aria-label="Clear search" onClick={() => setQ("")}><X className="h-6 w-6 text-muted" /></button>}
         </label>
         <button onClick={() => setOpen((o) => !o)} aria-label="Filter topics" aria-expanded={open}
-          className={clsx("grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full border", topic !== "All" ? "border-forest bg-forest text-cream" : "border-line text-forest")}>
+          className={clsx("pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full", topic !== "All" ? "bg-ink text-paper" : "bg-chip")}>
           <SlidersHorizontal className="h-6 w-6" />
         </button>
       </div>
 
       {open && (
-        <div className="mx-4 mt-2 rounded-[20px] border border-line p-4">
+        <div className="mx-4 mt-2 card p-4">
           <label className="block">
-            <span className="mb-1.5 block text-footnote text-charcoal-60">Topic</span>
-            <select value={topic} onChange={(e) => setTopic(e.target.value as Topic | "All")} className="h-[46px] w-full rounded-full border border-line bg-cream px-4 text-body text-forest outline-none">
+            <span className="mb-1.5 block text-footnote text-muted">Topic</span>
+            <select value={topic} onChange={(e) => setTopic(e.target.value as Topic | "All")} className="field">
               <option value="All">All topics</option>
               {TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
@@ -72,32 +72,32 @@ export default function Help() {
         </div>
       )}
 
-      {searching && <p className="mt-4 px-4 text-subhead text-charcoal-60">{list.length} {list.length === 1 ? "result" : "results"}{topic !== "All" ? ` in ${topic}` : ""}</p>}
+      {searching && <p className="mt-4 px-4 text-subhead text-muted">{list.length} {list.length === 1 ? "result" : "results"}{topic !== "All" ? ` in ${topic}` : ""}</p>}
 
-      <div className="mt-4 flex flex-col gap-2.5 px-4">
+      <div className="group-list mx-4 mt-4 empty:hidden">
         {list.map((f) => {
           const on = expanded === f.q;
           return (
-            <div key={f.q} className="rounded-[20px] border border-line">
+            <div key={f.q}>
               <button onClick={() => setExpanded(on ? null : f.q)} aria-expanded={on} className="flex w-full items-center gap-3 p-4 text-left">
-                <span className="flex-1 text-body font-semibold">{f.q}</span>
-                <ChevronDown className={clsx("h-5 w-5 shrink-0 transition-transform", on && "rotate-180")} />
+                <span className="flex-1 text-body">{f.q}</span>
+                <ChevronDown className={clsx("h-5 w-5 shrink-0 text-faint transition-transform", on && "rotate-180")} />
               </button>
-              {on && <p className="px-4 pb-4 text-body text-charcoal/80">{f.a}</p>}
+              {on && <p className="px-4 pb-4 text-body text-muted">{f.a}</p>}
             </div>
           );
         })}
         {!list.length && (
           <div className="pt-2">
             <h3 className="text-title3 font-semibold">No answers found</h3>
-            <p className="mt-1.5 text-subhead text-charcoal-60">Try other words, or email us and we&apos;ll help.</p>
+            <p className="mt-1.5 text-subhead text-muted">Try other words, or email us and we&apos;ll help.</p>
           </div>
         )}
       </div>
 
-      <div className="mx-4 mt-6 rounded-[20px] border border-line p-4">
+      <div className="mx-4 mt-6 card p-4">
         <p className="text-body font-semibold">Still need help?</p>
-        <p className="mt-1 text-subhead text-charcoal-60">Email support@fittte.com and we&apos;ll get back to you within a day.</p>
+        <p className="mt-1 text-subhead text-muted">Email support@fittte.com and we&apos;ll get back to you within a day.</p>
         <Link href="mailto:support@fittte.com" className="mt-3 block"><Button variant="tinted" className="w-full">Email support</Button></Link>
       </div>
 

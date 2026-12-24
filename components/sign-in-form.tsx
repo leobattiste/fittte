@@ -139,10 +139,10 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   if (sent) return (
     <div className="px-4 pt-0.5">
       <h1 className="text-largetitle font-semibold">Enter your email code</h1>
-      <p className="mt-2 text-body text-charcoal-60">{sent === "confirm" ? `Check ${email.trim().toLowerCase()} for your confirmation code.` : `If an account exists for ${email.trim().toLowerCase()}, you’ll receive a sign-in code.`} Enter the latest 6-digit code below. You can use it on this device, even if you requested it elsewhere.</p>
+      <p className="mt-2 text-body text-muted">{sent === "confirm" ? `Check ${email.trim().toLowerCase()} for your confirmation code.` : `If an account exists for ${email.trim().toLowerCase()}, you’ll receive a sign-in code.`} Enter the latest 6-digit code below. You can use it on this device, even if you requested it elsewhere.</p>
       <form onSubmit={confirmAuthCode} className="mt-5">
-        <label className="block text-body font-semibold">Email code<input autoFocus aria-label="Email code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className="mt-2 h-[46px] w-full rounded-full border border-line px-4 font-normal tracking-[.3em]" /></label>
-        {error && <p role="alert" className="mt-3 text-subhead text-[#D92D20]">{error}</p>}
+        <label className="block text-subhead text-muted">Email code<input autoFocus aria-label="Email code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className="field mt-2 tracking-[.3em]" /></label>
+        {error && <p role="alert" className="mt-3 text-subhead text-danger">{error}</p>}
         <Button type="submit" disabled={busy || code.length !== 6} className="mt-4 w-full">{busy ? "Checking…" : "Verify code"}</Button>
       </form>
       <Button variant="tinted" onClick={resendAuthCode} disabled={busy || codeCooldown > 0} className="mt-3 w-full">{codeCooldown ? `Resend code in ${codeCooldown}s` : "Resend code"}</Button>
@@ -153,48 +153,48 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   return (
     <div className="px-4">
       <h1 className="pt-0.5 text-largetitle font-bold">{mode === "in" ? "Welcome back" : "Create an account"}</h1>
-      {mode === "in" && <p className="mt-1 text-body text-charcoal-60">Sign in to your account to continue.</p>}
+      {mode === "in" && <p className="mt-1 text-body text-muted">Sign in to your account to continue.</p>}
 
       <form className="mt-6 flex flex-col gap-5" onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
         <label className="block">
-          <span className="mb-2 block text-body font-semibold">{mode === "in" ? "Email address" : "Enter your email"}</span>
+          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "in" ? "Email address" : "Enter your email"}</span>
           <input disabled={busy} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder={mode === "in" ? "Enter your email address" : "you@example.com"}
-            className="h-[46px] w-full rounded-full border border-line px-4 text-body outline-none placeholder:text-charcoal-60" />
+            className="field" />
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-body font-semibold">{mode === "up" ? "Create a password" : "Password"}</span>
+          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "up" ? "Create a password" : "Password"}</span>
           <span className="relative block">
             <input disabled={busy} type={show ? "text" : "password"} autoComplete={mode === "up" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === "up" ? "At least 8 characters" : "Enter your password"}
-              className="h-[46px] w-full rounded-full border border-line pl-4 pr-[52px] text-body outline-none placeholder:text-charcoal-60" />
-            <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-0 grid h-[46px] w-[46px] place-items-center text-charcoal-60">
+              className="field pr-[52px]" />
+            <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-0 grid h-[50px] w-[46px] place-items-center text-muted">
               {show ? <EyeOff className="h-6 w-6" /> : <Eye className="h-6 w-6" />}
             </button>
           </span>
         </label>
 
         {mode === "in" && (
-          <button type="button" onClick={recoverAccount} disabled={busy || codeCooldown > 0} className="-mt-2 self-end text-body text-forest">{codeCooldown ? `Forgot password? Try again in ${codeCooldown}s` : "Forgot password?"}</button>
+          <button type="button" onClick={recoverAccount} disabled={busy || codeCooldown > 0} className="-my-3 min-h-[44px] self-end text-body text-ink">{codeCooldown ? `Forgot password? Try again in ${codeCooldown}s` : "Forgot password?"}</button>
         )}
-        {error && <p className="text-footnote text-[#D92D20]" role="alert">{error}</p>}
+        {error && <p className="text-footnote text-danger" role="alert">{error}</p>}
 
         <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "One moment…" : mode === "up" ? "Sign up" : "Sign in"}</Button>
       </form>
 
       {mode === "up" && (
-        <p className="mt-4 text-center text-footnote text-charcoal-60">
+        <p className="mt-4 text-center text-footnote text-muted">
           By signing up, you confirm you&apos;re 18 or older and agree to our{" "}
           <Link href="/legal/terms" className="underline underline-offset-2">Terms of Service</Link> and{" "}
           <Link href="/legal/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
         </p>
       )}
-      <p className="mt-5 text-center text-body text-charcoal-60">
+      <p className="mt-5 text-center text-body text-muted">
         {mode === "in" ? "Don't have an account? " : "Already have an account? "}
-        <button disabled={busy} onClick={() => switchTo(mode === "in" ? "up" : "in")} className="text-forest underline underline-offset-4">{mode === "in" ? "Sign up" : "Sign in"}</button>
+        <button disabled={busy} onClick={() => switchTo(mode === "in" ? "up" : "in")} className="min-h-[44px] text-ink underline underline-offset-4">{mode === "in" ? "Sign up" : "Sign in"}</button>
       </p>
-      {appMode === "preview" && <p className="pt-4 text-center text-caption text-charcoal-60">Preview mode: accounts are stored on this device.</p>}
+      {appMode === "preview" && <p className="pt-4 text-center text-caption text-muted">Preview mode: accounts are stored on this device.</p>}
     </div>
   );
 }

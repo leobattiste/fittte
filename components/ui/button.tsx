@@ -5,17 +5,17 @@ export type ButtonVariant = "default" | "destructive" | "outline" | "secondary" 
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
 const variants: Record<ButtonVariant, string> = {
-  default: "border border-forest bg-forest text-cream",
-  destructive: "border border-status-changes bg-status-changes text-cream",
-  outline: "border border-line bg-cream text-forest",
-  secondary: "border border-line bg-cream text-forest",
-  ghost: "text-forest hover:bg-sage-100",
-  link: "text-forest underline-offset-4 hover:underline",
+  default: "bg-ink text-paper",
+  destructive: "bg-danger text-paper",
+  outline: "bg-chip text-ink",
+  secondary: "bg-chip text-ink",
+  ghost: "text-ink hover:bg-fill",
+  link: "text-ink underline-offset-4 hover:underline",
 };
 const sizes: Record<ButtonSize, string> = {
-  default: "min-h-[46px] px-5 py-2.5",
-  sm: "min-h-[38px] px-4 py-2",
-  lg: "min-h-[46px] px-7 py-2.5",
+  default: "min-h-[50px] px-5 py-2.5",
+  sm: "min-h-[44px] px-4 py-2",
+  lg: "min-h-[50px] px-7 py-2.5",
   icon: "h-[46px] w-[46px]",
 };
 

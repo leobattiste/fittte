@@ -34,11 +34,11 @@ export default function OpenFromApp() {
     });
   }, [enter]);
 
-  if (state === "working") return <div className="px-4 pt-6" aria-busy="true" aria-label="Opening"><Skeleton className="h-[160px] rounded-[20px]" /></div>;
+  if (state === "working") return <div className="px-4 pt-6" aria-busy="true" aria-label="Opening"><Skeleton className="h-[160px] rounded-card" /></div>;
   return (
     <div className="px-4 pt-6">
       <h1 className="text-title3 font-semibold">{state === "switch" ? "Continue from the app" : "This link has expired"}</h1>
-      <p className="mt-1.5 text-subhead text-charcoal-60">{state === "switch" ? "This signs this browser in with the account you use in the fittte app." : "Go back to the fittte app and open the page again."}</p>
+      <p className="mt-1.5 text-subhead text-muted">{state === "switch" ? "This signs this browser in with the account you use in the fittte app." : "Go back to the fittte app and open the page again."}</p>
       {state === "switch" && <Button className="mt-5" onClick={() => void enter()}>Continue</Button>}
     </div>
   );

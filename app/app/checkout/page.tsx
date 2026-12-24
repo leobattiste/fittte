@@ -32,10 +32,10 @@ export default function AppCheckout() {
   if (error) return (
     <div className="px-4 pt-6" role="alert">
       <h1 className="text-title3 font-semibold">Checkout didn&apos;t open</h1>
-      <p className="mt-1.5 text-subhead text-charcoal-60">{error}</p>
+      <p className="mt-1.5 text-subhead text-muted">{error}</p>
       <div className="mt-5 flex gap-2"><Button onClick={() => void load()}>Try again</Button><Button variant="tinted" onClick={() => tell("close")}>Close</Button></div>
     </div>
   );
-  if (!session) return <div className="px-4 pt-4" aria-busy="true" aria-label="Loading checkout"><Skeleton className="h-[420px] rounded-[20px]" /></div>;
-  return <div className="px-1 pb-6 pt-2"><h1 className="sr-only">Pay for your booking</h1><CheckoutForm session={session} onComplete={() => tell("paid")} /></div>;
+  if (!session) return <div className="px-4 pt-4" aria-busy="true" aria-label="Loading checkout"><Skeleton className="h-[420px] rounded-card" /></div>;
+  return <div className="px-3 pb-6 pt-2"><h1 className="sr-only">Pay for your booking</h1><CheckoutForm session={session} onComplete={() => tell("paid")} /></div>;
 }

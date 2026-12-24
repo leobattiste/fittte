@@ -15,7 +15,7 @@ export default function Welcome() {
       <div className="text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</div>
 
       <h1 className="mt-16 text-largetitle font-bold">Rent a fitness partner.</h1>
-      <p className="mt-4 text-body text-charcoal-60">
+      <p className="mt-4 text-body text-muted">
         Work out with a fitness partner: strength, cardio, yoga, sports, dance, combat, outdoor, recovery and adaptive training. Partners earn money on their own schedule.
       </p>
 
@@ -25,24 +25,24 @@ export default function Welcome() {
           { Icon: HandHelping, t: "Work", d: "Set up your profile, pick your activities and get paid." },
           { Icon: MessageCircle, t: "Talk", d: "Message before and after a booking to agree on the details." },
         ].map(({ Icon, t, d }) => (
-          <li key={t} className="flex gap-4 rounded-[20px] border border-line p-4">
-            <Icon className="mt-0.5 h-6 w-6 shrink-0 text-forest" />
+          <li key={t} className="flex gap-4 card p-4">
+            <Icon className="mt-0.5 h-6 w-6 shrink-0 text-ink" />
             <div>
               <div className="text-headline font-semibold">{t}</div>
-              <div className="text-subhead text-charcoal-60">{d}</div>
+              <div className="text-subhead text-muted">{d}</div>
             </div>
           </li>
         ))}
       </ul>
 
       <div className="flex-1 lg:hidden" />
-      <p className="mt-8 text-center lg:mt-10 lg:text-left text-footnote text-charcoal-60">
-        Partners train with you; they aren&apos;t personal trainers. <Link href="/legal/guidelines" className="text-forest underline underline-offset-2">Community rules</Link>
+      <p className="mt-8 text-center lg:mt-10 lg:text-left text-footnote text-muted">
+        Partners train with you; they aren&apos;t personal trainers. <Link href="/legal/guidelines" className="text-ink underline underline-offset-2">Community rules</Link>
       </p>
       <div className="mt-4 grid gap-2.5 lg:max-w-[380px]">
         <Button onClick={() => go("/partners")}>I want to hire</Button>
         <Button variant="tinted" onClick={() => go("/dashboard?tab=companion")}>I want to work</Button>
-        <button onClick={() => go("/sign-in")} className="h-[46px] text-body font-normal text-forest">I already have an account</button>
+        <button onClick={() => go("/sign-in")} className="h-[50px] text-body font-normal text-ink">I already have an account</button>
       </div>
     </div>
   );

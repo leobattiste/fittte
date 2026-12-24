@@ -66,19 +66,19 @@ export function LocationInput({ value, onPick, onClear, placeholder = "City or a
             else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pick(items[active]); }
             else if (e.key === "Escape") setOpen(false);
           }}
-          className="h-[46px] min-w-0 flex-1 rounded-full border border-line bg-cream px-4 text-body placeholder:text-charcoal/40 focus:outline-none" />
+          className="field flex-1" />
         <button type="button" disabled={busy} aria-label="Use my location" title="Use my location"
           onClick={() => locate().then(pick).catch((e) => onError?.((e as Error).message))}
-          className="pressable grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full border border-line disabled:opacity-60">
+          className="pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-chip disabled:opacity-60">
           <MapPin className={clsx("h-5 w-5", busy && "animate-pulse")} />
         </button>
       </div>
       {open && items.length > 0 && (
-        <ul id="place-list" role="listbox" className="absolute inset-x-0 top-[52px] z-50 overflow-hidden rounded-[20px] border border-line bg-cream">
+        <ul id="place-list" role="listbox" className="glass absolute inset-x-0 top-[56px] z-50 overflow-hidden rounded-[26px] p-1.5">
           {items.map((p, i) => (
             <li key={`${p.lat},${p.lng},${i}`} role="option" aria-selected={i === active}>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)}
-                className={clsx("block w-full px-4 py-3 text-left text-body", i > 0 && "border-t border-line", i === active && "bg-cream-200")}>{p.label}</button>
+                className={clsx("block w-full rounded-[20px] px-3.5 py-3 text-left text-body", i === active && "bg-chip")}>{p.label}</button>
             </li>
           ))}
         </ul>

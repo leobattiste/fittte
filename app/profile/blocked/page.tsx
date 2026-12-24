@@ -20,19 +20,19 @@ export default function Blocked() {
         <Row label="Private profile" right={<Switch label="Private profile" checked={me.isPrivate}
           onChange={async value => { if (await updateProfile({ isPrivate: value })) showToast(value ? "Your profile is private" : "Your profile is public"); }} />} />
       </Group>
-      <h2 className="mx-4 mb-2 mt-6 text-headline">Blocked people</h2>
+      <h2 className="mx-8 mb-2 mt-7 text-subhead text-muted">Blocked people</h2>
       {list && list.length ? (
-        <ul className="flex flex-col gap-2.5 px-4 pt-2">
+        <ul className="group-list mx-4">
           {list.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 rounded-[20px] border border-line p-4">
+            <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar person={p} size={44} />
-              <div className="min-w-0 flex-1"><p className="truncate text-body font-semibold">{p.name}</p>{p.username && <p className="text-footnote text-charcoal-60">@{p.username}</p>}</div>
-              <Button variant="tinted" onClick={async () => { if (await setBlocked(p.id, false)) showToast(`${p.name.split(" ")[0]} unblocked`); }}>Unblock</Button>
+              <div className="min-w-0 flex-1"><p className="truncate text-body">{p.name}</p>{p.username && <p className="text-footnote text-muted">@{p.username}</p>}</div>
+              <Button variant="tinted" small onClick={async () => { if (await setBlocked(p.id, false)) showToast(`${p.name.split(" ")[0]} unblocked`); }}>Unblock</Button>
             </li>
           ))}
         </ul>
       ) : list ? <Empty title="No one blocked" text="People you block can't message you, follow you or book you." />
-        : failed ? <LoadError text="We couldn't load your blocked list." onRetry={load} /> : <Skeleton className="mx-4 h-[78px] rounded-[20px]" />}
+        : failed ? <LoadError text="We couldn't load your blocked list." onRetry={load} /> : <Skeleton className="mx-4 h-[78px] rounded-card" />}
     </>
   );
 }

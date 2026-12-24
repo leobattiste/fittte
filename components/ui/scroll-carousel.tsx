@@ -34,9 +34,9 @@ export function ScrollCarousel({ header, items }: { header: React.ReactNode; ite
   }, [reduce]);
 
   const cards = items.map(([name, text]) => (
-    <li key={name} className="w-[280px] shrink-0 rounded-[20px] border border-line p-5 sm:w-[320px]">
+    <li key={name} className="w-[280px] card shrink-0 p-5 sm:w-[320px]">
       <h3 className="text-[20px] font-semibold leading-[1.25] tracking-[-0.02em]">{name}</h3>
-      <p className="mt-2 text-[16px] leading-[1.6] text-charcoal-60">{text}</p>
+      <p className="mt-2 text-body text-muted">{text}</p>
     </li>
   ));
 

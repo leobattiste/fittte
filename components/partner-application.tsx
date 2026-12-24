@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
-import { Button, Group, Switch } from "./ui";
-import { Camera, ChevronRight, Plus, X } from "./hi";
+import { Button, Group, Switch, Skeleton } from "./ui";
+import { Check, Camera, ChevronRight, Plus, X } from "./hi";
 import { LocationInput } from "./location";
 import { fuzz } from "@/lib/geo";
 import { Tabs, TabPanel } from "./tabs";
@@ -28,9 +28,9 @@ type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const maxBirthdate = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
-const chip = (on: boolean) => clsx("pressable inline-flex h-[40px] items-center rounded-full border px-4 text-body", on ? "border-forest bg-forest text-cream" : "border-line");
-const card = "row-card divide-y divide-line overflow-hidden rounded-[20px] border border-line";
-const pill = "row-card flex h-[46px] items-center gap-3 rounded-full border border-line px-4";
+const chip = (on: boolean) => clsx("pressable", on ? "pick-on" : "pick");
+const card = "hairlines";
+const pill = "flex min-h-[52px] items-center gap-3 px-4";
 
 /**
  * Become a partner: the whole application in tabs, saved to the account as a draft while you type.
@@ -186,15 +186,15 @@ export function PartnerApplication() {
   if (loadError && !draft) return (
     <div className="px-4 pb-10">
       <h1 className="text-largetitle font-bold">Become a partner</h1>
-      <p className="mt-2 text-body text-charcoal-60" role="alert">{loadError}</p>
+      <p className="mt-2 text-body text-muted" role="alert">{loadError}</p>
       <Button variant="tinted" className="mt-4" onClick={() => void load()}>Try again</Button>
     </div>
   );
   if (!draft || !app) return (
     <div className="px-4 pb-10" aria-busy="true">
-      <div className="h-[41px] w-[240px] animate-pulse rounded-full bg-cream-200" />
-      <div className="mt-5 h-[46px] animate-pulse rounded-full bg-cream-200" />
-      <div className="mt-5 space-y-2.5">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[46px] animate-pulse rounded-full bg-cream-200" />)}</div>
+      <Skeleton className="h-[41px] w-[240px]" />
+      <Skeleton className="mt-5 h-[46px]" />
+      <Skeleton className="mt-5 h-[260px]" />
     </div>
   );
 
@@ -232,9 +232,9 @@ export function PartnerApplication() {
     <div className="mx-auto w-full min-w-0 max-w-[760px] pb-10">
       <div className="px-4">
         <h1 className="text-largetitle font-bold">{app.started ? "Partner application" : "Become a partner"}</h1>
-        <p className="mt-1 text-body text-charcoal-60">Get paid to work out with people. Anyone 18 or older can apply.</p>
-        <p className="mt-2 text-subhead text-charcoal-60" aria-live="polite">
-          <span className="tabular-nums">{done} of {SECTIONS.length}</span> sections complete · <span className={clsx(save === "error" && "text-[#D92D20]")}>{saveText}</span>
+        <p className="mt-1 text-body text-muted">Get paid to work out with people. Anyone 18 or older can apply.</p>
+        <p className="mt-2 text-subhead text-muted" aria-live="polite">
+          <span className="tabular-nums">{done} of {SECTIONS.length}</span> sections complete · <span className={clsx(save === "error" && "text-danger")}>{saveText}</span>
         </p>
       </div>
 
@@ -251,12 +251,12 @@ export function PartnerApplication() {
             onChange={(v) => set("personal", { phone: v.replace(/[^\d+()\-.\s]/g, "").slice(0, 24) })} />
         </Group>
         <Group header="Gender">
-          <div className="row-card flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 p-4">
             {APPLICATION_GENDERS.map((g) => <button key={g.value} type="button" aria-pressed={draft.personal.gender === g.value} onClick={() => set("personal", { gender: g.value })} className={chip(draft.personal.gender === g.value)}>{g.label}</button>)}
           </div>
         </Group>
         <Group header="Location" footer="The city you live in. You'll set where you meet clients under Availability.">
-          <div className="row-card">
+          <div className="p-4">
             <LocationInput label="Your city" placeholder="City or neighborhood" value={[draft.personal.city, draft.personal.state].filter(Boolean).join(", ")} onError={showToast}
               onPick={(p) => set("personal", { city: p.city ?? p.label.split(",")[0], state: p.state, lat: fuzz(p.lat), lng: fuzz(p.lng) })}
               onClear={() => set("personal", { city: null, state: null, lat: null, lng: null })} />
@@ -271,16 +271,16 @@ export function PartnerApplication() {
         <Group header="Bio" footer={`${draft.profile.bio.trim().length}/${BIO_MAX} · At least ${BIO_MIN} characters. How you train, what you enjoy, and what a session with you is like.`}>
           <textarea aria-label="Bio" value={draft.profile.bio} maxLength={BIO_MAX} rows={5} placeholder="I lift four mornings a week and love helping people stay consistent…"
             onChange={(e) => set("profile", { bio: e.target.value })}
-            className="row-card w-full resize-none rounded-[20px] border border-line bg-transparent p-4 text-body placeholder:text-charcoal/40 focus:outline-none" />
+            className="block w-full resize-none bg-transparent p-4 text-body outline-none" />
         </Group>
         <Group header="Languages">
-          <div className="row-card flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 p-4">
             {draft.profile.languages.map((l) => (
               <button key={l} type="button" onClick={() => set("profile", { languages: draft.profile.languages.filter((x) => x !== l) })} className={clsx(chip(true), "gap-1.5")} aria-label={`Remove ${l}`}>
                 {l}<X className="h-4 w-4" strokeWidth={2.4} />
               </button>
             ))}
-            {draft.profile.languages.length < 10 && <label className="relative inline-flex h-[40px] items-center gap-1.5 rounded-full border border-line px-4 text-body">
+            {draft.profile.languages.length < 10 && <label className="pick relative">
               <Plus className="h-4 w-4" strokeWidth={2.4} />Add language
               <select aria-label="Add a language" value="" onChange={(e) => { if (e.target.value) set("profile", { languages: [...draft.profile.languages, e.target.value] }); }}
                 className="absolute inset-0 cursor-pointer opacity-0">
@@ -313,9 +313,9 @@ export function PartnerApplication() {
             const on = draft.services.includes(s.value);
             return (
               <button key={s.value} type="button" aria-pressed={on} onClick={() => update((d) => ({ ...d, services: on ? d.services.filter((x) => x !== s.value) : [...d.services, s.value] }))}
-                className={clsx("row-card pressable flex w-full items-center gap-3 rounded-[20px] border p-4 text-left", on ? "border-forest" : "border-line")}>
-                <span className="min-w-0 flex-1"><span className="block text-body">{s.label}</span><span className="block text-subhead text-charcoal-60">{s.note}</span></span>
-                <span aria-hidden className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-full border", on ? "border-forest bg-forest text-cream" : "border-line")}>{on && <span className="text-footnote">✓</span>}</span>
+                className={"flex w-full items-center gap-4 px-4 py-3 text-left transition-colors active:bg-ink/5"}>
+                <span className="min-w-0 flex-1"><span className="block text-body">{s.label}</span><span className="block text-subhead text-muted">{s.note}</span></span>
+                <span aria-hidden className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-full", on ? "bg-blue text-white" : "border-[1.5px] border-[var(--faint)]")}>{on && <Check className="h-4 w-4" />}</span>
               </button>
             );
           })}
@@ -373,32 +373,32 @@ function PhotosSection({ draft, set, upload, preview }: { draft: PartnerDraft; s
   return (
     <>
       <Group header="Profile photo" footer="A clear, recent photo of your face. No group shots or logos.">
-        <div className="row-card flex items-center gap-4">
+        <div className="flex items-center gap-4 p-4">
           <button type="button" onClick={() => avatarInput.current?.click()} aria-label={avatar ? "Change profile photo" : "Add profile photo"}
-            className="relative grid h-[96px] w-[96px] shrink-0 place-items-center overflow-hidden rounded-full border border-line">
+            className="relative grid h-[96px] w-[96px] shrink-0 place-items-center overflow-hidden rounded-[24%] bg-chip">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <Camera className="h-7 w-7 text-charcoal-60" />}
+            {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <Camera className="h-7 w-7 text-muted" />}
           </button>
           <div className="min-w-0">
             <Button variant="tinted" disabled={busy !== null} onClick={() => avatarInput.current?.click()}>{busy === "avatar" ? "Uploading…" : avatar ? "Change photo" : "Upload photo"}</Button>
-            {preview && <p className="mt-1 text-footnote text-charcoal-60">Preview mode keeps photos on this device.</p>}
+            {preview && <p className="mt-1 text-footnote text-muted">Preview mode keeps photos on this device.</p>}
           </div>
           <input ref={avatarInput} type="file" accept="image/*" hidden onChange={(e) => { void onAvatar(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </Group>
       <Group header={`More photos · ${photos.length}/${MAX_PHOTOS}`} footer="Optional. Show yourself training. They appear on your profile.">
-        <div className="row-card grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div className="grid grid-cols-3 p-4 gap-2 sm:grid-cols-6">
           {photos.map((u, i) => (
-            <div key={u + i} className="relative aspect-[4/5] overflow-hidden rounded-[16px] border border-line">
+            <div key={u + i} className="relative aspect-[4/5] overflow-hidden rounded-photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={u} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
               <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => set("profile", { photos: photos.filter((_, j) => j !== i) })}
-                className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full border border-line bg-white"><X className="h-4 w-4" strokeWidth={2.4} /></button>
+                className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full glass-clear"><X className="h-4 w-4" strokeWidth={2.4} /></button>
             </div>
           ))}
           {photos.length < MAX_PHOTOS && (
             <button type="button" disabled={busy !== null} onClick={() => photosInput.current?.click()} aria-label="Add photos"
-              className="grid aspect-[4/5] place-items-center rounded-[16px] border border-dashed border-line text-charcoal-60">
+              className="grid aspect-[4/5] place-items-center rounded-photo bg-chip text-muted">
               {busy === "photos" ? <span className="text-footnote">Uploading…</span> : <Plus className="h-6 w-6" strokeWidth={2.4} />}
             </button>
           )}
@@ -428,9 +428,9 @@ function ActivitiesSection({ activities, onChange, toast }: { activities: string
           return (
             <li key={c.slug}>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : c.slug)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left">
-                <span className={clsx("min-w-0 flex-1 text-body", locked && "text-charcoal-60")}>{c.name}</span>
-                {n > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-forest px-2 text-footnote font-semibold tabular-nums text-cream">{n}</span>}
-                <ChevronRight className={clsx("h-5 w-5 shrink-0 text-charcoal-30 transition-transform", isOpen && "rotate-90")} strokeWidth={2.4} />
+                <span className={clsx("min-w-0 flex-1 text-body", locked && "text-muted")}>{c.name}</span>
+                {n > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-blue px-2 text-footnote font-semibold tabular-nums text-white">{n}</span>}
+                <ChevronRight className={clsx("h-5 w-5 shrink-0 text-faint transition-transform", isOpen && "rotate-90")} strokeWidth={2.4} />
               </button>
               {isOpen && <div className="flex flex-wrap gap-2 px-4 pb-4">{c.activities.map((a) => (
                 <button key={a} type="button" aria-pressed={activities.includes(a)} onClick={() => toggle(a)} className={chip(activities.includes(a))}>{a}{FLAGGED_ACTIVITIES.has(a) ? " ⚠︎" : ""}</button>
@@ -440,7 +440,7 @@ function ActivitiesSection({ activities, onChange, toast }: { activities: string
         })}
       </ul>
       {flagged.length > 0 && (
-        <div className="row-card rounded-[20px] border border-[#F79009] bg-[#FFFAEB] p-4">
+        <div className="note-warn m-4">
           <p className="text-headline">Safety note for {flagged.join(", ")}</p>
           <p className="mt-1 text-body">{SAFETY_WARNING}</p>
         </div>
@@ -467,25 +467,25 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
             const h = av.hours[d] ?? DEFAULT_HOURS;
             return (
               <div key={d} className="px-4 py-2">
-                <div className="flex min-h-[46px] items-center justify-between gap-3">
-                  <span className={clsx("text-body", !on && "text-charcoal-60")}>{DAY_NAME[d]}</span>
+                <div className="flex min-h-[44px] items-center justify-between gap-3">
+                  <span className={clsx("text-body", !on && "text-muted")}>{DAY_NAME[d]}</span>
                   <Switch label={`Available on ${DAY_NAME[d]}`} checked={on} onChange={(v) => setDay(d, v)} />
                 </div>
                 {on && (
                   <div className="flex items-center gap-2 pb-2 pt-1">
                     <TimeSelect label={`${DAY_NAME[d]} from`} value={h.from} onChange={(v) => setHours(d, { from: v })} />
-                    <span className="text-subhead text-charcoal-60">to</span>
+                    <span className="text-subhead text-muted">to</span>
                     <TimeSelect label={`${DAY_NAME[d]} until`} value={h.to} onChange={(v) => setHours(d, { to: v })} />
                   </div>
                 )}
-                {on && h.from >= h.to && <p className="pb-2 text-footnote text-[#D92D20]">End time must be after the start.</p>}
+                {on && h.from >= h.to && <p className="pb-2 text-footnote text-danger">End time must be after the start.</p>}
               </div>
             );
           })}
           <label className="flex min-h-[62px] items-center gap-3 px-4">
             <span className="shrink-0 text-body">Note</span>
             <input value={av.note} onChange={(e) => set("availability", { note: e.target.value.slice(0, 120) })} placeholder="Optional, like “Mornings before work”"
-              className="min-w-0 flex-1 bg-transparent text-right text-body placeholder:text-charcoal/40 focus:outline-none" />
+              className="min-w-0 flex-1 bg-transparent text-right text-body focus:outline-none" />
           </label>
         </div>
       </Group>
@@ -493,13 +493,13 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
         <div className={card}><Picker label="Places" multi options={ENVIRONMENTS} value={av.environments} onChange={(v) => set("availability", { environments: v })} /></div>
       </Group>
       <Group header="Service area" footer="Clients see your city and how far you'll go, never your exact location.">
-        <div className="row-card">
+        <div className="p-4">
           <LocationInput label="Area you meet in" placeholder="City or neighborhood" value={[av.city, av.state].filter(Boolean).join(", ")} onError={toast}
             onPick={(x) => set("availability", { city: x.city ?? x.label.split(",")[0], state: x.state, lat: fuzz(x.lat), lng: fuzz(x.lng) })}
             onClear={() => set("availability", { city: null, state: null, lat: null, lng: null })} />
         </div>
         {p.city && p.lat != null && av.lat == null && (
-          <Button variant="tinted" className="row-card self-start" onClick={() => set("availability", { city: p.city, state: p.state, lat: fuzz(p.lat!), lng: p.lng == null ? null : fuzz(p.lng) })}>Use {p.city}</Button>
+          <Button variant="tinted" className="m-4 mt-0" onClick={() => set("availability", { city: p.city, state: p.state, lat: fuzz(p.lat!), lng: p.lng == null ? null : fuzz(p.lng) })}>Use {p.city}</Button>
         )}
         <label className={pill}>
           <span className="shrink-0 text-body">Travel up to</span>
@@ -507,7 +507,7 @@ function AvailabilitySection({ draft, set, toast }: { draft: PartnerDraft; set: 
             className="min-w-0 flex-1 appearance-none bg-transparent text-right text-body focus:outline-none" style={{ textAlignLast: "right" }}>
             {RADIUS_MILES.map((n) => <option key={n} value={n}>{n} miles</option>)}
           </select>
-          <ChevronRight className="h-5 w-5 shrink-0 rotate-90 text-charcoal-30" strokeWidth={2.4} />
+          <ChevronRight className="h-5 w-5 shrink-0 rotate-90 text-faint" strokeWidth={2.4} />
         </label>
       </Group>
     </>
@@ -530,14 +530,14 @@ function PricingSection({ draft, set }: { draft: PartnerDraft; set: <K extends k
   return (
     <>
       <Group header="Hourly rate" footer={outOfRange ? undefined : "Between $5 and $1,000 an hour. Sessions are in person."}>
-        <label className={clsx(pill, outOfRange && "border-[#D92D20]")}>
+        <label className={clsx(pill, outOfRange && "text-danger")}>
           <span className="min-w-0 flex-1 text-body">Rate</span>
-          <span className="text-body text-charcoal-60">$</span>
+          <span className="text-body text-muted">$</span>
           <input inputMode="decimal" aria-label="Hourly rate in dollars" value={text} onChange={(e) => onRate(e.target.value)} placeholder="25"
-            className="w-[88px] min-w-0 bg-transparent text-right text-body tabular-nums focus:outline-none" />
-          <span className="text-footnote text-charcoal-60">/hr</span>
+            className="fit max-w-[110px] bg-transparent text-right text-body tabular-nums focus:outline-none" />
+          <span className="text-footnote text-muted">/hr</span>
         </label>
-        {outOfRange && <p className="row-card px-4 text-footnote text-[#D92D20]">Set a rate between $5 and $1,000 an hour.</p>}
+        {outOfRange && <p className="px-4 py-3 text-footnote text-danger">Set a rate between $5 and $1,000 an hour.</p>}
       </Group>
       <Group header="Session preferences">
         <div className={card}>
@@ -550,21 +550,21 @@ function PricingSection({ draft, set }: { draft: PartnerDraft; set: <K extends k
             <div className="mt-2 flex flex-wrap gap-2">{NOTICE_HOURS.map((n) => <button key={n.value} type="button" aria-pressed={pc.noticeHours === n.value} onClick={() => set("pricing", { noticeHours: n.value })} className={chip(pc.noticeHours === n.value)}>{n.label}</button>)}</div>
           </div>
           <div className="flex min-h-[62px] items-center justify-between gap-3 px-4 py-2">
-            <span className="min-w-0 flex-1"><span className="block text-body">Weekly bookings</span><span className="block text-footnote text-charcoal-60">Same day and time each week, paid per session</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-body">Weekly bookings</span><span className="block text-footnote text-muted">Same day and time each week, paid per session</span></span>
             <Switch label="Take weekly bookings" checked={pc.weekly} onChange={(v) => set("pricing", { weekly: v })} />
           </div>
         </div>
       </Group>
       <Group header="What you take home" footer="fittte charges no booking fees and takes no commission. Stripe's standard processing fee (2.9% + 30¢) comes out of each payment.">
-        <div className="row-card rounded-[20px] border border-line p-4">
-          <p className="text-subhead text-charcoal-60">A {pc.minHours}-hour session at {money(rate)}/hr{pc.rateCents == null ? " (example)" : ""}</p>
+        <div className="p-4">
+          <p className="text-subhead text-muted">A {pc.minHours}-hour session at {money(rate)}/hr{pc.rateCents == null ? " (example)" : ""}</p>
           <dl className="mt-2 space-y-1 text-body tabular-nums">
             <div className="flex justify-between gap-3"><dt>Client pays</dt><dd>{money(session)}</dd></div>
             <div className="flex justify-between gap-3"><dt>fittte fee</dt><dd>$0.00</dd></div>
             <div className="flex justify-between gap-3"><dt>Stripe fee (2.9% + 30¢)</dt><dd>−{money(domestic.feeCents)}</dd></div>
             <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold"><dt>You receive</dt><dd>{money(domestic.netCents)}</dd></div>
           </dl>
-          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-charcoal-60">
+          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-footnote text-muted">
             <li>If you refund a client, the processing fee isn&apos;t returned.</li>
           </ul>
         </div>
@@ -582,13 +582,13 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
   return (
     <div className="max-w-[640px]">
       <Group header="Your application">
-        <ul className="row-card divide-y divide-line rounded-[20px] border border-line">
+        <ul className="hairlines">
           {SECTIONS.map((s) => (
             <li key={s.value}>
               <button type="button" onClick={() => onEdit(s.value)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left">
                 <span className="min-w-0 flex-1 text-body">{s.label}</span>
-                <span className="text-subhead text-charcoal-60">{ready ? "Complete" : "Check"}</span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-charcoal-30" strokeWidth={2.4} />
+                <span className="text-subhead text-muted">{ready ? "Complete" : "Check"}</span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-faint" strokeWidth={2.4} />
               </button>
             </li>
           ))}
@@ -596,17 +596,17 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
       </Group>
 
       <Group header="Photo ID verification · Optional">
-        <div className="row-card rounded-[20px] border border-line p-4">
+        <div className="p-4">
           <p className="text-body">Verify your identity to build trust and get booked more. Verified partners get an ID-verified badge.</p>
-          <p className={clsx("mt-1 text-subhead", id.status === "failed" ? "text-[#D92D20]" : "text-charcoal-60")}>{id.label}</p>
+          <p className={clsx("mt-1 text-subhead", id.status === "failed" ? "text-danger" : "text-muted")}>{id.label}</p>
           {id.action && <Button variant="tinted" className="mt-3" disabled={id.busy || id.checking} onClick={() => void id.start()}>{id.busy ? "Opening…" : id.action}</Button>}
-          <p className="mt-3 text-footnote text-charcoal-60">Stripe runs the check. We only learn whether it passed, never see your ID photos. You can also do this later in Settings.</p>
+          <p className="mt-3 text-footnote text-muted">Stripe runs the check. We only learn whether it passed, never see your ID photos. You can also do this later in Settings.</p>
         </div>
       </Group>
 
       <Group header="Application fee · Required to be listed">
-        <div className="row-card rounded-[20px] border border-line p-4">
-          <p className="text-title3 font-semibold">{FEE} <span className="text-body font-normal text-charcoal-60">one time</span></p>
+        <div className="p-4">
+          <p className="text-title3 font-semibold">{FEE} <span className="text-body font-normal text-muted">one time</span></p>
           <p className="mt-1 text-body">Helps support fittte&apos;s infrastructure and operations. We don&apos;t charge booking fees or take commissions from your earnings.</p>
           {app.submitted ? <p className="mt-3 text-body font-semibold">You&apos;re in. Check your dashboard for your listing status.</p>
             : confirming ? <p className="mt-3 text-body" role="status">Confirming your payment…</p>
@@ -615,17 +615,17 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
               <Button className="mt-3 w-full" disabled={!ready || busy !== null} onClick={onSubmit}>{busy === "submit" ? "Submitting…" : "Submit application"}</Button>
             </>)
             : (<>
-              {app.feeRefunded && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">Your application fee was refunded, so your profile was taken off Partners. Your application is still saved. Pay the fee again to relist.</p>}
-              {app.feePaidTest && <p className="mt-3 rounded-[16px] border border-line p-3 text-subhead text-charcoal-60">A test-mode payment was received. Test payments never list a profile; pay on the live site to go live.</p>}
+              {app.feeRefunded && <p className="mt-3 rounded-photo bg-fill p-3 text-subhead text-muted">Your application fee was refunded, so your profile was taken off Partners. Your application is still saved. Pay the fee again to relist.</p>}
+              {app.feePaidTest && <p className="mt-3 rounded-photo bg-fill p-3 text-subhead text-muted">A test-mode payment was received. Test payments never list a profile; pay on the live site to go live.</p>}
               <Button className="mt-4 w-full" disabled={!ready || busy !== null} onClick={onPay}>{busy === "fee" ? "Opening…" : `Pay ${FEE} and submit`}</Button>
-              <p className="mt-2 text-footnote text-charcoal-60">Payment submits your application. Then set up payouts in Dashboard → Earnings (about two minutes) and your profile appears on Partners. A full refund or lost dispute removes your listing. If the payment doesn&apos;t go through, your draft stays saved.</p>
+              <p className="mt-2 text-footnote text-muted">Payment submits your application. Then set up payouts in Dashboard → Earnings (about two minutes) and your profile appears on Partners. A full refund or lost dispute removes your listing. If the payment doesn&apos;t go through, your draft stays saved.</p>
             </>)}
         </div>
       </Group>
 
       <Group header="Ground rules">
-        <ul className="row-card divide-y divide-line rounded-[20px] border border-line px-4">
-          {RULES.map((r) => <li key={r} className="py-3 text-subhead text-charcoal-60">{r}</li>)}
+        <ul className="hairlines px-4">
+          {RULES.map((r) => <li key={r} className="py-3 text-subhead text-muted">{r}</li>)}
         </ul>
       </Group>
     </div>
@@ -635,11 +635,11 @@ function SubmitSection({ app, ready, busy, confirming, onEdit, onPay, onSubmit }
 /* ───────── Small pieces ───────── */
 
 function Missing({ items }: { items: string[] }) {
-  if (!items.length) return <p className="text-subhead text-charcoal-60">This section is complete.</p>;
+  if (!items.length) return <p className="text-subhead text-muted">This section is complete.</p>;
   return (
-    <div className="rounded-[20px] border border-line p-4">
+    <div className="card p-4">
       <p className="text-headline">Still needed</p>
-      <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-subhead text-charcoal-60">{items.map((p) => <li key={p}>{PROBLEM_TEXT[p] ?? p}</li>)}</ul>
+      <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-subhead text-muted">{items.map((p) => <li key={p}>{PROBLEM_TEXT[p] ?? p}</li>)}</ul>
     </div>
   );
 }
@@ -649,7 +649,7 @@ function TextField({ label, value, onChange, type = "text", ...rest }: { label: 
     <label className={pill}>
       <span className="shrink-0 text-body">{label}</span>
       <input {...rest} type={type} value={value} onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-right text-body placeholder:text-charcoal/40 focus:outline-none" />
+        className="min-w-0 flex-1 bg-transparent text-right text-body focus:outline-none" />
     </label>
   );
 }
@@ -657,7 +657,7 @@ function TextField({ label, value, onChange, type = "text", ...rest }: { label: 
 function TimeSelect({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      className="h-[46px] min-w-0 flex-1 appearance-none rounded-full border border-line bg-transparent px-4 text-center text-body focus:outline-none" style={{ textAlignLast: "center" }}>
+      className="field flex-1 text-center" style={{ textAlignLast: "center" }}>
       {HOUR_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );
@@ -667,7 +667,7 @@ function Picker<T extends string>({ label, note, options, value, onChange, multi
   const tap = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : multi ? [...value, v] : [v]);
   return (
     <div className="px-4 py-3">
-      <p className="text-body">{label}{note && <span className="text-footnote text-charcoal-60"> · {note}</span>}</p>
+      <p className="text-body">{label}{note && <span className="text-footnote text-muted"> · {note}</span>}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((o) => <button key={o.value} type="button" aria-pressed={value.includes(o.value)} onClick={() => tap(o.value)} className={chip(value.includes(o.value))}>{o.label}</button>)}
       </div>

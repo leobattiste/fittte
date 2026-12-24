@@ -2,116 +2,166 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The same values as the iPhone app (expo/lib/theme.ts there). Page, card and fill, each a little lighter. The site
+   follows the device's light or dark setting; there is no switch of its own (Apple's Dark Mode guidance). */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  color-scheme: light;
+  color-scheme: light dark;
+  --r-card: 26px;
+  --paper: 244 244 244; --card: 255 255 255; --fill: 235 235 235;
+  --ink: 25 25 25; --muted: 101 101 101; --faint: rgba(25,25,25,.34);
+  --line: 226 226 226; --edge: rgba(0,0,0,.14); --chip: rgba(120,120,128,.16);
+  --blue: 31 111 208; --link: 28 98 185; --money: 26 122 66; --alert: 229 72 77; --danger: 180 35 24; --warn: 168 72 10;
+  --glass: rgba(255,255,255,.72); --rim: rgba(255,255,255,.9); --glass-edge: rgba(0,0,0,.1); --glass-shadow: 0 6px 24px rgba(0,0,0,.08);
+  --dim: rgba(0,0,0,.32);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: 25 25 25; --card: 32 32 32; --fill: 42 42 42;
+    --ink: 239 239 239; --muted: 159 159 159; --faint: rgba(239,239,239,.36);
+    --line: 51 51 51; --edge: rgba(255,255,255,.22); --chip: rgba(255,255,255,.08);
+    --blue: 37 125 224; --link: 121 169 235; --money: 76 195 138; --alert: 240 96 100; --danger: 255 105 97; --warn: 247 144 9;
+    --glass: rgba(50,50,50,.66); --rim: rgba(255,255,255,.3); --glass-edge: rgba(0,0,0,.55); --glass-shadow: 0 8px 30px rgba(0,0,0,.3);
+    --dim: rgba(0,0,0,.55);
+  }
+}
+/* Apple's continuous corners, where the browser can draw them. */
+@supports (corner-shape: squircle) {
+  :root { --r-card: 34px; }
+  .card, .group-list, .sheet-surface, .panel, .rounded-card { corner-shape: squircle; }
 }
 
 html, body { min-height: 100%; overflow-x: clip; }
+html { background: rgb(var(--paper)); }
 /* No page scrolls sideways on phones; wide pieces scroll inside their own box. */
 body {
-  @apply bg-cream text-charcoal text-body font-sans antialiased;
+  @apply bg-paper text-ink text-body font-sans antialiased;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  overscroll-behavior-y: none;
 }
 
-/* Semibold is the strongest typographic weight, including rich text emphasis. */
 @layer base {
   b, strong { font-weight: 600; }
+  input::placeholder, textarea::placeholder { color: rgb(var(--muted)); opacity: 1; }
+  select option, select optgroup { background: rgb(var(--card)); color: rgb(var(--ink)); }
 }
-.story b, .story strong { font-weight: 600; }
+
+@layer components {
+  /* A card of content: a step lighter than the page, with a hairline edge. */
+  .card { background: rgb(var(--card)); border-radius: var(--r-card); box-shadow: inset 0 0 0 .5px var(--edge); }
+  .card-on { box-shadow: inset 0 0 0 1.5px rgb(var(--blue)); }
+  /* Rows about one thing on one card with no edge. The line between two starts where the words start. */
+  .group-list { background: rgb(var(--card)); border-radius: var(--r-card); overflow: hidden; }
+  .group-list > * + * { position: relative; }
+  .group-list > * + *::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: .5px; background: rgb(var(--line)); pointer-events: none; z-index: 1; }
+  .group-list > * + *:has(.row-icon)::before { left: 56px; }
+  /* The same card for one block that isn't a list. */
+  .panel { background: rgb(var(--card)); border-radius: var(--r-card); }
+  .hairlines > * + * { position: relative; }
+  .hairlines > * + *::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: .5px; background: rgb(var(--line)); pointer-events: none; }
+  .hairlines.px-4 > * + *::before { left: 0; right: 0; }
+  /* An input as wide as what's typed, so a sign beside it ($, @) stays close. */
+  .fit { field-sizing: content; min-width: 2ch; }
+
+  /* Glass is only for what floats: header buttons, menus and bars. Never for cards or anything that scrolls with the page. */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1px 1px -0.5px var(--rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
+  }
+  /* Over photos: see-through, on a 35% dim so white symbols stay readable. */
+  .glass-clear { background: rgba(0,0,0,.35); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3); }
+
+  /* One line to type in or choose from. */
+  .field { @apply h-[50px] w-full min-w-0 appearance-none rounded-full bg-chip px-4 text-body text-ink outline-none; }
+  /* A menu to choose from shows the up-and-down arrows iPhone uses. */
+  select.field { padding-right: 40px; background-repeat: no-repeat; background-position: right 15px center; background-size: 12px 18px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l4-4 4 4M2 11.5l4 4 4-4'/%3E%3C/svg%3E"); }
+  .field-area { @apply w-full resize-none rounded-[24px] bg-chip px-4 py-3.5 text-body text-ink outline-none; }
+  /* A choice: see-through until it's picked. */
+  .pick { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-chip px-4 text-body text-ink; }
+  .pick-on { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink px-4 text-body text-paper; }
+  /* A quiet label, not pressable. */
+  .tag { @apply inline-flex min-h-[32px] items-center rounded-full bg-chip px-3 text-subhead text-ink; }
+  .note-warn { border-radius: var(--r-card); background: rgb(var(--warn) / .12); padding: 16px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: rgb(var(--fill)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-clear { background: rgba(0,0,0,.8); }
+}
+@media (prefers-contrast: more) {
+  :root { --edge: rgb(var(--muted)); --line: var(--muted); --muted: var(--ink); --faint: rgb(var(--ink)); }
+}
 
 /* The app column */
-.app-frame {
-  /* Phones: the document itself scrolls, so content runs under Safari's floating bars like a native page */
-  @apply relative mx-auto min-h-[100dvh] w-full max-w-[430px] bg-cream md:max-w-[760px] lg:max-w-none;
-}
+.app-frame { @apply relative mx-auto min-h-[100dvh] w-full max-w-[430px] md:max-w-[760px] lg:max-w-none; }
 .app-scroll { @apply flex-1; }
+
+/* Behind the floating header: the page's own color letting go toward the bottom, so what scrolls up fades before it meets the buttons. */
+.header-fade { position: absolute; inset: 0 0 -18px 0; pointer-events: none; background: linear-gradient(rgb(var(--paper)) 0%, rgb(var(--paper) / .96) 62%, rgb(var(--paper) / 0) 100%); }
+.footer-fade { background: linear-gradient(rgb(var(--paper) / 0), rgb(var(--paper)) 38%); }
 
 /* Desktop page widths (lg+). Phones and tablets keep the app column. */
 .page { width: 100%; }
 @media (min-width: 1024px) {
-  .page { margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; }
-  /* Wide, split and pane pages line up with the header (32px gutter = 16 + the pages own px-4) */
-  .page-wide { max-width: 1232px; }
-  .page-split { max-width: 1232px; }
+  .page { margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; max-width: 1232px; }
   /* Form and reading pages share the header's left edge; only their content column is narrower */
-  .page-form, .page-narrow { max-width: 1232px; }
   .page-form > * { max-width: 992px; }
   .page-narrow > * { max-width: 712px; }
-  .page-pane { max-width: 1232px; }
   .header-inner { max-width: 1232px; margin-left: auto; margin-right: auto; padding-left: 32px; padding-right: 32px; }
-
-  /* Sheets become centered dialogs on desktop */
-  .sheet-panel {
-    inset: 50% auto auto 50% !important; bottom: auto !important; top: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: 480px; max-width: calc(100vw - 48px); max-height: min(720px, calc(100dvh - 48px)) !important;
-    border-radius: 20px; border: 1px solid #DCDCDC;
-    animation: dialog-in .25s cubic-bezier(.32,.72,0,1);
-  }
-  .sheet-panel .sheet-drag-handle { display: none; }
-  .sheet-panel .sheet-heading { height: 56px; }
-
-  /* Menu becomes a dropdown under the header's menu button */
-  .sheet-desktop-menu {
-    inset: 68px max(24px, calc((100vw - 1232px) / 2 + 32px)) auto auto !important;
-    width: 300px; max-height: calc(100dvh - 92px) !important;
-    border-radius: 20px; border: 1px solid #DCDCDC;
-    animation: dialog-in .2s cubic-bezier(.32,.72,0,1);
-  }
-  .sheet-desktop-menu .sheet-drag-handle, .sheet-desktop-menu .sheet-heading { display: none; }
 }
-@keyframes dialog-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Sheets: the page's color one step up over a dimmed page */
+.sheet-surface { background: rgb(var(--paper)); border-radius: 36px 36px 0 0; box-shadow: inset 0 .5px 0 var(--edge); }
+/* The menu: glass, opening from its button. */
+.menu-surface { border-radius: 34px; transform-origin: top left; animation: menu-in .28s cubic-bezier(.32,.72,0,1); }
+.menu-place { top: calc(var(--safe-top) + 68px); left: max(16px, calc((100vw - 430px) / 2 + 16px)); width: 296px; max-height: calc(100dvh - var(--safe-top) - 92px); }
+@media (min-width: 768px) { .menu-place { left: calc((100vw - 760px) / 2 + 16px); } }
+@media (min-width: 1024px) {
+  .sheet-panel {
+    inset: 50% auto auto 50% !important; transform: translate(-50%, -50%) !important;
+    width: 500px; max-width: calc(100vw - 48px); max-height: min(760px, calc(100dvh - 48px)) !important;
+    border-radius: 36px; box-shadow: inset 0 0 0 .5px var(--edge), 0 24px 80px rgba(0,0,0,.35);
+    animation: fade-in .25s cubic-bezier(.32,.72,0,1);
+  }
+  .menu-place { top: 72px; left: auto; right: max(24px, calc((100vw - 1232px) / 2 + 32px)); max-height: calc(100dvh - 96px); }
+  .menu-surface { transform-origin: top right; }
+}
+@keyframes menu-in { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: scale(1); } }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-/* One continuous site-gray rule, black only beneath the selected text tab. */
-.text-tabs {
-  display: flex; justify-content: flex-start; align-items: stretch;
-  overflow-x: auto; box-shadow: inset 0 -1px 0 #DCDCDC;
-}
+/* Page tabs: words only, the chosen one in ink. More than fit scroll sideways. */
+.text-tabs { display: flex; gap: 20px; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
 .text-tab {
-  display: inline-flex; align-items: center; justify-content: center; text-align: center;
-  flex: 1 0 8rem; min-height: 46px; padding: 10px 12px;
-  border-bottom: 1px solid transparent;
-  background: transparent; border-radius: 0; color: rgba(26,26,26,.74);
-  font-size: 16px; line-height: 24px; white-space: nowrap;
-  touch-action: manipulation;
+  display: inline-flex; align-items: center; flex: none; min-height: 46px;
+  background: transparent; color: rgb(var(--muted));
+  font-size: 20px; line-height: 25px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+  touch-action: manipulation; transition: color .2s;
 }
-.text-tab[aria-selected="true"], .text-tab[aria-current="page"] {
-  color: #000; border-bottom-color: #000;
-}
-.text-tab:hover { color: #000; }
-.text-tab[aria-disabled="true"] { color: rgba(26,26,26,.32); cursor: not-allowed; }
-.text-tabs:has(> .text-tab:last-child:nth-child(-n+3)) > .text-tab { flex-basis: 0; min-width: 0; }
+.text-tab[aria-selected="true"], .text-tab[aria-current="page"] { color: rgb(var(--ink)); }
+@media (hover: hover) { .text-tab:hover { color: rgb(var(--ink)); } }
+.text-tab[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
-/* iOS-style materials */
-/* Flat surfaces (no blur) */
-.material-bar { background: #FFFFFF; }
-.material-thin { background: #FFFFFF; }
-.material-dark { background: #FFFFFF; color: #161616 !important; border: 1px solid #DCDCDC; }
+/* A choice between two or three, side by side: a track with the chosen part raised. */
+.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--chip); }
+.segment { flex: 1 1 0; min-height: 40px; border-radius: 999px; font-size: 15px; line-height: 20px; color: rgb(var(--ink)); transition: background .2s; }
+.segment[aria-checked="true"] { background: rgb(var(--card)); box-shadow: 0 1px 4px rgba(0,0,0,.14); font-weight: 600; }
+@media (prefers-color-scheme: dark) { .segment[aria-checked="true"] { background: rgba(255,255,255,.18); } }
 
-.hairline { box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, .14); }
-.hairline-top { box-shadow: inset 0 0.5px 0 rgba(0, 0, 0, .14); }
+/* Press feedback */
+.pressable { transition: transform .15s cubic-bezier(.23,1,.32,1), opacity .15s; }
+.pressable:active { transform: scale(.97); opacity: .8; }
 
-/* Press feedback, like UIKit highlight */
-.pressable { transition: transform .18s cubic-bezier(.32,.72,0,1), opacity .18s; }
-.pressable:active { transform: scale(.97); opacity: .85; }
-
-/* No focus rectangles on buttons, sheets or rows. Only text fields change their border while typing. */
+/* No focus rectangles on buttons, sheets or rows. Only fields show a thin edge while typing. */
 :focus, :focus-visible { outline: none; }
-.border:has(> input:focus), .border:has(> textarea:focus) { border-color: #161616 !important; }
-input:focus, textarea:focus, select:focus { outline: none; }
-* { -webkit-tap-highlight-color: transparent; }
+.field:focus, .field-area:focus, .field-box:focus-within { box-shadow: inset 0 0 0 1.5px var(--faint); }
 
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
-@keyframes check-draw { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
 .animate-sheet { animation: sheet-in .42s cubic-bezier(.32,.72,0,1); }
 .animate-fade { animation: fade-in .25s ease-out; }
 .animate-pop { animation: pop .35s cubic-bezier(.32,.72,0,1); }
@@ -121,54 +171,14 @@ input:focus, textarea:focus, select:focus { outline: none; }
 .typing-dot:nth-child(2) { animation-delay: .15s; }
 .typing-dot:nth-child(3) { animation-delay: .3s; }
 
-/* Light motion */
 @keyframes toast-in { 0% { transform: translateY(16px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes shimmer { 0% { opacity: .55; } 50% { opacity: 1; } 100% { opacity: .55; } }
-@keyframes confetti-fall { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), 70vh) rotate(var(--rot)); opacity: 0; } }
 .animate-toast { animation: toast-in .3s cubic-bezier(.32,.72,0,1); }
-.skeleton { background: #F1F1F1; animation: shimmer 1.4s ease-in-out infinite; }
+.skeleton { background: rgb(var(--card)); animation: shimmer 1.4s ease-in-out infinite; }
 .img-fade { opacity: 0; transition: opacity .3s ease-out; }
 .img-fade[data-loaded="true"] { opacity: 1; }
-.check-draw path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: check-draw .4s .1s cubic-bezier(.32,.72,0,1) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
-  .check-draw path { stroke-dashoffset: 0; }
   .img-fade { opacity: 1; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
-}
-
-
-
-/* The main navigation becomes a right-side drawer on desktop. */
-@keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@media (min-width: 1024px) {
-  .sheet-desktop-drawer {
-    inset: 0 0 0 auto;
-    width: 380px;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border-radius: 0;
-    border-left: 1px solid #DCDCDC;
-    animation: drawer-in .35s cubic-bezier(.32,.72,0,1);
-  }
-  .sheet-desktop-drawer .sheet-drag-handle { display: none; }
-  .sheet-desktop-drawer .sheet-heading {
-    height: 76px;
-    flex-shrink: 0;
-    justify-content: flex-start;
-    padding-left: 24px;
-    border-bottom: 1px solid #DCDCDC;
-  }
-}
-@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
-  .sheet-desktop-drawer { animation: none; }
-}
-
-/* Page titles: 35px on phones, 45px on iPad and desktop. */
-@media (min-width: 768px) { .text-largetitle { font-size: 45px !important; line-height: 52px !important; } }

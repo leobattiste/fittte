@@ -28,13 +28,15 @@ const ABOUT_LINKS = [
   { href: "/legal/safety", label: "Trust & safety" },
 ];
 
+const item = "flex min-h-[50px] w-full items-center gap-4 rounded-[26px] px-4 text-left text-body transition-colors active:bg-[var(--chip)]";
+
 /** Desktop width for each page. See DESIGN.md › Layout. */
 function pageWidth(path: string) {
   if (path === "/partners" || path.startsWith("/@") || path.startsWith("/u/")) return "page-wide";
   if (path === "/bookings") return "page-form";
   if (path === "/dashboard") return "page-wide";
   if (path.startsWith("/dashboard/")) return "page-form";
-  if (path.startsWith("/messages") || path.startsWith("/profile") || path.startsWith("/admin")) return "page-pane";
+  if (path.startsWith("/messages")) return "page-pane";
   return "page-narrow";
 }
 
@@ -80,7 +82,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (signedIn) leaving.current = false;
   }, [ready, signedIn, path, router]); // eslint-disable-line react-hooks/exhaustive-deps
   const leave = () => { leaving.current = true; setMenu(false); void signOut().then(() => { showToast("Signed out"); router.push("/partners"); }); };
-  const iconBtn = "relative grid h-[46px] w-[46px] place-items-center rounded-full text-forest";
+  const round = "glass pressable relative grid h-11 w-11 place-items-center rounded-full";
+  const dot = <span className="absolute right-[9px] top-[9px] h-2.5 w-2.5 rounded-full bg-blue" />;
 
   // The landing page has its own frame; /app pages show inside the iPhone app.
   if (path === "/" || path.startsWith("/app/")) return <>{children}<Toast text={toast} /></>;
@@ -88,107 +91,89 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-frame flex flex-col">
       {showTabs && (
-        <header className="relative z-40 shrink-0 bg-cream pb-3 pt-[calc(var(--safe-top)+12px)]">
-          <div className="header-inner flex items-center justify-between px-4">
-          <div className="flex items-center gap-8">
-            <Link href="/partners" className="-my-3 flex items-center py-3" aria-label="fittte home">
+        <header className="sticky top-0 z-40 shrink-0 pt-[calc(var(--safe-top)+12px)]">
+          <div className="header-fade" aria-hidden />
+          <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4 lg:flex lg:justify-between">
+            <button type="button" onClick={() => setMenu(true)} aria-label={`Menu${unread > 0 ? ", unread messages" : ""}`} aria-expanded={menu} aria-haspopup="dialog" className={clsx(round, "lg:order-3 lg:ml-2.5")}>
+              <Menu className="h-6 w-6" />
+              {unread > 0 && dot}
+            </button>
+            <Link href="/partners" className="-my-3 px-3 py-3 lg:order-1 lg:px-0" aria-label="fittte home">
               <span className="text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</span>
             </Link>
-            <nav className="hidden items-center border-b border-line lg:flex" aria-label="Primary">
-              {[{ href: "/partners", label: "Partners" }, { href: "/categories", label: "Categories" }, { href: "/posts", label: "Posts" }, ...(signedIn ? [{ href: "/bookings", label: "Bookings" }, { href: "/messages", label: "Messages" }] : []), ...(signedIn ? [{ href: "/dashboard", label: seller ? "Dashboard" : partnerCta(me) }] : [])].map((l) => {
+            <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:order-2 lg:mx-auto lg:flex" aria-label="Primary">
+              {[{ href: "/partners", label: "Partners" }, { href: "/categories", label: "Categories" }, { href: "/posts", label: "Posts" }, ...(signedIn ? [{ href: "/bookings", label: "Bookings" }, { href: "/messages", label: "Messages" }] : [])].map((l) => {
                 const on = path === l.href || path.startsWith(l.href + "/");
                 return (
                   <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-                    className={clsx("relative flex h-[46px] min-w-24 xl:min-w-32 flex-none items-center justify-center whitespace-nowrap border-b px-3 py-2 text-body -mb-px", on ? "border-black text-black" : "border-transparent text-charcoal/60 hover:text-forest")}>
+                    className={clsx("relative flex h-[42px] items-center rounded-full px-5 text-subhead transition-colors", on ? "bg-chip font-semibold text-ink" : "text-muted hover:text-ink")}>
                     {l.label}
-                    {l.href === "/messages" && unread > 0 && <span className="absolute right-1.5 top-2 h-2 w-2 rounded-full bg-alert" />}
+                    {l.href === "/messages" && unread > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-blue" />}
                   </Link>
                 );
               })}
             </nav>
-          </div>
-          <div className="-mr-[11px] flex items-center">
-            {!ready ? <span className="h-[46px] w-[92px]" aria-hidden /> : signedIn ? (
-              <>
-                <Link href={publicProfile} aria-label="My profile" aria-current={path === publicProfile ? "page" : undefined} className={iconBtn}>
-                  <UserCircle className="h-6 w-6" />
-                </Link>
-                <Link href="/notifications" aria-label="Notifications" aria-current={inNotifs ? "page" : undefined} className={iconBtn}>
-                  <Bell className="h-6 w-6" />
-                  {me.unreadNotifications > 0 && <span className="absolute right-[11px] top-[10px] h-2.5 w-2.5 rounded-full bg-alert" />}
-                </Link>
-              </>
-            ) : (
-              <button type="button" onClick={() => openAuth("in")} className="mr-1 grid h-[46px] place-items-center rounded-full px-3 text-body text-forest">Sign in</button>
-            )}
-            <button onClick={() => setMenu(true)} aria-label="Menu" aria-expanded={menu} aria-haspopup="dialog" className={iconBtn}>
-              <Menu className="h-6 w-6" />
-              {unread > 0 && <span className="absolute right-[9px] top-[9px] h-2.5 w-2.5 rounded-full bg-alert" />}
-            </button>
-          </div>
+            <div className="flex justify-self-end lg:order-2">
+              {!ready ? <span className="h-11 w-[96px]" aria-hidden /> : signedIn ? (
+                <div className="glass flex h-11 items-center rounded-full px-0.5">
+                  <Link href="/notifications" aria-label={`Notifications${me.unreadNotifications > 0 ? ", new" : ""}`} aria-current={inNotifs ? "page" : undefined} className="relative grid h-11 w-[46px] place-items-center">
+                    <Bell className="h-6 w-6" />
+                    {me.unreadNotifications > 0 && dot}
+                  </Link>
+                  <Link href={publicProfile} aria-label="My profile" aria-current={path === publicProfile ? "page" : undefined} className="grid h-11 w-[46px] place-items-center">
+                    <UserCircle className="h-6 w-6" />
+                  </Link>
+                </div>
+              ) : (
+                <button type="button" onClick={() => openAuth("in")} className="glass pressable h-11 rounded-full px-5 text-body">Sign in</button>
+              )}
+            </div>
           </div>
         </header>
       )}
       <main
         ref={scrollRef}
-        className={clsx("app-scroll no-scrollbar", showTabs && "pt-[30px] pb-[calc(24px+var(--safe-bottom))]")}
+        className={clsx("app-scroll no-scrollbar", showTabs && "pt-[26px] pb-[calc(24px+var(--safe-bottom))]")}
         style={showTabs ? ({ "--safe-top": "0px" } as React.CSSProperties) : undefined}
       ><div className={clsx("page", pageWidth(path))}>{children}</div></main>
       {offline && (
-        <div className="fixed inset-x-0 top-0 z-[65] mx-auto w-full max-w-[430px] border-b border-line bg-cream px-4 py-2 text-center text-footnote md:max-w-[760px] lg:max-w-none" role="status">
+        <div className="fixed inset-x-0 top-0 z-[65] mx-auto w-full max-w-[430px] bg-fill px-4 py-2 text-center text-footnote md:max-w-[760px] lg:max-w-none" role="status">
           You&apos;re offline. Some things won&apos;t load until you reconnect.
         </div>
       )}
       <Toast text={toast} />
-      <Sheet open={menu} onClose={() => setMenu(false)} title="Menu" hideTitle detent="auto" desktopMenu>
-        <nav className="flex flex-col px-2 pb-[calc(16px+var(--safe-bottom))] pt-2" aria-label="Main">
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Menu" menu>
+        <nav className="flex flex-col p-2" aria-label="Main">
           {tabs.map(({ href, label, Icon }) => {
             const active = path === href || path.startsWith(href + "/");
             return (
               <div key={href}>
-              <Link href={href} onClick={() => setMenu(false)} aria-current={active ? "page" : undefined}
-                className={clsx("flex min-h-[52px] items-center gap-3 px-4 py-4 transition-colors",
-                  active ? "text-forest" : "text-charcoal/60")}>
-                <Icon className="h-6 w-6" />
-                <span className="flex-1 text-body font-normal">{label}</span>
-                {href === "/messages" && unread > 0 && (
-                  <span className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-alert px-1.5 text-[18px] font-semibold text-cream">{unread}</span>
-                )}
-              </Link>
-              {sepAfter.includes(href) && <div className="mx-4 h-px bg-line" />}
+                <Link href={href} onClick={() => setMenu(false)} aria-current={active ? "page" : undefined} className={clsx(item, active && "bg-chip")}>
+                  <Icon className="h-6 w-6" />
+                  <span className="flex-1">{label}</span>
+                  {href === "/messages" && unread > 0 && <span className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-blue px-1.5 text-footnote font-semibold text-white">{unread}</span>}
+                </Link>
+                {sepAfter.includes(href) && <div className="mx-4 my-1 h-px bg-[var(--chip)]" />}
               </div>
             );
           })}
-          <button type="button" onClick={() => { setMenu(false); setAbout(true); }}
-            className={clsx("flex min-h-[52px] w-full items-center gap-3 px-4 py-4 text-left", ABOUT_LINKS.some((l) => path === l.href || path.startsWith(l.href + "/")) ? "text-forest" : "text-charcoal/60")}>
+          <button type="button" onClick={() => { setMenu(false); setAbout(true); }} className={item}>
             <Info className="h-6 w-6" />
-            <span className="flex-1 text-body font-normal">About</span>
-            <ChevronRight className="h-5 w-5 text-charcoal-30" />
+            <span className="flex-1">About</span>
+            <ChevronRight className="h-5 w-5 text-faint" />
           </button>
-          {session && <div className="mx-4 h-px bg-line" />}
-          {session && (
-            <button onClick={leave}
-              className="flex min-h-[52px] items-center gap-3 px-4 py-4 text-left text-[#D92D20]">
-              <LogOut className="h-6 w-6" />
-              <span className="flex-1 text-body font-normal">Sign out</span>
-            </button>
-          )}
+          {session && <div className="mx-4 my-1 h-px bg-[var(--chip)]" />}
+          {session && <button type="button" onClick={leave} className={clsx(item, "text-danger")}><LogOut className="h-6 w-6" /><span className="flex-1">Sign out</span></button>}
         </nav>
       </Sheet>
-      <Sheet open={auth !== null && path !== "/sign-in"} onClose={() => setAuth(null)} title="Sign in" hideTitle detent="large" desktopMenu>
-        {auth && <div className="pb-[calc(20px+var(--safe-bottom))]"><SignInModalBody key={auth} next={path} startMode={auth} /></div>}
+      <Sheet open={auth !== null && path !== "/sign-in"} onClose={() => setAuth(null)} title="Sign in" hideTitle>
+        {auth && <SignInModalBody key={auth} next={path} startMode={auth} />}
       </Sheet>
-      <Sheet open={about} onClose={() => setAbout(false)} title="About" hideTitle detent="auto" desktopMenu>
-        <div className="relative flex h-[46px] items-center justify-center px-2">
-          <button type="button" aria-label="Back to menu" onClick={() => { setAbout(false); setMenu(true); }}
-            className="absolute left-2 top-0 grid h-[46px] w-[46px] place-items-center rounded-full"><ChevronLeft className="h-6 w-6" /></button>
-          <h2 className="text-headline">About</h2>
-        </div>
-        <nav className="flex flex-col px-2 pb-[calc(16px+var(--safe-bottom))] pt-1" aria-label="About">
-          {ABOUT_LINKS.map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setAbout(false)}
-              className={clsx("flex min-h-[52px] items-center px-4 py-4 text-body", path === l.href ? "text-forest" : "text-charcoal/60")}>{l.label}</Link>
-          ))}
+      <Sheet open={about} onClose={() => setAbout(false)} title="About" menu>
+        <nav className="flex flex-col p-2" aria-label="About">
+          <button type="button" aria-label="Back to menu" onClick={() => { setAbout(false); setMenu(true); }} className={clsx(item, "font-semibold")}><ChevronLeft className="h-6 w-6" />About</button>
+          <div className="mx-4 my-1 h-px bg-[var(--chip)]" />
+          {ABOUT_LINKS.map((l) => <Link key={l.href} href={l.href} onClick={() => setAbout(false)} className={clsx(item, path === l.href && "bg-chip")}>{l.label}</Link>)}
         </nav>
       </Sheet>
     </div>

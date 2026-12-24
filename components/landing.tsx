@@ -12,7 +12,7 @@ import { ACTIVITY_CATEGORIES } from "@/lib/companions-catalog";
 
 const photo = "https://images.pexels.com/photos/6456303/pexels-photo-6456303.jpeg?auto=compress&cs=tinysrgb&w=1600";
 const wrap = "mx-auto w-full max-w-[1200px] lg:max-w-none px-5 sm:px-8 lg:px-12";
-const button = "pressable inline-flex min-h-[46px] items-center justify-center rounded-full border border-forest bg-forest px-6 py-2.5 text-body font-normal text-cream disabled:opacity-60";
+const button = "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-ink px-6 text-body font-normal text-paper disabled:opacity-60";
 const heading = "text-[35px] md:text-[45px] font-semibold leading-[1.1] tracking-[-0.04em]";
 const features = [
   { name: "Partners", visual: <ServicesVisual />, description: "Browse partners across 12 categories, from strength and cardio to dance, combat sports and recovery. Compare rates, availability and reviews, then book by the hour." },
@@ -85,15 +85,15 @@ export function Landing() {
     { title: "Legal", links: [["Terms", "/legal/terms"], ["Privacy", "/legal/privacy"]] },
   ];
   return (
-    <div className="min-h-[100dvh] bg-cream text-forest">
+    <div className="min-h-[100dvh] bg-paper text-ink">
       
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-cream focus:p-3">Skip to content</a>
-      <header className="pt-[var(--safe-top)]">
-        <div className={wrap + " flex min-h-[76px] items-center justify-between gap-3"}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-paper focus:p-3">Skip to content</a>
+      <header className="sticky top-0 z-40 pt-[var(--safe-top)]"><div className="header-fade" aria-hidden />
+        <div className={wrap + " relative flex min-h-[72px] items-center justify-between gap-3"}>
           <Link href="/" aria-label="fittte home" className="-my-3 shrink-0 py-3 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
           <nav aria-label="Main navigation" className="flex items-center gap-5 sm:gap-8">
             <a href="#how-it-works" className="hidden text-body hover:underline sm:inline">How it works</a>
-            <Link href={signedIn ? "/partners" : "/sign-in"} onClick={enter} className="inline-flex min-h-[46px] items-center whitespace-nowrap text-body text-forest hover:underline">{signedIn ? "Open app" : "Sign in"}</Link>
+            <Link href={signedIn ? "/partners" : "/sign-in"} onClick={enter} className="glass pressable inline-flex h-11 items-center whitespace-nowrap rounded-full px-5 text-body">{signedIn ? "Open app" : "Sign in"}</Link>
           </nav>
         </div>
       </header>
@@ -112,10 +112,10 @@ export function Landing() {
         <section id="why" className={wrap + " scroll-mt-6 py-12 sm:py-16 lg:py-20"}>
           <div className="grid w-full gap-7">
             <div>
-              <p className="mb-2 text-headline text-charcoal-60">Why fittte?</p>
+              <p className="mb-2 text-body text-muted">Why fittte?</p>
               <h2 className={heading}>A fitness partner who shows up.</h2>
             </div>
-            <div className="space-y-4 text-[16px] leading-[1.65] text-forest">
+            <div className="space-y-4 text-[17px] leading-[1.65] text-ink">
               <p>Exercise is easier with someone next to you: a pace partner for runs, a buddy for a hike or a swim, someone who expects you at 6 AM. Pick from 76 activities across 12 categories, and filter by experience, intensity, goals and where you like to work out. Look for the ID-verified badge on partners who passed Stripe&apos;s ID check.</p>
             </div>
           </div>
@@ -130,11 +130,11 @@ export function Landing() {
         </section>
 
         <section id="use-cases" className={wrap + " scroll-mt-6 py-12 sm:py-16 lg:py-20"}>
-          <ScrollCarousel items={useCases as [string, string][]} header={<div><h2 className={heading}>What you can train together.</h2><p className="mt-4 max-w-[640px] text-[16px] leading-[1.6] text-charcoal-60">76 activities across 12 categories. Partners offer up to 3 categories.</p></div>} />
+          <ScrollCarousel items={useCases as [string, string][]} header={<div><h2 className={heading}>What you can train together.</h2><p className="mt-4 max-w-[640px] text-[17px] leading-[1.6] text-muted">76 activities across 12 categories. Partners offer up to 3 categories.</p></div>} />
         </section>
 
         <section id="how-it-works" className={wrap + " scroll-mt-6 py-12 sm:py-16 lg:py-20"}>
-          <div><p className="text-headline text-charcoal-60">How it works</p><h2 className={heading + " mt-2"}>Book a partner, or become one.</h2><p className="mt-4 max-w-[640px] text-[16px] leading-[1.6] text-charcoal-60">Partners set up their profile, activities and rate. Clients book by the hour, pay in the app and leave a review after the session.</p></div>
+          <div><p className="text-body text-muted">How it works</p><h2 className={heading + " mt-2"}>Book a partner, or become one.</h2><p className="mt-4 max-w-[640px] text-[17px] leading-[1.6] text-muted">Partners set up their profile, activities and rate. Clients book by the hour, pay in the app and leave a review after the session.</p></div>
           <div className="mt-10 flex flex-col gap-16 md:mt-14 md:gap-24">
             <div className="grid gap-16 md:grid-cols-2 md:gap-10 lg:gap-14">
             {journeys.map(({ name, steps }, i) => (
@@ -143,8 +143,8 @@ export function Landing() {
                 <VisualPanel className="mt-5">{i === 0 ? <PartnerJourneyVisual /> : <ClientJourneyVisual />}</VisualPanel>
                 <ol className="mt-6 flex max-w-[460px] flex-col gap-4">{steps.map(([step, description], n) => (
                   <li key={step} className="flex gap-3">
-                    <span className="w-7 shrink-0 text-[16px] leading-[1.6] tabular-nums text-charcoal-60">{String(n + 1).padStart(2, "0")}</span>
-                    <div><p className="text-headline">{step}</p><p className="text-[16px] leading-[1.6] text-charcoal-60">{description}</p></div>
+                    <span className="w-7 shrink-0 text-[17px] leading-[1.6] tabular-nums text-muted">{String(n + 1).padStart(2, "0")}</span>
+                    <div><p className="text-headline">{step}</p><p className="text-[17px] leading-[1.6] text-muted">{description}</p></div>
                   </li>))}</ol>
               </div>
             ))}
@@ -155,36 +155,36 @@ export function Landing() {
         <section id="faqs" className={wrap + " py-12 sm:py-16"}>
           <div className="grid w-full gap-7">
             <h2 className={heading}>Frequently asked questions.</h2>
-            <div className="w-full">{faqs.map(([question, answer]) => <details key={question} className="group"><summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-body font-medium leading-6 [&::-webkit-details-marker]:hidden">{question}<Plus aria-hidden="true" className="h-5 w-5 shrink-0 text-forest transition-transform group-open:rotate-45" /></summary><p className="pb-5 text-[16px] leading-7 text-forest">{answer}</p></details>)}</div>
+            <div className="group-list w-full">{faqs.map(([question, answer]) => <details key={question} className="group"><summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-body [&::-webkit-details-marker]:hidden">{question}<Plus aria-hidden="true" className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-45" /></summary><p className="px-4 pb-5 text-body leading-[1.5] text-muted">{answer}</p></details>)}</div>
           </div>
         </section>
 
       </main>
-      <footer className="mt-12 border-t border-line sm:mt-16">
+      <footer className="mt-12 bg-card sm:mt-16">
         <div className={wrap + " grid gap-12 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-16"}>
           <div className="max-w-[480px]">
             <Link href="/" aria-label="fittte home" className="-my-3 inline-block py-3 text-[20px] leading-none" style={{ fontFamily: "'Vampiro One', system-ui" }}>fittte</Link>
-            <p className="mt-3 text-[16px] leading-[1.6] text-charcoal-60">fittte: work out with a partner.</p>
+            <p className="mt-3 text-[17px] leading-[1.6] text-muted">fittte: work out with a partner.</p>
             <h2 className="mt-8 text-[20px] font-semibold tracking-[-0.02em]">Get launch updates</h2>
-            <p className="mt-1 text-[16px] leading-[1.6] text-charcoal-60">Hear when booking opens. No spam.</p>
+            <p className="mt-1 text-[17px] leading-[1.6] text-muted">Hear when booking opens. No spam.</p>
             <div className="mt-4">
                         <form id="launch-signup" onSubmit={submit} className="mt-4 w-full scroll-mt-6" aria-busy={state === "loading"}>
               <label htmlFor="launch-email" className="sr-only">Email address</label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <input id="launch-email" name="email" type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} disabled={state === "loading" || state === "success"} onChange={event => { setEmail(event.target.value); if (state === "error") { setState("idle"); setFeedback(""); setInvalid(false); } }} placeholder="you@example.com" aria-invalid={invalid} aria-describedby="launch-feedback" className="min-h-[46px] w-full min-w-0 flex-1 rounded-full border border-line bg-cream px-4 text-body placeholder:text-charcoal/40 disabled:opacity-70" />
+                <input id="launch-email" name="email" type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} disabled={state === "loading" || state === "success"} onChange={event => { setEmail(event.target.value); if (state === "error") { setState("idle"); setFeedback(""); setInvalid(false); } }} placeholder="you@example.com" aria-invalid={invalid} aria-describedby="launch-feedback" className="field sm:flex-1 disabled:opacity-70" />
                 <button type="submit" disabled={state === "loading" || state === "success"} className={button + " shrink-0"}>{state === "loading" ? "Joining…" : state === "success" ? "You're on the list" : "Get launch updates"}</button>
               </div>
-              <p id="launch-feedback" role={state === "error" ? "alert" : "status"} aria-live={state === "error" ? "assertive" : "polite"} className={state === "error" ? "mt-3 text-[16px] text-forest" : state === "success" ? "mt-3 text-[16px] font-medium text-forest" : "sr-only"}>{feedback}</p>
+              <p id="launch-feedback" role={state === "error" ? "alert" : "status"} aria-live={state === "error" ? "assertive" : "polite"} className={state === "error" ? "mt-3 text-[17px] text-ink" : state === "success" ? "mt-3 text-[17px] font-medium text-ink" : "sr-only"}>{feedback}</p>
             </form>
             </div>
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
             {footerLinks.map(({ title, links }) => (
               <div key={title}>
-                <h2 className="text-charcoal-60 text-headline">{title}</h2>
+                <h2 className="text-subhead text-muted">{title}</h2>
                 <ul className="mt-3 flex flex-col">
                   {links.map(([label, href]) => (
-                    <li key={label}><Link href={href} onClick={enter} className="inline-flex min-h-[40px] items-center text-[16px] text-forest hover:underline">{label}</Link></li>
+                    <li key={label}><Link href={href} onClick={enter} className="inline-flex min-h-[44px] items-center text-[17px] text-ink hover:underline">{label}</Link></li>
                   ))}
                 </ul>
               </div>
@@ -192,7 +192,7 @@ export function Landing() {
           </nav>
         </div>
         <div className="border-t border-line">
-          <div className={wrap + " flex flex-col gap-2 pb-[calc(24px+var(--safe-bottom))] pt-6 text-body text-charcoal-60 sm:flex-row sm:justify-between"}>
+          <div className={wrap + " flex flex-col gap-2 pb-[calc(24px+var(--safe-bottom))] pt-6 text-body text-muted sm:flex-row sm:justify-between"}>
             <p>© 2026 fittte</p>
             <p>Train together</p>
           </div>

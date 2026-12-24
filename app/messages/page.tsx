@@ -32,29 +32,29 @@ export default function Messages() {
       )}
       <div role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={signedIn ? `${tabId}-tab-${tab}` : undefined}>
       {!ready ? (
-        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading messages">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full rounded-[20px]" />)}</div>
+        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading messages">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full" />)}</div>
       ) : !signedIn ? (
         <Empty icon={<MessageCircle className="h-6 w-6" />} title="Sign in to see messages" text="Partners and clients can message each other privately."
           action={<Button variant="tinted" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>Sign in</Button>} />
       ) : list.length ? (
         <>
-        {tab === "requests" && <p className="px-4 pt-3 text-subhead text-charcoal-60">Messages from people you haven&apos;t talked with yet. You never have to respond, and you can decline or block anyone.</p>}
-        <ul className="flex flex-col gap-2.5 px-4 pt-3">
+        {tab === "requests" && <p className="px-4 pt-3 text-subhead text-muted">Messages from people you haven&apos;t talked with yet. You never have to respond, and you can decline or block anyone.</p>}
+        <ul className="group-list mx-4 mt-3">
           {list.map((t) => (
             <li key={t.id}>
-              <Link href={`/messages/${t.id}`} className="row-card flex items-center gap-3 rounded-[20px] border border-line p-4">
+              <Link href={`/messages/${t.id}`} className="flex items-center gap-3 p-4 transition-colors active:bg-ink/5">
                 <Avatar person={t.peer} size={52} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-1 truncate text-headline font-semibold">{t.peer.name}</span>
-                    <span className="shrink-0 text-footnote text-charcoal-60">{relTime(t.lastAt!)}</span>
+                    <span className="shrink-0 text-footnote text-muted">{relTime(t.lastAt!)}</span>
                   </div>
-                  <p className={clsx("line-clamp-2 text-subhead", t.unread && !t.lastFromMe ? "text-charcoal" : "text-charcoal-60")}>
+                  <p className={clsx("line-clamp-2 text-subhead", t.unread && !t.lastFromMe ? "text-ink" : "text-muted")}>
                     {t.lastFromMe ? `You: ${t.lastText}` : t.lastText}
                   </p>
-                  {t.status === "request" && t.requestedByMe && <p className="mt-0.5 text-footnote text-charcoal-60">Request sent</p>}
+                  {t.status === "request" && t.requestedByMe && <p className="mt-0.5 text-footnote text-muted">Request sent</p>}
                 </div>
-                {t.unread > 0 && !t.lastFromMe && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-alert" aria-label="Unread" />}
+                {t.unread > 0 && !t.lastFromMe && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-blue" aria-label="Unread" />}
               </Link>
             </li>
           ))}

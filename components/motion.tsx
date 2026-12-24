@@ -19,7 +19,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         if (go) { setBusy(true); setPull(48); try { await onRefresh(); } finally { setBusy(false); setPull(0); } }
         else setPull(0);
       }}>
-      <div className="flex justify-center overflow-hidden text-footnote text-charcoal-60" style={{ height: pull, transition: start.current === null ? "height .3s cubic-bezier(.32,.72,0,1)" : "none" }} aria-live="polite">
+      <div className="flex justify-center overflow-hidden text-footnote text-muted" style={{ height: pull, transition: start.current === null ? "height .3s cubic-bezier(.32,.72,0,1)" : "none" }} aria-live="polite">
         <span className="self-end pb-2">{busy ? "Refreshing…" : pull >= THRESH ? "Release to refresh" : pull > 8 ? "Pull to refresh" : ""}</span>
       </div>
       {children}

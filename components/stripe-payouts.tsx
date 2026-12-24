@@ -16,6 +16,17 @@ import { Button, Skeleton } from "./ui";
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
 type Props = { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
+/** Stripe's forms in the site's colors, light or dark like the device. */
+const payoutLook = () => {
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return { overlays: "dialog" as const, variables: {
+    ...(dark
+      ? { colorPrimary: "#EFEFEF", buttonPrimaryColorText: "#191919", colorBackground: "#202020", colorText: "#EFEFEF", colorSecondaryText: "#9F9F9F", colorBorder: "#333333", colorDanger: "#FF6961", offsetBackgroundColor: "#2A2A2A", formBackgroundColor: "#2A2A2A", buttonSecondaryColorBackground: "#2A2A2A", buttonSecondaryColorText: "#EFEFEF", actionPrimaryColorText: "#79A9EB" }
+      : { colorPrimary: "#191919", colorBackground: "#FFFFFF", colorText: "#191919", colorSecondaryText: "#656565", colorBorder: "#E2E2E2", colorDanger: "#B42318" }),
+    borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "16px", fontFamily: "-apple-system, system-ui, sans-serif", fontSizeBase: "16px",
+  } };
+};
+
 export function StripePayouts({ userId, onboarding, onExit, destination }: Props) {
   const [challenge, setChallenge] = useState(false);
   const [excludedFields, setExcludedFields] = useState<string[]>([]);
@@ -81,16 +92,16 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: Props
             throw e;
           }
         },
-        appearance: { overlays: "dialog", variables: {
-          colorPrimary: "#161616", colorBackground: "#FFFFFF", colorText: "#161616", colorSecondaryText: "rgba(26,26,26,.7)", colorBorder: "#DCDCDC",
-          colorDanger: "#D92D20", borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "999px", fontFamily: "Switzer, system-ui, sans-serif", fontSizeBase: "16px",
-        } },
+        appearance: payoutLook(),
       });
       setInstance(current);
     }).catch((e) => {
       if (!canceled) setError(e instanceof Error ? e.message : "We couldn't load the secure payout tools.");
     });
-    return () => { canceled = true; controller.abort(); if (current) void current.logout().catch(() => {}); };
+    const mode = window.matchMedia("(prefers-color-scheme: dark)");
+    const restyle = () => current?.update({ appearance: payoutLook() });
+    mode.addEventListener("change", restyle);
+    return () => { canceled = true; mode.removeEventListener("change", restyle); controller.abort(); if (current) void current.logout().catch(() => {}); };
   }, [userId, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {
@@ -103,7 +114,7 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: Props
   return (
     <section className="mt-7">
       {!Direct && <><h2 className="text-title3 font-semibold">{needsSetup ? "Set up payouts" : "Manage your money"}</h2>
-      <p className="mt-1 text-subhead text-charcoal-60">{needsSetup
+      <p className="mt-1 text-subhead text-muted">{needsSetup
         ? "Stripe, our payment partner, verifies your phone, asks for your personal details and bank, then you accept the terms. It takes about two minutes. Stripe may ask for proof of identity later."
         : "See what clients paid, send money to your bank and update your details. Refunds and disputes come out of your balance."}</p></>}
       {challenge ? <PayoutVerification key={userId} userId={userId} onVerified={() => {
@@ -111,15 +122,15 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: Props
         setError(null);
         setAttempt(n => n + 1);
       }} /> : error ? (
-        <div className="mt-3 rounded-[20px] border border-line p-4" role="alert">
+        <div className="mt-3 card p-4" role="alert">
           <p className="text-subhead">{error}</p>
           <Button variant="tinted" className="mt-3 w-full" onClick={() => setAttempt((n) => n + 1)}>Retry payout tools</Button>
         </div>
       ) : !instance ? (
         <div className="mt-4" aria-busy="true" aria-label="Loading secure payout tools">
-          <div className="mb-4 grid grid-cols-2 gap-2"><Skeleton className="h-[46px] rounded-full" /><Skeleton className="h-[46px] rounded-full" /></div>
-          <Skeleton className="h-[160px] w-full rounded-[20px]" />
-          <Skeleton className="mt-3 h-[88px] w-full rounded-[20px]" />
+          <div className="mb-4 grid grid-cols-2 gap-2"><Skeleton className="h-[46px]" /><Skeleton className="h-[46px]" /></div>
+          <Skeleton className="h-[160px] w-full rounded-card" />
+          <Skeleton className="mt-3 h-[88px] w-full rounded-card" />
         </div>
       ) : (
         <ConnectComponentsProvider connectInstance={instance}>
@@ -175,10 +186,10 @@ function PayoutVerification({ userId, onVerified }: { userId: string; onVerified
     } catch { setError("We couldn't verify your email. Try again."); }
     finally { setBusy(false); }
   };
-  return <div className="mt-3 rounded-[20px] border border-line p-4">
+  return <div className="mt-3 card p-4">
     <p className="text-body">{sent ? "Enter the six-digit code we sent to your email." : "Confirm your email to protect your payout details."}</p>
     {sent && <>
-      <input className="mt-3 w-full rounded-[16px] border border-line bg-transparent p-3 text-body" aria-label="Email verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
+      <input className="field mt-3" aria-label="Email verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
       <Button className="mt-3 w-full" disabled={busy || code.length !== 6} onClick={() => void confirm(false)}>Verify and continue</Button>
     </>}
     <Button variant="tinted" className="mt-3 w-full" disabled={busy} onClick={() => void confirm(true)}>{sent ? "Resend code" : "Send email code"}</Button>

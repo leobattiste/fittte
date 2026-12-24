@@ -62,23 +62,23 @@ export default function Notifications() {
     <PullToRefresh onRefresh={load}>
       <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
         <h1 className="text-largetitle font-bold">Notifications</h1>
-        <Link href="/profile/notifications" className="text-body text-forest underline underline-offset-4">Settings</Link>
+        <Link href="/profile/notifications" className="text-body text-ink underline underline-offset-4">Settings</Link>
       </div>
       {notifications.length ? groups(notifications).map(([label, items]) => (
         <section key={label} className="pt-5 first:pt-3">
-        <h2 className="mb-2.5 px-4 text-title3 font-semibold">{label}</h2>
-        <ul className="flex flex-col gap-2.5 px-4">
+        <h2 className="mb-2 px-8 text-subhead text-muted">{label}</h2>
+        <ul className="group-list mx-4">
           {items.map((n) => {
             const { text, href } = describe(n);
             return (
               <li key={n.id}>
-                <Link href={href} className={clsx("flex items-start gap-3 rounded-[20px] border p-4", isNew(n) ? "border-forest" : "border-line")}>
+                <Link href={href} className={"flex items-start gap-3 p-4 transition-colors active:bg-ink/5"}>
                   {n.actor ? <Avatar person={n.actor} size={44} /> : <Avatar person={{ id: n.id, name: "Anonymous" }} size={44} />}
                   <div className="min-w-0 flex-1">
-                    <p className={clsx("text-subhead", isNew(n) && "text-charcoal")}>{text}</p>
-                    <p className="mt-1 text-caption text-charcoal-60">{relTime(n.createdAt)}</p>
+                    <p className={clsx("text-subhead", isNew(n) && "text-ink")}>{text}</p>
+                    <p className="mt-1 text-caption text-muted">{relTime(n.createdAt)}</p>
                   </div>
-                  {isNew(n) && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-alert" aria-label="Unread" />}
+                  {isNew(n) && <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue" aria-label="Unread" />}
                 </Link>
               </li>
             );
@@ -87,7 +87,7 @@ export default function Notifications() {
         </section>
       )) : state === "error" ? <LoadError text="We couldn't load your notifications. Check your connection and try again." onRetry={() => { setState("loading"); void load(); }} />
       : state === "loading" ? (
-        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading notifications">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[78px] w-full rounded-[20px]" />)}</div>
+        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading notifications">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[78px] w-full rounded-card" />)}</div>
       ) : (
         <Empty title="No notifications yet" text="Bookings, reviews, message requests and new followers show up here."
           action={<Link href="/partners"><Button variant="tinted">Find a partner</Button></Link>} />

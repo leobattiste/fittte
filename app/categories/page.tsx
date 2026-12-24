@@ -30,18 +30,18 @@ export default function Categories() {
   return (
     <div className="mx-auto w-full max-w-[680px] pb-10">
       <NavBar title="Categories" />
-      <p className="px-4 text-body text-charcoal-60">Pick a category to find partners for it.</p>
+      <p className="px-4 text-body text-muted">Pick a category to find partners for it.</p>
       <ul className="mx-4 mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
         {list.map((c) => {
           const info = INFO[c.slug];
           return (
             <li key={c.slug}>
-              <Link href={`/partners?c=${c.slug}`} className="pressable flex h-full flex-col rounded-[20px] border border-line p-4">
-                <span className="grid h-12 w-12 place-items-center rounded-full border border-line">
+              <Link href={`/partners?c=${c.slug}`} className="pressable flex h-full flex-col card p-4">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-chip">
                   {info && <HugeiconsIcon icon={info.icon} size={24} strokeWidth={1.6} />}
                 </span>
                 <span className="mt-3 block text-body font-semibold">{c.name}</span>
-                <span className="mt-1 block text-subhead text-charcoal-60">{info?.text}</span>
+                <span className="mt-1 block text-subhead text-muted">{info?.text}</span>
               </Link>
             </li>
           );

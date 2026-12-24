@@ -17,7 +17,7 @@ export default function EarningsSection() {
     else if (hydrated && !loading && !signedIn) router.replace("/sign-in?next=" + encodeURIComponent("/dashboard/payouts/" + section));
   }, [section, valid, hydrated, loading, signedIn, router]);
   if (!valid || !hydrated || loading || !signedIn || !session?.access_token) return <NavBar title="Payouts" />;
-  if (!me.partner || mode === "preview") return <><NavBar title="Earnings" /><div className="px-4"><p className="text-body text-charcoal-60">These tools are available to partners on their live account.</p><Link className="mt-3 inline-block underline" href="/dashboard">Go to dashboard</Link></div></>;
+  if (!me.partner || mode === "preview") return <><NavBar title="Earnings" /><div className="px-4"><p className="text-body text-muted">These tools are available to partners on their live account.</p><Link className="mt-3 inline-block underline" href="/dashboard">Go to dashboard</Link></div></>;
   const destination = section as keyof typeof titles;
   return <><NavBar title={titles[destination]} /><div className="mx-auto max-w-3xl px-4 pb-10">
     <Link href="/dashboard/payouts" className="mt-2 inline-block text-body underline underline-offset-4">All earnings</Link>

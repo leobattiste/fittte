@@ -42,28 +42,28 @@ export function PostComposer({ open, onClose, onPosted }: { open: boolean; onClo
         <input ref={file} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
           {photos.map((src, i) => (
-            <div key={src} className="relative aspect-[4/5] w-[140px] shrink-0 overflow-hidden rounded-[20px] bg-cream-200">
+            <div key={src} className="relative aspect-[4/5] w-[140px] shrink-0 overflow-hidden rounded-photo bg-fill">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
               <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos((l) => l.filter((x) => x !== src))}
-                className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white"><X className="h-4 w-4" /></button>
+                className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full glass-clear"><X className="h-4 w-4" /></button>
             </div>
           ))}
-          {Array.from({ length: uploading }).map((_, i) => <div key={`u${i}`} className="aspect-[4/5] w-[140px] shrink-0 animate-pulse rounded-[20px] bg-cream-200" />)}
+          {Array.from({ length: uploading }).map((_, i) => <div key={`u${i}`} className="aspect-[4/5] w-[140px] shrink-0 animate-pulse rounded-photo bg-fill" />)}
           {photos.length + uploading < POST_PHOTOS_MAX && (
-            <button type="button" onClick={() => file.current?.click()} className="pressable grid aspect-[4/5] w-[140px] shrink-0 place-items-center rounded-[20px] border border-dashed border-line text-charcoal-60">
+            <button type="button" onClick={() => file.current?.click()} className="pressable grid aspect-[4/5] w-[140px] shrink-0 place-items-center rounded-photo bg-chip text-muted">
               <span className="flex flex-col items-center gap-1.5 text-subhead"><ImageAdd className="h-7 w-7" />{photos.length ? "Add more" : "Add photos"}</span>
             </button>
           )}
         </div>
-        <p className="mt-2 text-footnote text-charcoal-60">Up to {POST_PHOTOS_MAX} photos. Swipe to see them all once posted.</p>
+        <p className="mt-2 text-footnote text-muted">Up to {POST_PHOTOS_MAX} photos. Swipe to see them all once posted.</p>
         <label className="mt-4 block">
-          <span className="mb-2 block text-headline">Caption</span>
+          <span className="mb-2 block px-4 text-subhead text-muted">Caption</span>
           <textarea value={caption} onChange={(e) => setCaption(e.target.value.slice(0, POST_CAPTION_MAX))} rows={4} placeholder="What did you work on?"
-            className="w-full resize-none rounded-[20px] border border-line px-4 py-3 text-body outline-none placeholder:text-charcoal-60" />
+            className="field-area" />
         </label>
-        <p className="mt-1 text-right text-footnote text-charcoal-60">{caption.length}/{POST_CAPTION_MAX}</p>
-        <p className="mt-2 text-footnote text-charcoal-60">Only post photos you took or have permission to share. Keep it platonic and fitness-related.</p>
+        <p className="mt-1 text-right text-footnote text-muted">{caption.length}/{POST_CAPTION_MAX}</p>
+        <p className="mt-2 text-footnote text-muted">Only post photos you took or have permission to share. Keep it platonic and fitness-related.</p>
         <Button className="mt-4 w-full" onClick={post} disabled={busy || uploading > 0 || photos.length === 0}>{busy ? "Posting…" : uploading ? "Uploading…" : "Share"}</Button>
       </div>
     </Sheet>

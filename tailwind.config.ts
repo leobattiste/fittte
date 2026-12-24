@@ -1,45 +1,44 @@
 import type { Config } from "tailwindcss";
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
+/* Every color is a variable with a light and a dark value (app/globals.css). The iPhone app uses the same ones. */
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        forest: { DEFAULT: "#161616", 600: "#000000", 50: "#EDEDED" },
-        sage: { DEFAULT: "#D9D9D9", 200: "#E8E8E8", 100: "#F1F1F1" },
-        cream: { DEFAULT: "#FFFFFF", 200: "#F0F0F0" },
-        clay: { DEFAULT: "#A8A8A8", 600: "#6B6B6B" },
-        charcoal: { DEFAULT: "#1A1A1A", 60: "rgba(26,26,26,.74)", 30: "rgba(26,26,26,.3)" },
-        sep: "rgba(0,0,0,.12)",
-        line: "#DCDCDC",
-        // Accent: money and progress only (amounts raised, progress, goal reached).
-        money: { DEFAULT: "#1F8A4C", 50: "#E8F5EC" },
-        // Status outlines
-        status: { live: "#1F8A4C", review: "#B26B00", changes: "#D92D20", closed: "#8A8A8A" },
-        // Unread markers
-        alert: "#E5484D",
+        paper: token("paper"), // the page
+        card: token("card"), // a step lighter: groups and cards
+        fill: token("fill"), // a step lighter again: things inside a card, placeholders
+        ink: token("ink"), // words, symbols and main buttons
+        muted: token("muted"), // second lines, hints
+        faint: "var(--faint)", // chevrons
+        line: token("line"), // separators between rows
+        chip: "var(--chip)", // see-through fill of controls: fields, second buttons, tags
+        blue: token("blue"), // on and unread, nothing else
+        link: token("link"),
+        money: token("money"), // money only
+        alert: token("alert"), // likes, unread counts
+        danger: token("danger"),
+        warn: token("warn"),
       },
-      fontFamily: {
-        sans: ["Switzer", "-apple-system", "BlinkMacSystemFont", "SF Pro Text", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
-        serif: ["Switzer", "-apple-system", "BlinkMacSystemFont", "SF Pro Display", "system-ui", "sans-serif"],
-      },
-      // Keep existing weight utilities compatible while capping emphasis at semibold.
+      fontFamily: { sans: ["-apple-system", "BlinkMacSystemFont", "SF Pro Text", "system-ui", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"] },
+      // Semibold is the strongest weight anywhere.
       fontWeight: { bold: "600", extrabold: "600", black: "600" },
+      // Apple's text styles at the default size.
       fontSize: {
-        // iOS Dynamic Type (Large)
-        largetitle: ["35px", { lineHeight: "42px", letterSpacing: "0.01em", fontWeight: "600" }],
+        largetitle: ["34px", { lineHeight: "41px", letterSpacing: "0.01em", fontWeight: "600" }],
         title1: ["28px", { lineHeight: "34px" }],
         title2: ["22px", { lineHeight: "28px" }],
-        title3: ["18px", { lineHeight: "24px", fontWeight: "600" }],
-        headline: ["18px", { lineHeight: "24px", fontWeight: "600" }],
-        body: ["16px", { lineHeight: "24px", letterSpacing: "-0.01em" }],
-        callout: ["16px", { lineHeight: "24px" }],
-        subhead: ["16px", { lineHeight: "24px" }],
-        footnote: ["16px", { lineHeight: "24px" }],
-        caption: ["16px", { lineHeight: "24px" }],
-        caption2: ["16px", { lineHeight: "24px" }],
+        title3: ["20px", { lineHeight: "25px", fontWeight: "600" }],
+        headline: ["17px", { lineHeight: "22px", letterSpacing: "-0.02em", fontWeight: "600" }],
+        body: ["17px", { lineHeight: "22px", letterSpacing: "-0.02em" }],
+        subhead: ["15px", { lineHeight: "20px", letterSpacing: "-0.01em" }],
+        footnote: ["13px", { lineHeight: "18px" }],
+        caption: ["12px", { lineHeight: "16px" }],
       },
-      borderRadius: { card: "20px", sheet: "20px", group: "20px" },
+      borderRadius: { card: "var(--r-card)", photo: "16px", bubble: "20px", sheet: "36px" },
       transitionTimingFunction: { ios: "cubic-bezier(.32,.72,0,1)" },
     },
   },

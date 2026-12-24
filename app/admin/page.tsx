@@ -59,7 +59,7 @@ export default function Admin() {
   }, [mode, sb, me.isAdmin]);
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
-  if (!ready) return <><NavBar title="Admin" /><Skeleton className="mx-4 h-[160px] rounded-[20px]" /></>;
+  if (!ready) return <><NavBar title="Admin" /><Skeleton className="mx-4 h-[160px] rounded-card" /></>;
   if (mode === "live" && !me.isAdmin) return <><NavBar title="Admin" /><Empty icon={<Flag className="h-6 w-6" />} title="Admins only" text="This area is for the fittte review team." /></>;
 
   const resolve = async (id: string, status: "actioned" | "dismissed") => {
@@ -85,13 +85,13 @@ export default function Admin() {
 
       {tab === "applications" && (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {apps === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !apps.length && <p className="text-subhead text-charcoal-60">No partner applications yet.</p>}
+          {apps === null ? !failed && <Skeleton className="h-[160px] rounded-card" /> : !apps.length && <p className="text-subhead text-muted">No partner applications yet.</p>}
           {apps?.map((a) => (
-            <article key={a.user_id} className="rounded-[20px] border border-line p-4">
-              <p className="text-footnote text-charcoal-60">Updated {new Date(a.updated_at).toLocaleString()}</p>
+            <article key={a.user_id} className="card p-4">
+              <p className="text-footnote text-muted">Updated {new Date(a.updated_at).toLocaleString()}</p>
               <p className="mt-1 text-headline font-semibold"><Link className="underline-offset-4 hover:underline" href={`/@${a.username ?? a.user_id}`}>{a.name || "Member"}</Link></p>
               <p className="text-subhead">{a.approved ? "Listed partner" : a.submitted_at ? "Submitted" : a.missing ? `Draft · ${a.missing} ${a.missing === 1 ? "item" : "items"} missing` : "Draft · ready to submit"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">
+              <p className="mt-1 text-subhead text-muted">
                 Fee {a.fee_waived ? "waived" : a.fee_paid ? `${usd(a.fee_amount ?? 0)} paid${a.fee_live ? "" : " (test)"}` : a.fee_refunded_at ? "refunded" : "unpaid"} · Payouts {a.payouts ? "ready" : a.payouts === false ? "in setup" : "not connected"} · ID {a.identity === "verified" ? (a.identity_live ? "verified" : "verified (test)") : a.identity}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -105,14 +105,14 @@ export default function Admin() {
 
       {tab === "payments" && (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {payments === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !payments.length && <p className="text-subhead text-charcoal-60">No booking payments yet.</p>}
+          {payments === null ? !failed && <Skeleton className="h-[160px] rounded-card" /> : !payments.length && <p className="text-subhead text-muted">No booking payments yet.</p>}
           {payments?.map((b) => (
-            <article key={b.id} className="rounded-[20px] border border-line p-4">
-              <p className="text-footnote text-charcoal-60">Session {new Date(b.starts_at).toLocaleString()}</p>
-              <p className="mt-1 text-headline font-semibold tabular-nums">{usd(b.amount_cents)} <span className="font-normal text-charcoal-60">· {b.status}</span></p>
+            <article key={b.id} className="card p-4">
+              <p className="text-footnote text-muted">Session {new Date(b.starts_at).toLocaleString()}</p>
+              <p className="mt-1 text-headline font-semibold tabular-nums">{usd(b.amount_cents)} <span className="font-normal text-muted">· {b.status}</span></p>
               <p className="text-subhead">{b.client ?? "Client"} → {b.partner ?? "Partner"}</p>
-              <p className="mt-1 text-subhead text-charcoal-60">{b.paid_at ? `Paid ${new Date(b.paid_at).toLocaleDateString()}` : "Not paid"} · card fee {usd(Math.round(b.amount_cents * 0.029) + 30)} (passed on to the partner){b.payment_intent ? ` · ${b.payment_intent}` : ""}</p>
-              {b.charge_error && <p className="mt-1 text-subhead text-[#D92D20]">{b.charge_error}</p>}
+              <p className="mt-1 text-subhead text-muted">{b.paid_at ? `Paid ${new Date(b.paid_at).toLocaleDateString()}` : "Not paid"} · card fee {usd(Math.round(b.amount_cents * 0.029) + 30)} (passed on to the partner){b.payment_intent ? ` · ${b.payment_intent}` : ""}</p>
+              {b.charge_error && <p className="mt-1 text-subhead text-danger">{b.charge_error}</p>}
             </article>
           ))}
         </div>
@@ -120,14 +120,14 @@ export default function Admin() {
 
       {tab !== "reports" ? null : (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {reports === null ? !failed && <Skeleton className="h-[160px] rounded-[20px]" /> : !reports.length && <p className="text-subhead text-charcoal-60">No open reports.</p>}
+          {reports === null ? !failed && <Skeleton className="h-[160px] rounded-card" /> : !reports.length && <p className="text-subhead text-muted">No open reports.</p>}
           {reports?.map((r) => (
-            <article key={r.id} className="rounded-[20px] border border-line p-4">
-              <p className="text-footnote text-charcoal-60">{new Date(r.created_at).toLocaleString()} · from {r.reporter}</p>
+            <article key={r.id} className="card p-4">
+              <p className="text-footnote text-muted">{new Date(r.created_at).toLocaleString()} · from {r.reporter}</p>
               <p className="mt-1 text-headline font-semibold">{r.reason}</p>
               <p className="text-subhead">About <Link className="underline underline-offset-4" href={`/@${r.subject.username ?? r.subject.id}`}>{r.subject.name}</Link></p>
-              {r.details && <p className="mt-1 whitespace-pre-line break-words text-subhead text-charcoal-60">{r.details}</p>}
-              {r.booking && <p className="mt-1 text-subhead text-charcoal-60">Booking: {r.booking.activity}, {new Date(r.booking.starts_at).toLocaleString()} · {usd(r.booking.amount_cents)} · {r.booking.status}</p>}
+              {r.details && <p className="mt-1 whitespace-pre-line break-words text-subhead text-muted">{r.details}</p>}
+              {r.booking && <p className="mt-1 text-subhead text-muted">Booking: {r.booking.activity}, {new Date(r.booking.starts_at).toLocaleString()} · {usd(r.booking.amount_cents)} · {r.booking.status}</p>}
               <div className="mt-3 flex gap-2">
                 <Button variant="tinted" className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "dismissed")}>Dismiss</Button>
                 <Button className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "actioned")}>Mark handled</Button>

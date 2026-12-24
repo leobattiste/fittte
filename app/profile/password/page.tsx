@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, NavBar } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { getSupabase } from "@/lib/supabase";
 import { useApp } from "@/lib/store";
 import { changePasswordWithCode, requestEmailCode } from "@/lib/email-codes";
@@ -45,21 +45,21 @@ export default function PasswordSettings() {
     } catch { setError("Check your connection and request a new code before trying again."); setCode(""); }
     finally { setBusy(false); }
   };
-  const input = "mt-2 h-[46px] w-full rounded-full border border-line px-4 text-body font-normal";
-  return <><NavBar small title="Change password" /><div className="px-4 pt-4">
-    <p className="text-body text-charcoal-60">Confirm your account with an email code before changing your password.</p>
+  const input = "field mt-2 font-normal";
+  return <><div className="px-4 pt-5">
+    <p className="text-body text-muted">Confirm your account with an email code before changing your password.</p>
     {!target ? <Button onClick={send} disabled={busy || cooldown > 0} className="mt-5 w-full">{busy ? "Sending…" : cooldown ? `Try again in ${cooldown}s` : "Send verification code"}</Button> : <>
       <p className="mt-4 text-body">Enter the code sent to {target.email}.</p>
       <form onSubmit={save} className="mt-4 flex flex-col gap-4">
-        <label className="text-body font-semibold">Email code<input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} className={input} /></label>
-        <label className="text-body font-semibold">New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} className={input} /></label>
-        <label className="text-body font-semibold">Confirm new password<input type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} className={input} /></label>
-        <p className="text-footnote text-charcoal-60">Use at least 8 characters.</p>
-        {confirm && confirm !== password && <p className="text-subhead text-[#D92D20]">Passwords don’t match.</p>}
+        <label className="text-subhead text-muted">Email code<input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} className={input} /></label>
+        <label className="text-subhead text-muted">New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} className={input} /></label>
+        <label className="text-subhead text-muted">Confirm new password<input type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} className={input} /></label>
+        <p className="text-footnote text-muted">Use at least 8 characters.</p>
+        {confirm && confirm !== password && <p className="text-subhead text-danger">Passwords don’t match.</p>}
         <Button type="submit" disabled={busy || code.length!==6 || password.length<8 || confirm!==password}>{busy ? "Checking…" : "Verify code and change password"}</Button>
       </form>
       <Button variant="tinted" onClick={send} disabled={busy || cooldown>0} className="mt-3 w-full">{cooldown ? `Resend code in ${cooldown}s` : "Resend code"}</Button>
     </>}
-    {error && <p role="alert" className="mt-4 text-subhead text-[#D92D20]">{error}</p>}
+    {error && <p role="alert" className="mt-4 text-subhead text-danger">{error}</p>}
   </div></>;
 }

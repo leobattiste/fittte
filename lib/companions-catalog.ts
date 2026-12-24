@@ -49,13 +49,13 @@ export const SAFETY_WARNING = "This activity carries a higher risk of injury. Wa
 export type Experience = "beginner" | "intermediate" | "advanced";
 export type Goal = "muscle" | "weight_loss" | "endurance" | "health" | "strength";
 export type Intensity = "low" | "moderate" | "high";
-export type Environment = "gym" | "outdoors" | "home" | "studio";
+export type Environment = "gym" | "outdoors" | "studio";
 export type Gender = "male" | "female";
 export type TimeOfDay = "morning" | "afternoon" | "evening";
 export const EXPERIENCE: { value: Experience; label: string }[] = [{ value: "beginner", label: "Beginner" }, { value: "intermediate", label: "Intermediate" }, { value: "advanced", label: "Advanced" }];
 export const GOALS: { value: Goal; label: string }[] = [{ value: "muscle", label: "Muscle building" }, { value: "weight_loss", label: "Weight loss" }, { value: "endurance", label: "Endurance" }, { value: "health", label: "General health" }, { value: "strength", label: "Strength" }];
 export const INTENSITY: { value: Intensity; label: string }[] = [{ value: "low", label: "Low" }, { value: "moderate", label: "Moderate" }, { value: "high", label: "High" }];
-export const ENVIRONMENTS: { value: Environment; label: string }[] = [{ value: "gym", label: "Gym" }, { value: "outdoors", label: "Outdoors" }, { value: "home", label: "Home" }, { value: "studio", label: "Fitness studio" }];
+export const ENVIRONMENTS: { value: Environment; label: string }[] = [{ value: "gym", label: "Gym" }, { value: "outdoors", label: "Outdoors" }, { value: "studio", label: "Fitness studio" }];
 export const GENDERS: { value: Gender; label: string }[] = [{ value: "male", label: "Male" }, { value: "female", label: "Female" }];
 export const TIMES: { value: TimeOfDay; label: string; from: number; to: number }[] = [
   { value: "morning", label: "Morning", from: 5, to: 12 }, { value: "afternoon", label: "Afternoon", from: 12, to: 17 }, { value: "evening", label: "Evening", from: 17, to: 24 },

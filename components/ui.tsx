@@ -2,8 +2,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Tabs } from "./tabs";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, BadgeCheck, CloseX } from "@/components/hi";
 
@@ -57,7 +56,7 @@ export function Portrait({ person, className, initialsClass }: { person: Who; cl
 
 export function Avatar({ person, size = 44 }: { person: Who; size?: number }) {
   return (
-    <div style={{ width: size, height: size }} className="shrink-0 -rotate-[4deg] overflow-hidden rounded-[22%]">
+    <div style={{ width: size, height: size }} className="shrink-0 overflow-hidden rounded-[24%]">
       <Portrait person={person} className="h-full w-full" initialsClass={size > 60 ? "text-[26px]" : size > 40 ? "text-[18px]" : "text-[18px]"} />
     </div>
   );
@@ -85,13 +84,12 @@ export function NavBar({
   }, [large]);
 
   const backBtn = back && (
-    <button
+    <button type="button"
       onClick={() => (back === true ? router.back() : router.push(back))}
-      className="pressable -ml-2 flex items-center text-body text-forest"
+      className="glass pressable grid h-11 w-11 place-items-center rounded-full"
       aria-label="Back"
     >
-      <ChevronLeft className="h-6 w-6" strokeWidth={2.2} />
-      <span className="-ml-1">Back</span>
+      <ChevronLeft className="h-6 w-6" />
     </button>
   );
 
@@ -100,16 +98,16 @@ export function NavBar({
   return (
     <>
       {(backBtn || left) && (
-        <div ref={ref as React.RefObject<HTMLDivElement>} className="flex h-11 items-center justify-between px-4" style={{ marginTop: "var(--safe-top)" }}>
+        <div ref={ref as React.RefObject<HTMLDivElement>} className="mb-3 flex h-11 items-center justify-between px-4">
           <div className="flex items-center">{backBtn || left}</div>
-          <div className="flex items-center justify-end gap-4 text-forest">{right}</div>
+          <div className="flex items-center justify-end gap-4 text-ink">{right}</div>
         </div>
       )}
       {!(backBtn || left) && right && !title && <div ref={ref as React.RefObject<HTMLDivElement>} className="flex justify-end px-4">{right}</div>}
       {title && (
         <div className="flex items-center justify-between gap-4 px-4 pb-2 pt-0.5">
-          {small ? <h2 className="text-headline">{title}</h2> : <h1 className="text-largetitle font-bold">{title}</h1>}
-          {!(backBtn || left) && right && <div className="flex shrink-0 items-center gap-4 text-forest">{right}</div>}
+          {small ? <h2 className="text-title3">{title}</h2> : <h1 className="text-largetitle font-bold">{title}</h1>}
+          {!(backBtn || left) && right && <div className="flex shrink-0 items-center gap-4 text-ink">{right}</div>}
         </div>
       )}
       {children && <div className="px-4 pb-2">{children}</div>}
@@ -117,13 +115,14 @@ export function NavBar({
   );
 }
 
-/* ───────── Grouped list (Settings style) ───────── */
+/* ───────── Grouped list (iPhone Settings style) ───────── */
+/** Rows about one thing on one card, under a quiet heading. Everything inside is a row; `row-pad` gives loose content the same inset. */
 export function Group({ header, footer, children, className }: { header?: string; footer?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={clsx("px-4", className)}>
-      {header && <h3 className="pb-2 pt-7 text-charcoal text-headline">{header}</h3>}
-      <div className="group-list flex flex-col gap-2.5 [&:not(:has(.row-card))]:overflow-hidden [&:not(:has(.row-card))]:rounded-group [&:not(:has(.row-card))]:border [&:not(:has(.row-card))]:border-line [&:not(:has(.row-card))]:py-4">{children}</div>
-      {footer && <p className="px-4 pt-1.5 text-footnote text-charcoal-60">{footer}</p>}
+    <section className={clsx("px-4 pt-7", className)}>
+      {header && <h3 className="px-4 pb-2 text-subhead text-muted">{header}</h3>}
+      <div className="group-list">{children}</div>
+      {footer && <p className="px-4 pt-2 text-footnote text-muted">{footer}</p>}
     </section>
   );
 }
@@ -131,61 +130,59 @@ export function Group({ header, footer, children, className }: { header?: string
 export function Row({
   icon, label, detail, href, onClick, chevron, right, destructive, sub,
 }: {
-  icon?: React.ReactNode; iconBg?: string; label: React.ReactNode; detail?: React.ReactNode; href?: string;
+  icon?: React.ReactNode; label: React.ReactNode; detail?: React.ReactNode; href?: string;
   onClick?: () => void; chevron?: boolean; right?: React.ReactNode; destructive?: boolean; sub?: React.ReactNode;
 }) {
   const inner = (
-    <div className="row-card flex min-h-[46px] items-center gap-3 rounded-[28px] border border-line p-4 active:bg-charcoal/5">
-      {icon && <span className="grid h-6 w-6 shrink-0 place-items-center text-forest">{icon}</span>}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <div className={clsx("text-body", destructive && "text-[#2B2B2B]")}>{label}</div>
-          {sub && <div className="text-subhead text-charcoal-60">{sub}</div>}
-        </div>
-        {detail && <span className="min-w-0 max-w-[60%] break-words text-right text-body text-charcoal-60 [overflow-wrap:anywhere]">{detail}</span>}
-        {right}
-        {(chevron ?? Boolean(href)) && <ChevronRight className="h-6 w-6 text-charcoal-30" strokeWidth={2.4} />}
+    <div className={clsx("flex min-h-[52px] items-center gap-4 px-4 py-3", (href || onClick) && "transition-colors active:bg-ink/5", destructive && "text-danger")}>
+      {icon && <span className="row-icon grid h-6 w-6 shrink-0 place-items-center">{icon}</span>}
+      <div className="min-w-0 flex-1">
+        <div className="text-body">{label}</div>
+        {sub && <div className="pt-0.5 text-subhead text-muted">{sub}</div>}
       </div>
+      {detail && <span className="min-w-0 max-w-[60%] text-right text-body text-muted [overflow-wrap:anywhere]">{detail}</span>}
+      {right}
+      {(chevron ?? Boolean(href)) && <ChevronRight className="-mr-1 h-5 w-5 shrink-0 text-faint" />}
     </div>
   );
   if (href) return <Link href={href} className="block">{inner}</Link>;
-  if (onClick) return <button onClick={onClick} className="block w-full text-left">{inner}</button>;
+  if (onClick) return <button type="button" onClick={onClick} className="block w-full text-left">{inner}</button>;
   return inner;
 }
 
 /* ───────── Switch ───────── */
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button
-      role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={clsx("relative h-[46px] w-[76px] shrink-0 rounded-full transition-colors duration-200", checked ? "bg-forest" : "border border-line")}
-    >
-      <span className={clsx(
-        "absolute left-0 top-[4px] h-[38px] w-[38px] rounded-full transition-transform duration-300 ease-ios",
-        checked ? "translate-x-[34px] bg-white" : "translate-x-[3px] border border-line bg-white",
-      )} />
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="-my-2 -mr-1 grid h-11 w-[70px] shrink-0 place-items-center">
+      <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue" : "bg-[rgba(120,120,128,.36)]")}>
+        <span className={clsx("absolute left-0 top-[2px] h-6 w-[38px] rounded-full bg-white shadow-sm transition-transform duration-300 ease-ios", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
+      </span>
     </button>
   );
 }
 
-/* Text tabs; retained name for callers of the shared control. */
-export function Segmented<T extends string>({ options, value, onChange, className }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; className?: string }) {
-  const id = useId();
-  return <Tabs id={id} label="Options" options={options} value={value} onChange={onChange} className={className} />;
+/** Two or three answers side by side, one chosen. */
+export function Segmented<T extends string>({ options, value, onChange, label = "Options" }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label?: string }) {
+  return (
+    <div className="segments" role="radiogroup" aria-label={label}>
+      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)} className="segment">{o.label}</button>)}
+    </div>
+  );
 }
 
 /* ───────── Buttons ───────── */
-export function Button({ children, variant = "filled", className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "filled" | "tinted" | "plain" | "dark" }) {
+/** filled: the one main action. tinted: every other one. danger: removes something for good. */
+export function Button({ children, variant = "filled", small, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "filled" | "tinted" | "danger"; small?: boolean }) {
   return (
     <button
       {...p}
       className={clsx(
-        "pressable inline-flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-body font-normal disabled:cursor-not-allowed",
-        // Disabled stays readable: a light fill or a kept outline with muted text, never a faded block
-        variant === "filled" && "bg-forest text-cream disabled:bg-cream-200 disabled:text-charcoal-60",
-        variant === "tinted" && "border border-line text-forest disabled:text-charcoal-60",
-        variant === "dark" && "bg-charcoal text-cream disabled:bg-cream-200 disabled:text-charcoal-60",
-        variant === "plain" && "text-forest disabled:text-charcoal-60",
+        "pressable inline-flex items-center justify-center gap-2 rounded-full text-center text-body disabled:cursor-not-allowed disabled:!transform-none",
+        small ? "min-h-[44px] px-4" : "min-h-[50px] px-5",
+        // Disabled stays readable: a see-through fill with gray words, never a faded block
+        variant === "filled" && "bg-ink text-paper disabled:bg-chip disabled:text-muted",
+        variant === "tinted" && "bg-chip text-ink disabled:text-muted",
+        variant === "danger" && "bg-danger text-paper disabled:bg-chip disabled:text-muted",
         className,
       )}
     >
@@ -193,9 +190,11 @@ export function Button({ children, variant = "filled", className, ...p }: React.
     </button>
   );
 }
+/** The same looks for links. */
+export const linkButton = { filled: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-ink px-5 text-body text-paper", tinted: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-chip px-5 text-body text-ink" };
 
 export function Verified({ className }: { className?: string }) {
-  return <BadgeCheck className={clsx(className ?? "h-6 w-6 text-forest")} aria-label="Verified partner" />;
+  return <BadgeCheck className={clsx(className ?? "h-6 w-6 text-ink")} aria-label="Verified partner" />;
 }
 
 /* ───────── Bottom sheet ───────── */
@@ -211,7 +210,7 @@ const topSheet = () => [...sheetStack].reverse().find((element) => element.isCon
 const notifySheets = () => { sheetListeners.forEach((listener) => listener()); };
 const serverSheet = () => null;
 
-export function Sheet({ open, onClose, children, title, hideTitle, detent = "large", desktopDrawer = false, desktopMenu = false }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string; hideTitle?: boolean; detent?: "medium" | "large" | "auto"; desktopDrawer?: boolean; desktopMenu?: boolean }) {
+export function Sheet({ open, onClose, children, title, hideTitle, detent = "large", menu = false }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string; hideTitle?: boolean; detent?: "large" | "auto"; /** A glass menu under the header's menu button instead of a sheet. */ menu?: boolean }) {
 
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
@@ -254,7 +253,7 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
 
   if (!open) return null;
   return (
-    <dialog ref={dialog} className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-visible border-0 bg-transparent p-0 text-charcoal backdrop:bg-transparent" aria-modal="true" aria-label={title ?? "Dialog"}
+    <dialog ref={dialog} className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-transparent" aria-modal="true" aria-label={title ?? "Dialog"}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onKeyDown={(e) => {
         const element = e.currentTarget;
@@ -266,29 +265,24 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
         if (e.shiftKey && (document.activeElement === first || document.activeElement === element)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && (document.activeElement === last || document.activeElement === element)) { e.preventDefault(); first.focus(); }
       }}>
-      <div className={clsx("animate-fade absolute inset-0 bg-black/35", desktopMenu && "lg:bg-transparent")} onClick={onClose} aria-hidden="true" />
-      <div
-        className={clsx("animate-sheet absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[430px] flex-col rounded-t-sheet bg-cream",
-          desktopDrawer ? "sheet-desktop-drawer" : desktopMenu ? "sheet-desktop-menu" : "sheet-panel",
-          detent === "large" ? "top-[54px]" : detent === "auto" ? "max-h-[calc(100%-54px)]" : "max-h-[62%]")}
+      <div className={clsx("animate-fade absolute inset-0", !menu && "bg-[var(--dim)]")} onClick={onClose} aria-hidden="true" />
+      {menu ? <div className="menu-place menu-surface glass no-scrollbar absolute overflow-y-auto">{children}</div> : <div
+        className={clsx("sheet-surface sheet-panel animate-sheet absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[430px] flex-col overflow-hidden",
+          detent === "large" ? "top-[calc(var(--safe-top)+20px)]" : "max-h-[calc(100%-var(--safe-top)-20px)]")}
         style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: start.current === null ? "transform .35s cubic-bezier(.32,.72,0,1)" : "none" }}
       >
+        {/* The whole bar drags the sheet down to close it, as on iPhone. */}
         <div
-          className="sheet-drag-handle flex cursor-grab touch-none justify-center pb-1 pt-[6px]"
-          onPointerDown={(e) => { start.current = e.clientY; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+          className="relative flex h-[72px] shrink-0 cursor-grab touch-none items-center justify-center px-[72px] lg:cursor-default"
+          onPointerDown={(e) => { if ((e.target as HTMLElement).closest("button")) return; start.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (start.current !== null) setDrag(Math.max(0, e.clientY - start.current)); }}
           onPointerUp={() => { const d = drag; start.current = null; setDrag(0); if (d > 110) onClose(); }}
         >
-          <span className="h-[5px] w-9 rounded-full bg-charcoal/20" />
+          <button type="button" onClick={onClose} aria-label="Close" className="glass pressable absolute left-4 top-[14px] grid h-11 w-11 place-items-center rounded-full"><CloseX className="h-5 w-5" /></button>
+          {title && !hideTitle && <h2 className="truncate text-headline">{title}</h2>}
         </div>
-        {title && (
-          <div className="sheet-heading relative flex h-11 items-center justify-center px-4">
-            <span className={clsx("text-headline", hideTitle && "hidden", desktopDrawer && "lg:inline")}>{title}</span>
-            <button onClick={onClose} aria-label="Close" className="absolute right-1.5 grid h-[46px] w-[46px] place-items-center text-forest"><CloseX className="h-6 w-6" /></button>
-          </div>
-        )}
-        <div className="no-scrollbar flex-1 overflow-y-auto pb-[calc(16px+var(--safe-bottom))]">{children}</div>
-      </div>
+        <div className="no-scrollbar flex-1 overflow-y-auto pb-[calc(20px+var(--safe-bottom))]">{children}</div>
+      </div>}
     </dialog>
   );
 }
@@ -299,7 +293,7 @@ export function Toast({ text }: { text: string | null }) {
   if (!text) return null;
   const content = (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(108px+var(--safe-bottom))] z-[60] flex justify-center px-6" role="status" aria-live="polite">
-      <div key={text} className="animate-toast rounded-full bg-forest px-4 py-2.5 text-subhead font-semibold text-white">{text}</div>
+      <div key={text} className="animate-toast rounded-full bg-ink px-5 py-3 text-center text-subhead font-semibold text-paper">{text}</div>
     </div>
   );
   // Native dialogs occupy the browser's top layer. Keep feedback in the current
@@ -311,7 +305,7 @@ export function Empty({ title, text, action, page }: { icon?: React.ReactNode; /
   return (
     <div className="flex flex-col items-start px-4 pt-6 text-left">
       {page ? <h1 className="text-title3 font-semibold">{title}</h1> : <h2 className="text-title3 font-semibold">{title}</h2>}
-      <p className="mt-1.5 text-subhead text-charcoal-60">{text}</p>
+      <p className="mt-1.5 text-subhead text-muted">{text}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -320,7 +314,7 @@ export function Empty({ title, text, action, page }: { icon?: React.ReactNode; /
 /** Something didn't load: say so and offer another try, instead of showing an empty list. */
 export function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
-    <div className="mx-4 mt-6 rounded-[20px] border border-line p-4" role="alert">
+    <div className="card mx-4 mt-6 p-4" role="alert">
       <p className="text-body">{text}</p>
       <Button variant="tinted" className="mt-3" onClick={onRetry}>Try again</Button>
     </div>
@@ -329,7 +323,7 @@ export function LoadError({ text, onRetry }: { text: string; onRetry: () => void
 
 export const money = (n: number) => `$${n % 1 === 0 ? n : n.toFixed(2)}`;
 
-/** Gray placeholder block shown while content loads. */
+/** Placeholder block shown while content loads. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx("skeleton rounded-[14px]", className)} aria-hidden />;
+  return <div className={clsx("skeleton rounded-card", className)} aria-hidden />;
 }

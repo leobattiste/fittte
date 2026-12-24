@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useApp } from "@/lib/store";
-import { Button, Group, LoadError, NavBar, Switch } from "@/components/ui";
+import { Button, Group, LoadError, NavBar, Switch, Skeleton } from "@/components/ui";
 import { ChevronRight } from "@/components/hi";
 import { LocationInput } from "@/components/location";
 import { fuzz } from "@/lib/geo";
@@ -54,7 +54,7 @@ export default function CompanionEditor() {
 
   if (outsider) return null;
   if (failed) return <LoadError text="We couldn't load your partner profile. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!loaded || !ready) return <div className="space-y-2.5 px-4">{[0, 1, 2].map((i) => <div key={i} className="h-[46px] animate-pulse rounded-full bg-cream-200" />)}</div>;
+  if (!loaded || !ready) return <div className="space-y-7 px-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[160px]" />)}</div>;
 
   // Sessions are in person only, so that rate is always on.
   const offered = (m: Method) => m === "in_person" || f.rates[m] != null;
@@ -99,14 +99,14 @@ export default function CompanionEditor() {
     } catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
   };
 
-  const chip = (on: boolean) => clsx("pressable inline-flex h-[40px] items-center rounded-full border px-4 text-body", on ? "border-forest bg-forest text-cream" : "border-line");
-  const card = "row-card divide-y divide-line overflow-hidden rounded-[20px] border border-line";
+  const chip = (on: boolean) => clsx("pressable", on ? "pick-on" : "pick");
+  const card = "hairlines";
   const row = "flex min-h-[62px] items-center justify-between gap-3 px-4 py-2";
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[640px] pb-10">
       <NavBar back={back} title="Partner profile" />
-      <p className="px-4 text-subhead text-charcoal-60">
+      <p className="px-4 text-subhead text-muted">
         {f.status === "active" ? "You're live. Changes show up as soon as you save." : f.status === "paused" ? "Paused. Clients can't book you right now." : "Draft. Finish the steps below to go live."}
       </p>
 
@@ -119,9 +119,9 @@ export default function CompanionEditor() {
             return (
               <li key={c.slug}>
                 <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : c.slug)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left">
-                  <span className={clsx("min-w-0 flex-1 text-body", locked && "text-charcoal-60")}>{c.name}</span>
-                  {n > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-forest px-2 text-footnote font-semibold tabular-nums text-cream">{n}</span>}
-                  <ChevronRight className={clsx("h-5 w-5 shrink-0 text-charcoal-30 transition-transform", isOpen && "rotate-90")} strokeWidth={2.4} />
+                  <span className={clsx("min-w-0 flex-1 text-body", locked && "text-muted")}>{c.name}</span>
+                  {n > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-blue px-2 text-footnote font-semibold tabular-nums text-white">{n}</span>}
+                  <ChevronRight className={clsx("h-5 w-5 shrink-0 text-faint transition-transform", isOpen && "rotate-90")} strokeWidth={2.4} />
                 </button>
                 {isOpen && <div className="flex flex-wrap gap-2 px-4 pb-4">{c.activities.map((a) => (
                   <button key={a} type="button" aria-pressed={f.activities.includes(a)} onClick={() => toggle(a)} className={chip(f.activities.includes(a))}>{a}{FLAGGED_ACTIVITIES.has(a) ? " ⚠︎" : ""}</button>
@@ -131,7 +131,7 @@ export default function CompanionEditor() {
           })}
         </ul>
         {flagged.length > 0 && (
-          <div className="row-card rounded-[20px] border border-[#F79009] bg-[#FFFAEB] p-4">
+          <div className="note-warn m-4">
             <p className="text-headline">Safety note for {flagged.join(", ")}</p>
             <p className="mt-1 text-body">{SAFETY_WARNING}</p>
           </div>
@@ -160,11 +160,11 @@ export default function CompanionEditor() {
             <div key={m.value} className={row}>
               <span className="min-w-0 flex-1 text-body">Hourly rate</span>
               {offered(m.value) && (
-                <label className="flex h-[46px] w-[116px] shrink-0 items-center gap-1 rounded-full border border-line px-4">
-                  <span className="text-body text-charcoal-60">$</span>
+                <label className="field-box flex h-[46px] w-[124px] shrink-0 items-center gap-1 rounded-full bg-chip px-4">
+                  <span className="text-body text-muted">$</span>
                   <input inputMode="decimal" aria-label={`${m.label} rate per hour`} value={rate[m.value]} onChange={(e) => setRateText(m.value, e.target.value)} placeholder="20"
                     className="w-0 min-w-0 flex-1 bg-transparent text-right text-body tabular-nums focus:outline-none" />
-                  <span className="text-footnote text-charcoal-60">/hr</span>
+                  <span className="text-footnote text-muted">/hr</span>
                 </label>
               )}
             </div>
@@ -180,7 +180,7 @@ export default function CompanionEditor() {
           <div className={row}>
             <span className="min-w-0 flex-1">
               <span className="block text-body">Weekly bookings</span>
-              <span className="block text-footnote text-charcoal-60">Same day and time, paid per session</span>
+              <span className="block text-footnote text-muted">Same day and time, paid per session</span>
             </span>
             <Switch label="Take weekly bookings" checked={f.recurring} onChange={(v) => up({ recurring: v })} />
           </div>
@@ -195,13 +195,13 @@ export default function CompanionEditor() {
             return (
               <div key={d} className="px-4 py-2">
                 <div className="flex min-h-[46px] items-center justify-between gap-3">
-                  <span className={clsx("text-body", !on && "text-charcoal-60")}>{DAY_NAME[d]}</span>
+                  <span className={clsx("text-body", !on && "text-muted")}>{DAY_NAME[d]}</span>
                   <Switch label={`Available on ${DAY_NAME[d]}`} checked={on} onChange={(v) => setDay(d, v)} />
                 </div>
                 {on && (
                   <div className="flex items-center gap-2 pb-2 pt-1">
                     <TimeSelect label={`${DAY_NAME[d]} from`} value={h.from} onChange={(v) => setHours(d, { from: v })} />
-                    <span className="text-subhead text-charcoal-60">to</span>
+                    <span className="text-subhead text-muted">to</span>
                     <TimeSelect label={`${DAY_NAME[d]} until`} value={h.to} onChange={(v) => setHours(d, { to: v })} />
                   </div>
                 )}
@@ -211,39 +211,39 @@ export default function CompanionEditor() {
           <label className="flex min-h-[62px] items-center gap-3 px-4">
             <span className="shrink-0 text-body">Note</span>
             <input value={f.availability.note ?? ""} onChange={(e) => up({ availability: { ...f.availability, note: e.target.value.slice(0, 120) } })} placeholder="Optional, like “Mornings before work”"
-              className="min-w-0 flex-1 bg-transparent text-right text-body placeholder:text-charcoal/40 focus:outline-none" />
+              className="min-w-0 flex-1 bg-transparent text-right text-body focus:outline-none" />
           </label>
         </div>
       </Group>
 
       {(
         <Group header="Where you meet" footer="Clients see your city and how far you'll go, never your exact location.">
-          <div className="row-card">
+          <div className="p-4">
             <LocationInput label="City and state" placeholder="City or neighborhood" value={[f.city, f.state].filter(Boolean).join(", ")}
               onPick={(p) => up({ city: p.city ?? p.label.split(",")[0], state: p.state, lat: fuzz(p.lat), lng: fuzz(p.lng) })} onClear={() => up({ city: null, state: null, lat: null, lng: null })} onError={showToast} />
           </div>
-          <label className="row-card flex h-[46px] items-center gap-3 rounded-full border border-line px-4">
+          <label className="flex min-h-[52px] items-center gap-3 px-4">
             <span className="shrink-0 text-body">Travel up to</span>
             <select value={String(f.radiusMiles)} onChange={(e) => up({ radiusMiles: Number(e.target.value) || 10 })}
               className="min-w-0 flex-1 appearance-none bg-transparent text-right text-body focus:outline-none" style={{ textAlignLast: "right" }}>
               {[5, 10, 15, 25, 50].map((n) => <option key={n} value={n}>{n} miles</option>)}
             </select>
-            <ChevronRight className="h-5 w-5 shrink-0 rotate-90 text-charcoal-30" strokeWidth={2.4} />
+            <ChevronRight className="h-5 w-5 shrink-0 rotate-90 text-faint" strokeWidth={2.4} />
           </label>
         </Group>
       )}
 
       <Group header="Ground rules">
-        <ul className="row-card divide-y divide-line rounded-[20px] border border-line px-4">
-          {RULES.map((r) => <li key={r} className="py-3 text-subhead text-charcoal-60">{r}</li>)}
+        <ul className="hairlines px-4">
+          {RULES.map((r) => <li key={r} className="py-3 text-subhead text-muted">{r}</li>)}
         </ul>
       </Group>
 
       <div className="mt-8 px-4">
         {problems.length > 0 && f.status !== "active" && (
-          <div className="mb-4 rounded-[20px] border border-line p-4">
+          <div className="mb-4 card p-4">
             <p className="text-headline">Before you go live</p>
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-subhead text-charcoal-60">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-subhead text-muted">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
         )}
         <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -258,7 +258,7 @@ export default function CompanionEditor() {
 function TimeSelect({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      className="h-[46px] min-w-0 flex-1 appearance-none rounded-full border border-line bg-transparent px-4 text-center text-body focus:outline-none" style={{ textAlignLast: "center" }}>
+      className="field flex-1 text-center" style={{ textAlignLast: "center" }}>
       {HOUR_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );
@@ -268,7 +268,7 @@ function Picker<T extends string>({ label, note, options, value, onChange, multi
   const tap = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : multi ? [...value, v] : [v]);
   return (
     <div className="px-4 py-3">
-      <p className="text-body">{label}{note && <span className="text-footnote text-charcoal-60"> · {note}</span>}</p>
+      <p className="text-body">{label}{note && <span className="text-footnote text-muted"> · {note}</span>}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((o) => <button key={o.value} type="button" aria-pressed={value.includes(o.value)} onClick={() => tap(o.value)} className={chip(value.includes(o.value))}>{o.label}</button>)}
       </div>
