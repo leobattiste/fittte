@@ -1,4 +1,4 @@
-import { dateIn, t, type Day } from "./i18n";
+import { addDays, clockText, dateIn, dayName, fullDay, moment, t, timeOf, weekday, type Day } from "./i18n";
 import { errText, getSupabase } from "./supabase";
 
 /*
@@ -42,6 +42,7 @@ export interface Barber {
   place: PlaceType | null; travelMiles: number | null; specialties: string[]; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
   years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];
   rating: number | null; reviews: number; miles: number | null; next: string | null; saved: boolean;
+  hours?: Hours; /** When time off that covers this moment ends; "infinity" when it doesn't. */ awayUntil?: string | null;
 }
 export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
 export interface BarberLinks { instagram?: string; tiktok?: string; facebook?: string; website?: string }
@@ -169,9 +170,36 @@ export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "p
   }
 }
 
+/* ───────── Open or closed ───────── */
+/** "Open until 7:00 PM", "Opens at 9:00 AM" or "Opens Tuesday at 9:00 AM", on the barber's clock. Breaks and time off count as closed. */
+export function openText(b: Pick<Barber, "hours" | "awayUntil" | "timezone">, now = new Date()): { open: boolean; text: string } | null {
+  if (!b.hours) return null;
+  const back = b.awayUntil ? Date.parse(b.awayUntil) : 0, from = new Date(Math.max(+now, back || 0)), closed = { open: false, text: t("Closed for now") };
+  if (Number.isNaN(back)) return closed;
+  const today = dateIn(now, b.timezone), first = dateIn(from, b.timezone);
+  for (let i = 0; i < 8; i++) {
+    const date = addDays(first, i), h = b.hours[weekday(date)];
+    if (!h) continue;
+    // The day's open stretches, around its breaks.
+    const breaks = [...h.breaks].sort((x, y) => x.from.localeCompare(y.from)), starts = [h.from, ...breaks.map((x) => x.to)], ends = [...breaks.map((x) => x.from), h.to];
+    for (const [k, start] of starts.entries()) {
+      const s = +moment(date, start, b.timezone), e = +moment(date, ends[k], b.timezone);
+      if (e <= +from || e <= s) continue;
+      if (s <= +now && +from === +now) return { open: true, text: t("Open until {time}", { time: clockText(ends[k]) }) };
+      const time = s >= +from ? clockText(start) : timeOf(from, b.timezone);
+      if (date === today) return { open: false, text: t("Opens at {time}", { time }) };
+      if (date === addDays(today, 1)) return { open: false, text: t("Opens tomorrow at {time}", { time }) };
+      return { open: false, text: date < addDays(today, 7) ? t("Opens {day} at {time}", { day: dayName(weekday(date)), time }) : t("Opens {day}", { day: fullDay(date) }) };
+    }
+  }
+  return closed;
+}
+/** Where a list says a barber is: a barbershop's street address, otherwise the area. */
+export const addressText = (b: Pick<Barber, "place" | "address" | "city" | "shopName" | "travelMiles">) => (b.place === "shop" && b.address ? [b.address, b.city].filter(Boolean).join(", ") : whereText(b));
+
 /* ───────── Finding a barber ───────── */
-export interface Filters { q: string; category: Category | ""; today: boolean; language: string; maxCents: number | null; sort: "soon" | "near" | "price" | "rating" }
-export const NO_FILTERS: Filters = { q: "", category: "", today: false, language: "", maxCents: null, sort: "soon" };
+export interface Filters { q: string; category: Category | ""; today: boolean; language: string; maxCents: number | null; sort: "recommended" | "near" | "price" | "rating" }
+export const NO_FILTERS: Filters = { q: "", category: "", today: false, language: "", maxCents: null, sort: "recommended" };
 export const filterCount = (f: Filters) => Number(Boolean(f.category)) + Number(f.today) + Number(Boolean(f.language)) + Number(f.maxCents != null);
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
@@ -181,9 +209,11 @@ export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barbe
     return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.language || b.languages.includes(f.language))
       && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!f.today || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
   });
+  // Recommended: barbers who can be booked, then the best rated (a few reviews count for less than many), then who's free first.
+  const liked = (b: Barber) => (Number(b.rating ?? 0) * b.reviews + 4.5 * 3) / (b.reviews + 3);
   const far = Number.MAX_SAFE_INTEGER, soon = (b: Barber) => (b.next ? Date.parse(b.next) : far);
   return out.sort((a, b) => (f.sort === "near" ? (a.miles ?? far) - (b.miles ?? far) : f.sort === "price" ? (a.fromCents ?? far) - (b.fromCents ?? far)
-    : f.sort === "rating" ? Number(b.rating ?? 0) - Number(a.rating ?? 0) || b.reviews - a.reviews : 0) || soon(a) - soon(b));
+    : f.sort === "rating" ? Number(b.rating ?? 0) - Number(a.rating ?? 0) || b.reviews - a.reviews : Number(b.next != null) - Number(a.next != null) || liked(b) - liked(a)) || soon(a) - soon(b));
 }
 
 /* ───────── Application ───────── */

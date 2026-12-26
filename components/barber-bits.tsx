@@ -3,12 +3,13 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useState } from "react";
 import { Star } from "@/components/icons";
-import { saveMark, whereText, type Barber } from "@/lib/barbers";
+import { addressText, openText, saveMark, type Barber } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { count, t } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
 import { useApp } from "@/lib/store";
 import { Thumbs } from "./gallery";
+import { Avatar } from "./ui";
 
 /** Stars and how many reviews; nothing until there's a first one. */
 export function Rating({ b, className }: { b: Pick<Barber, "rating" | "reviews">; className?: string }) {
@@ -38,16 +39,22 @@ export function useSaved(barber: string, saved: boolean): [boolean, () => Promis
   }];
 }
 
-/** One barber in a list: name, starting price and place, then their photos in small squares. A line on top, no card. */
+/** One barber in a list: photo, name and address; their cuts in small squares; then if they're open, how good and how much. A line on top, no card. */
 export function BarberRow({ b }: { b: Barber }) {
-  const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [];
+  const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [], hours = openText(b);
   return (
     <article className="min-w-0 border-t border-line py-4">
-      <Link href={profileHref(b)} className="block px-4 transition-opacity active:opacity-60">
-        <div className="flex items-baseline justify-between gap-3"><h3 className="truncate text-title3">{b.name}</h3>{b.fromCents != null && <span className="shrink-0 text-body tabular-nums">{t("From {price}", { price: dollars(b.fromCents) })}</span>}</div>
-        <p className="mt-0.5 truncate text-subhead text-muted">{whereText(b)}{b.miles != null ? ` · ${t("{n} mi", { n: b.miles })}` : ""}</p>
+      <Link href={profileHref(b)} className="flex items-center gap-3 px-4 transition-opacity active:opacity-60">
+        <Avatar person={b} size={48} />
+        <span className="min-w-0 flex-1"><h3 className="truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]">{b.name}</h3>
+          <span className="mt-0.5 block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${t("{n} mi", { n: b.miles })}` : ""}</span></span>
       </Link>
       {photos.length > 0 && <Thumbs photos={photos} alt={t("A cut by {name}", { name: b.name })} href={profileHref(b)} className="mt-3" />}
+      <Link href={profileHref(b)} tabIndex={-1} className="mt-3 flex items-center gap-4 px-4 text-subhead">
+        <span className={clsx("min-w-0 flex-1 truncate", !hours?.open && "text-muted")}>{hours?.text}</span>
+        <Rating b={b} className="shrink-0" />
+        {b.fromCents != null && <span className="shrink-0 tabular-nums">{t("From {price}", { price: dollars(b.fromCents) })}</span>}
+      </Link>
     </article>
   );
 }

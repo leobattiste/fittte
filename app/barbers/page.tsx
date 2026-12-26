@@ -37,13 +37,13 @@ function Barbers() {
   const nearMe = useCallback(() => {
     locate().then((p) => { setNear(p); setF((x) => ({ ...x, sort: "near" })); }).catch((e) => showToast((e as Error).message));
   }, [locate, showToast]);
-  const anywhere = () => { setNear(null); setF((x) => ({ ...x, sort: x.sort === "near" ? "soon" : x.sort })); };
+  const anywhere = () => { setNear(null); setF((x) => ({ ...x, sort: x.sort === "near" ? "recommended" : x.sort })); };
   useEffect(() => { if (params.get("near") === "1") { router.replace("/barbers"); nearMe(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (list ? findBarbers(list, f) : null), [list, f]);
   const n = filterCount(f) + Number(Boolean(near)), pinned = shown?.find((b) => b.id === chosen);
   const clear = () => { setNear(null); setF({ ...NO_FILTERS, q: f.q }); };
-  const sorts: [Filters["sort"], string][] = [["soon", t("Soonest")], ["near", t("Nearest")], ["price", t("Lowest price")], ["rating", t("Best rated")]];
+  const sorts: [Filters["sort"], string][] = [["recommended", t("Recommended")], ["near", t("Distance")], ["price", t("Price")], ["rating", t("Rated")]];
 
   return (
     <>

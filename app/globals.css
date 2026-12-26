@@ -139,7 +139,7 @@ body {
 .no-scrollbar { scrollbar-width: none; }
 
 /* Page tabs: words only, the chosen one in ink. More than fit scroll sideways. */
-.text-tabs { display: flex; gap: 20px; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+.text-tabs { display: flex; gap: 16px; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
 .text-tab {
   display: inline-flex; align-items: center; flex: none; min-height: 46px;
   background: transparent; color: rgb(var(--muted));

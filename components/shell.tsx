@@ -24,10 +24,10 @@ const tabsFor = (me: Me, unread: number): { href: string; label: string; Icon: I
 const OPEN = ["/appointments", "/messages", "/notifications", "/profile"];
 const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/admin"];
 /** Pages with their own buttons or a box to type in at the bottom, where the menu bar would be in the way. */
-const noBar = (path: string) => /^\/(@|%40|u\/|book\/|apply|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
+const noBar = (path: string) => /^\/(book\/|apply|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
 
 /** Pages whose own bottom bar already ends at the edge of the screen. */
-const noRoom = (path: string) => /^\/(@|%40|u\/|messages\/.)/.test(path);
+const noRoom = (path: string) => /^\/messages\/./.test(path);
 const Count = ({ n }: { n: number }) => <span aria-hidden className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-1 text-[11px] font-semibold leading-none text-white">{n > 99 ? "99+" : n}</span>;
 
 /** Desktop width for each page. See DESIGN.md › Layout. */
