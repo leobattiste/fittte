@@ -9,6 +9,6 @@ export const metadata: Metadata = { title: "koupe | Find and book a Haitian barb
 async function appStore(): Promise<string | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  try { return (await createClient(url, key, { auth: { persistSession: false } }).from("app_settings").select("app_store_url").abortSignal(AbortSignal.timeout(4000)).single()).data?.app_store_url ?? null; } catch { return null; }
+  try { return (await createClient(url, key, { auth: { persistSession: false } }).rpc("app_store_link").abortSignal(AbortSignal.timeout(4000))).data ?? null; } catch { return null; }
 }
 export default async function Home() { return <Landing appStore={await appStore()} />; }

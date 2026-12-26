@@ -44,5 +44,5 @@ export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt
 
 /** Every photo in a grid, three across. */
 export function PhotoGrid({ photos, alt, onOpen }: { photos: string[]; alt: string; onOpen: (i: number) => void }) {
-  return <div className="grid grid-cols-3 gap-1.5 px-4 pt-4 md:grid-cols-4 lg:grid-cols-3" role="group" aria-label={t("Photos")}>{photos.map((url, i) => <button key={url + i} type="button" onClick={() => onOpen(i)} className="aspect-square overflow-hidden rounded-[14px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></button>)}</div>;
+  return <div className="grid grid-cols-3 gap-1.5 px-4 md:grid-cols-4 lg:grid-cols-5" role="group" aria-label={t("Photos")}>{photos.map((url, i) => <button key={url + i} type="button" onClick={() => onOpen(i)} className="aspect-square overflow-hidden rounded-[14px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></button>)}</div>;
 }

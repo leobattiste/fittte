@@ -24,9 +24,9 @@ export default function Messages() {
   return (
     <PullToRefresh onRefresh={refresh}>
     <>
-      <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">{say("Messages")}</h1></div>
+      <h1 className="sr-only">{say("Messages")}</h1>
       {signedIn && (
-        <div className="mx-4 mt-2"><Tabs id={tabId} label={say("Messages")} value={tab} onChange={setTab} options={[
+        <div className="mx-4"><Tabs id={tabId} label={say("Messages")} value={tab} onChange={setTab} options={[
           { value: "inbox", label: say("Inbox") }, { value: "requests", label: `${say("Requests")}${requests.length ? ` (${requests.length})` : ""}` },
         ]} /></div>
       )}

@@ -1,17 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Rating, Stars, useSaved } from "@/components/barber-bits";
-import { Gallery, PhotoGrid } from "@/components/gallery";
+import { useCallback, useEffect, useState } from "react";
+import { Rating, useSaved } from "@/components/barber-bits";
+import { Gallery } from "@/components/gallery";
 import { Check, Dots, Share } from "@/components/icons";
 import { MemberMenu } from "@/components/report-sheet";
+import { Reviews } from "@/components/reviews";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
-import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, payNames, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
-import { dollars, shortDate } from "@/lib/format";
+import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, payNames, photosOf, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
+import { dollars } from "@/lib/format";
 import { clockText, count, dateIn, DAY_KEYS, dayName, lengthText, t, weekday, whenText } from "@/lib/i18n";
-import { bookHref } from "@/lib/links";
+import { bookHref, profileHref } from "@/lib/links";
 import { linkText, safeHref } from "@/lib/profile-fields";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
@@ -35,14 +36,13 @@ export default function ProfilePage() {
   return person ? <MemberPage p={person} /> : <Empty page title={t("This page isn't available")} text={t("The link may be old, or the barber may have closed their page.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
 }
 
-type Tab = "overview" | "services" | "photos" | "rules" | "reviews";
-/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: about and where, services, photos, the rules, and what people say. */
+type Tab = "details" | "services" | "rules" | "reviews";
+/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, the rules, and what people say. All photos have their own page. */
 function BarberPage({ b }: { b: BarberDetail }) {
   const { me, showToast, requireAccount } = useApp();
   const router = useRouter();
   const [menu, setMenu] = useState(false), [tab, setTab] = useState<Tab>("services");
   const [photo, setPhoto] = useState<number | null>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
   const mine = b.id === me.id, live = b.status === "live", city = [b.city, b.state].filter(Boolean).join(", "), address = [b.shopName, b.address, city].filter(Boolean).join(", ");
@@ -53,16 +53,15 @@ function BarberPage({ b }: { b: BarberDetail }) {
   };
   const total = b.services.filter((s) => picked.includes(s.id)), price = total.reduce((n, s) => n + s.priceCents, 0);
   const today = weekday(dateIn(new Date(), b.timezone)), hoursOf = (d: (typeof DAY_KEYS)[number]) => { const h = b.hours[d]; return h ? `${clockText(h.from)} – ${clockText(h.to)}` : t("Closed"); };
-  // Featured photos first, the same order as the card on the Barbers list.
-  const photos = [...b.photos.filter((p) => p.featured), ...b.photos.filter((p) => !p.featured)], open = photo === null ? null : photos[photo];
+  const photos = photosOf(b), open = photo === null ? null : photos[photo];
   const links = (["instagram", "tiktok", "facebook", "website"] as const).map((k) => [k, safeHref(b.links?.[k])] as const).filter(([, h]) => h);
-  const round = "pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-chip";
+  const round = "pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full glass-ctl";
   const hours = openText(b);
   const bookButton = (className: string) => <Link href={bookHref(b, picked.length ? `?s=${picked.join(",")}` : "")} className={`${linkButton.filled} ${className} tabular-nums`}>{picked.length ? t("Book · {price}", { price: dollars(price) }) : t("Book")}</Link>;
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <div className="lg:sticky lg:top-[92px]">{photos.length ? <Gallery photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} onAll={() => { setTab("photos"); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} photoClass="aspect-square" /> : <div className="panel mx-4 p-4 text-subhead text-muted">{t("No photos yet.")}</div>}</div>
+      <div className="lg:sticky lg:top-[92px]">{photos.length ? <Gallery photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} onAll={() => router.push(`${profileHref(b)}/photos`)} photoClass="aspect-square" /> : <div className="panel mx-4 p-4 text-subhead text-muted">{t("No photos yet.")}</div>}</div>
       <div className="min-w-0">
         <header className="px-4 pt-5 lg:pt-0">
           <div className="flex items-center gap-4">
@@ -82,8 +81,8 @@ function BarberPage({ b }: { b: BarberDetail }) {
           </div>
         </header>
 
-        <div ref={tabsRef} className="scroll-mt-4 px-4 pt-5 lg:scroll-mt-[92px]"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "overview", label: t("Overview") }, { value: "services", label: t("Services") }, { value: "photos", label: t("Photos") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
-        <TabPanel id="barber" value="overview" selected={tab}>
+        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "details", label: t("Details") }, { value: "services", label: t("Services") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
+        <TabPanel id="barber" value="details" selected={tab}>
         <Group className="!pt-4">
           {b.bio && <p className="whitespace-pre-line p-4 text-body [overflow-wrap:anywhere]">{b.bio}</p>}
           {b.languages.length > 0 && <Row label={t("Speaks")} detail={b.languages.map((l) => t(l)).join(", ")} />}
@@ -111,20 +110,11 @@ function BarberPage({ b }: { b: BarberDetail }) {
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}
         </TabPanel>
-        <TabPanel id="barber" value="photos" selected={tab}>
-          {photos.length ? <PhotoGrid photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} /> : <p className="px-4 pt-4 text-subhead text-muted">{t("No photos yet.")}</p>}
-        </TabPanel>
         <TabPanel id="barber" value="rules" selected={tab}>
         <Group className="!pt-4" footer={t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} sub={d} />)}</Group>
         </TabPanel>
         <TabPanel id="barber" value="reviews" selected={tab}>
-        {!b.reviewList.length ? <p className="px-4 pt-4 text-subhead text-muted">{t("No reviews yet. Only people who had an appointment can leave one.")}</p> : <>
-          <Group className="!pt-4">{b.reviewList.map((r) => <div key={r.id} className="p-4">
-            <div className="flex items-center justify-between gap-3"><span className="truncate text-headline">{r.author.split(" ")[0]}</span><Stars value={r.rating} /></div>
-            {r.body && <p className="mt-1.5 text-body [overflow-wrap:anywhere]">{r.body}</p>}
-            {r.photoUrl && <img src={r.photoUrl} alt={t("Photo from {name}", { name: r.author.split(" ")[0] })} loading="lazy" className="mt-3 max-h-[280px] rounded-[18px]" />}
-            <p className="mt-1.5 text-footnote text-muted">{t("Verified appointment")} · {shortDate(r.createdAt)}</p></div>)}
-          </Group></>}
+          <Reviews list={b.reviewList} barberId={b.id} />
         </TabPanel>
       </div>
       <Sheet open={Boolean(open)} onClose={() => setPhoto(null)} title={open?.caption || b.name}>{open && <Gallery key={photo} start={photo!} photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} photoClass="aspect-[4/5] max-h-[70dvh]" />}</Sheet>

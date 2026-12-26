@@ -1,11 +1,10 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
-import { CaretLeft, CaretRight, X } from "@/components/icons";
+import { CaretDown, CaretRight, X } from "@/components/icons";
 
 /* ───────── Avatars ───────── */
 // Fallback when there's no photo: a colorful two-hue gradient, unique per id.
@@ -56,63 +55,16 @@ export function Portrait({ person, className, initialsClass }: { person: Who; cl
 
 export function Avatar({ person, size = 44 }: { person: Who; size?: number }) {
   return (
-    <div style={{ width: size, height: size }} className="shrink-0 overflow-hidden rounded-[24%]">
+    <div style={{ width: size, height: size }} className="shrink-0 overflow-hidden rounded-full">
       <Portrait person={person} className="h-full w-full" initialsClass={size > 60 ? "text-[26px]" : size > 40 ? "text-[18px]" : "text-[18px]"} />
     </div>
   );
 }
 
-/* ───────── Navigation bar with iOS large title ───────── */
-export function NavBar({
-  title, large = true, back, right, left, children, transparent, small = false,
-}: {
-  title: string; large?: boolean; back?: string | true; right?: React.ReactNode; left?: React.ReactNode;
-  children?: React.ReactNode; transparent?: boolean; small?: boolean;
-}) {
-  const router = useRouter();
-  const [scrolled, setScrolled] = useState(false);
-  const ref = useRef<HTMLElement | HTMLDivElement>(null);
-
-  useEffect(() => {
-    const scroller = ref.current?.closest(".app-scroll");
-    if (!scroller) return;
-    const on = () => setScrolled(Math.max(scroller.scrollTop, window.scrollY) > (large ? 38 : 4));
-    on();
-    scroller.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("scroll", on, { passive: true });
-    return () => { scroller.removeEventListener("scroll", on); window.removeEventListener("scroll", on); };
-  }, [large]);
-
-  const backBtn = back && (
-    <button type="button"
-      onClick={() => (back === true ? router.back() : router.push(back))}
-      className="glass pressable grid h-11 w-11 place-items-center rounded-full"
-      aria-label={t("Back")}
-    >
-      <CaretLeft className="h-6 w-6" />
-    </button>
-  );
-
-  // Web page style: no small bar titles. An optional row for back and actions, then the page title.
-  void scrolled; void large; void transparent;
-  return (
-    <>
-      {(backBtn || left) && (
-        <div ref={ref as React.RefObject<HTMLDivElement>} className="mb-3 flex h-11 items-center justify-between px-4">
-          <div className="flex items-center">{backBtn || left}</div>
-          <div className="flex items-center justify-end gap-4 text-ink">{right}</div>
-        </div>
-      )}
-      {!(backBtn || left) && right && !title && <div ref={ref as React.RefObject<HTMLDivElement>} className="flex justify-end px-4">{right}</div>}
-      {title && (
-        <div className="flex items-center justify-between gap-4 px-4 pb-2 pt-0.5">
-          {small ? <h2 className="text-title3">{title}</h2> : <h1 className="text-largetitle font-bold">{title}</h1>}
-          {!(backBtn || left) && right && <div className="flex shrink-0 items-center gap-4 text-ink">{right}</div>}
-        </div>
-      )}
-      {children && <div className="px-4 pb-2">{children}</div>}
-    </>
-  );
+/* ───────── A page's name ───────── */
+/** Only for screen readers and search engines: pages show no title. With `right`, its buttons stay at the end of the first row. */
+export function NavBar({ title, right }: { title: string; right?: React.ReactNode }) {
+  return <><h1 className="sr-only">{title}</h1>{right && <div className="flex min-h-11 items-center justify-end gap-4 px-4 pb-2">{right}</div>}</>;
 }
 
 /* ───────── Grouped list (iPhone Settings style) ───────── */
@@ -154,7 +106,7 @@ export function Row({
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="-my-2 -mr-1 grid h-11 w-[70px] shrink-0 place-items-center">
-      <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue" : "bg-[rgba(120,120,128,.36)]")}>
+      <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue shadow-[inset_0_1px_.5px_-.5px_rgba(255,255,255,.5)]" : "glass-ctl")}>
         <span className={clsx("absolute left-0 top-[2px] h-6 w-[38px] rounded-full bg-white shadow-sm transition-transform duration-300 ease-ios", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
       </span>
     </button>
@@ -170,6 +122,19 @@ export function Segmented<T extends string>({ options, value, onChange, label = 
   );
 }
 
+/** A glass pill with what is chosen and an arrow; the device's own menu opens on it. `shown` replaces the option's name on the pill. */
+export function Dropdown<T extends string>({ label, value, options, onPick, shown, disabled, className }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; shown?: string; disabled?: boolean; className?: string }) {
+  return (
+    <label className={clsx("field-box glass-ctl relative inline-flex h-[46px] min-w-0 items-center justify-between gap-3 rounded-full pl-4 pr-3.5 text-body", className)}>
+      <span aria-hidden className="truncate">{shown ?? options.find(([v]) => v === value)?.[1]}</span>
+      <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onPick(e.target.value as T)} className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0">
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <CaretDown className="pointer-events-none h-[18px] w-[18px] shrink-0" />
+    </label>
+  );
+}
+
 /* ───────── Buttons ───────── */
 /** filled: the one main action. tinted: every other one. danger: removes something for good. */
 export function Button({ children, variant = "filled", small, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "filled" | "tinted" | "danger"; small?: boolean }) {
@@ -181,7 +146,7 @@ export function Button({ children, variant = "filled", small, className, ...p }:
         small ? "min-h-[44px] px-4" : "min-h-[50px] px-5",
         // Disabled stays readable: a see-through fill with gray words, never a faded block
         variant === "filled" && "bg-ink text-paper disabled:bg-chip disabled:text-muted",
-        variant === "tinted" && "bg-chip text-ink disabled:text-muted",
+        variant === "tinted" && "glass-ctl text-ink disabled:text-muted",
         variant === "danger" && "bg-danger text-paper disabled:bg-chip disabled:text-muted",
         className,
       )}
@@ -191,7 +156,7 @@ export function Button({ children, variant = "filled", small, className, ...p }:
   );
 }
 /** The same looks for links. */
-export const linkButton = { filled: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-ink px-5 text-body text-paper", tinted: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-chip px-5 text-body text-ink" };
+export const linkButton = { filled: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-ink px-5 text-body text-paper", tinted: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full glass-ctl px-5 text-body text-ink" };
 
 /* ───────── Bottom sheet ───────── */
 // Shared locks preserve the original page styles while nested dialogs are open.

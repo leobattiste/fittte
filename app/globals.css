@@ -6,18 +6,21 @@
 @font-face { font-family: "Vampiro One"; src: url("/fonts/vampiro-one.woff2") format("woff2"); font-display: block; }
 
 /* The same values as the iPhone app (expo/lib/theme.ts there). Page, card and fill, each a little lighter. One
-   light look for everyone, whatever the device is set to. */
+   dark look for everyone, whatever the device is set to. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  color-scheme: light only;
+  color-scheme: dark only;
   --r-card: 26px;
-  --paper: 244 244 244; --card: 255 255 255; --fill: 235 235 235;
-  --ink: 25 25 25; --muted: 101 101 101; --faint: rgba(25,25,25,.34);
-  --line: 226 226 226; --edge: rgba(0,0,0,.14); --chip: rgba(120,120,128,.16);
-  --blue: 31 111 208; --link: 28 98 185; --money: 26 122 66; --alert: 229 72 77; --danger: 180 35 24; --warn: 168 72 10;
-  --glass: rgba(255,255,255,.72); --rim: rgba(255,255,255,.9); --glass-edge: rgba(0,0,0,.1); --glass-shadow: 0 6px 24px rgba(0,0,0,.08);
-  --dim: rgba(0,0,0,.32);
+  --paper: 25 25 25; --card: 32 32 32; --fill: 42 42 42;
+  --ink: 239 239 239; --muted: 162 162 162; --faint: rgba(239,239,239,.36);
+  --line: 51 51 51; --edge: rgba(255,255,255,.08); --chip: rgba(255,255,255,.08);
+  --blue: 37 125 224; --link: 121 169 235; --money: 76 195 138; --alert: 240 96 100; --danger: 255 105 97; --warn: 247 144 9;
+  --glass: rgba(58,58,58,.6); --rim: rgba(255,255,255,.2); --glass-edge: rgba(0,0,0,.35); --glass-shadow: 0 8px 28px rgba(0,0,0,.28);
+  /* The same glass for controls that sit on the page: nothing moves behind them, so there is no blur to draw. */
+  --control: linear-gradient(180deg, rgba(255,255,255,.115), rgba(255,255,255,.07));
+  --control-rim: inset 0 0 0 .5px rgba(255,255,255,.17), inset 0 1px .5px -.5px rgba(255,255,255,.38), inset 0 -1px .5px -.5px rgba(255,255,255,.16), 0 0 0 .5px rgba(0,0,0,.3);
+  --dim: rgba(0,0,0,.55);
 }
 /* Apple's continuous corners, where the browser can draw them. */
 @supports (corner-shape: squircle) {
@@ -58,30 +61,33 @@ body {
   /* An input as wide as what's typed, so a sign beside it ($, @) stays close. */
   .fit { field-sizing: content; min-width: 2ch; }
 
-  /* Glass is only for what floats: header buttons, menus and bars. Never for cards or anything that scrolls with the page. */
+  /* Liquid glass, as in Fellowsheap: everything you press, type in or choose from. `glass` floats over the page and blurs it,
+     `glass-ctl` sits on the page. Never for cards or rows. The one main button is solid. */
+  .glass-ctl { background: var(--control); box-shadow: var(--control-rim); }
   .glass {
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
-    box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1px 1px -0.5px var(--rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
+    box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1px 1px -.5px rgba(255,255,255,.5), inset 0 -1px 1px -.5px rgba(255,255,255,.24), 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
   }
   /* Over photos: see-through, on a 35% dim so white symbols stay readable. */
   .glass-clear { background: rgba(0,0,0,.35); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3); }
 
   /* One line to type in or choose from. */
-  .field { @apply h-[50px] w-full min-w-0 appearance-none rounded-full bg-chip px-4 text-body text-ink outline-none; }
-  /* A menu to choose from shows the up-and-down arrows iPhone uses. */
-  select.field { padding-right: 40px; background-repeat: no-repeat; background-position: right 15px center; background-size: 12px 18px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l4-4 4 4M2 11.5l4 4 4-4'/%3E%3C/svg%3E"); }
-  .field-area { @apply w-full resize-none rounded-[24px] bg-chip px-4 py-3.5 text-body text-ink outline-none; }
-  /* A choice: see-through until it's picked. */
-  .pick { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-chip px-4 text-body text-ink; }
+  .field { @apply glass-ctl h-[50px] w-full min-w-0 appearance-none rounded-full px-4 text-body text-ink outline-none; }
+  /* A menu to choose from ends with an arrow down. */
+  select.field { padding-right: 42px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a2a2a2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") right 16px center / 16px 16px no-repeat, var(--control); }
+  .field-area { @apply glass-ctl w-full resize-none rounded-[24px] px-4 py-3.5 text-body text-ink outline-none; }
+  /* A choice: glass until it's picked. */
+  .pick { @apply glass-ctl inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-body text-ink; }
   .pick-on { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink px-4 text-body text-paper; }
   /* A quiet label, not pressable. */
   .tag { @apply inline-flex min-h-[32px] items-center rounded-full bg-chip px-3 text-subhead text-ink; }
   .note-warn { border-radius: var(--r-card); background: rgb(var(--warn) / .12); padding: 16px; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass { background: rgb(var(--fill)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass, .glass-ctl, .field, .field-area, .pick, .segments { background-color: rgb(var(--fill)); }
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .glass-clear { background: rgba(0,0,0,.8); }
 }
 @media (prefers-contrast: more) {
@@ -129,9 +135,16 @@ body {
     animation: fade-in .25s cubic-bezier(.32,.72,0,1);
   }
 }
+/* The map fills the screen. OpenStreetMap only draws a light one, so its colors are turned around. */
+.map-box { overflow: hidden; background: rgb(var(--fill)) !important; isolation: isolate; }
+.map-box .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(.35) brightness(.92) contrast(.86); }
+/* The barbers on the map, one card each, swiped sideways. */
+.map-cards { display: flex; gap: 10px; overflow-x: auto; padding: 0 16px; scroll-padding: 0 16px; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.map-cards::-webkit-scrollbar { display: none; }
+.map-cards > * { flex: 0 0 min(calc(100% - 44px), 380px); scroll-snap-align: start; }
 /* Map pins: the starting price in a capsule. */
-.map-box { border-radius: var(--r-card); overflow: hidden; background: rgb(var(--fill)); isolation: isolate; }
-.map-box .leaflet-control-attribution { background: rgb(var(--paper) / .8); color: rgb(var(--muted)); }
+.map-box .leaflet-bottom { bottom: calc(var(--safe-bottom) + 112px); }
+.map-box .leaflet-control-attribution { background: rgb(var(--paper) / .7) !important; color: rgb(var(--muted)) !important; border-radius: 8px; margin: 0 16px 0 0 !important; padding: 1px 6px; }
 .map-box .leaflet-control-attribution a { color: inherit; }
 .map-pin { position: absolute; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 999px; background: rgb(var(--card)); color: rgb(var(--ink)); font: 600 15px/20px system-ui; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
 /* Where you are, as Apple draws it. */
@@ -153,9 +166,9 @@ body {
 .text-tab[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
 /* A choice between two or three, side by side: a track with the chosen part raised. */
-.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--chip); }
+.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--control); box-shadow: var(--control-rim); }
 .segment { flex: 1 1 0; min-height: 40px; border-radius: 999px; font-size: 15px; line-height: 20px; color: rgb(var(--ink)); transition: background .2s; }
-.segment[aria-checked="true"] { background: rgb(var(--card)); box-shadow: 0 1px 4px rgba(0,0,0,.14); font-weight: 600; }
+.segment[aria-checked="true"] { background: rgba(255,255,255,.16); font-weight: 600; }
 
 /* Press feedback */
 .pressable { transition: transform .15s cubic-bezier(.23,1,.32,1), opacity .15s; }
@@ -163,7 +176,7 @@ body {
 
 /* No focus rectangles on buttons, sheets or rows. Only fields show a thin edge while typing. */
 :focus, :focus-visible { outline: none; }
-.field:focus, .field-area:focus, .field-box:focus-within { box-shadow: inset 0 0 0 1.5px var(--faint); }
+.field:focus, .field-area:focus, .field-box:focus-within { box-shadow: inset 0 0 0 1px rgba(255,255,255,.42); }
 
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

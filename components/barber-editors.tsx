@@ -10,7 +10,7 @@ import type { Editor } from "@/lib/use-my-barber";
 import { TimeOffSheet } from "./barber-tools";
 import { Camera, CaretLeft, CaretRight, Plus, X } from "./icons";
 import { LocationInput } from "./location";
-import { Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
+import { Dropdown, Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 
 /* The pieces of a barber's page. The application and Dashboard › Setup show the same ones. Each saves when you leave it. */
 
@@ -133,7 +133,7 @@ function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClo
         <div className="flex flex-wrap gap-2">{servicesIn(category).map((n) => <button key={n} type="button" aria-pressed={offerOf(name) === n} onClick={() => setName(t(n))} className={offerOf(name) === n ? "pick-on" : "pick"}>{t(n)}</button>)}</div>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Name, or type your own")}</span><input value={name} onChange={(x) => setName(x.target.value.slice(0, 60))} className="field" /></label>
         <div className="flex gap-2">
-          <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Price")}</span><span className="field-box flex h-[50px] items-center gap-1 rounded-full bg-chip px-4 text-body">$<input value={price} inputMode="decimal" onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="min-w-0 flex-1 bg-transparent outline-none" /></span></label>
+          <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Price")}</span><span className="field-box flex h-[50px] items-center gap-1 rounded-full glass-ctl px-4 text-body">$<input value={price} inputMode="decimal" onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="min-w-0 flex-1 bg-transparent outline-none" /></span></label>
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Length")}</span><select value={minutes} onChange={(x) => setMinutes(Number(x.target.value))} className="field">{(LENGTHS.includes(minutes) ? LENGTHS : [...LENGTHS, minutes].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{lengthText(m)}</option>)}</select></label>
         </div>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Description, optional")}</span><textarea rows={2} value={desc} onChange={(x) => setDesc(x.target.value.slice(0, 300))} className="field-area" /></label>
@@ -158,7 +158,7 @@ const WEEK = [...DAY_KEYS.slice(1), DAY_KEYS[0]];
 export function HoursEditor({ e }: { e: Editor }) {
   const { b, save } = e;
   const set = (hours: Hours) => void save({ hours });
-  const pick = (label: string, v: string, on: (x: string) => void, from = "00:00") => <select aria-label={label} value={v} onChange={(x) => on(x.target.value)} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-chip px-2 text-center text-subhead outline-none">{HALF_HOURS.filter((h) => h >= from).map((h) => <option key={h} value={h}>{h === "24:00" ? t("Midnight") : clockText(h)}</option>)}</select>;
+  const pick = (label: string, v: string, on: (x: string) => void, from = "00:00") => <select aria-label={label} value={v} onChange={(x) => on(x.target.value)} className="h-11 min-w-0 flex-1 appearance-none rounded-full glass-ctl px-2 text-center text-subhead outline-none">{HALF_HOURS.filter((h) => h >= from).map((h) => <option key={h} value={h}>{h === "24:00" ? t("Midnight") : clockText(h)}</option>)}</select>;
   const empty = !Object.keys(b.hours).length;
   return (
     <>
@@ -190,12 +190,12 @@ export function PhotosEditor({ e, min }: { e: Editor; min?: boolean }) {
   /** Featured photos stay together at the front, so a photo only trades places inside its own group. */
   const canSwap = (to: number) => Boolean(chosen && b.photos[to] && Boolean(b.photos[to].featured) === Boolean(chosen.featured));
   const swap = (to: number) => { const ids = b.photos.map((p) => p.id); [ids[at], ids[to]] = [ids[to], ids[at]]; void run(() => orderPhotos(ids)); };
-  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip disabled:text-faint";
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl disabled:text-faint";
   return (
     <div className="px-4 pt-5">
       <p className="px-4 pb-3 text-subhead text-muted">{min && b.photos.length < 3 ? count(3 - b.photos.length, "Add {n} more photo. Only your own work.", "Add {n} more photos. Only your own work.") : t("Only your own work. Ask before you post someone's face.")} {b.photos.length > 0 && t("Tap a photo to describe it, feature it or change the order.")}</p>
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-        <button type="button" disabled={busy > 0} onClick={() => file.current?.click()} className="pressable grid aspect-[4/5] place-items-center rounded-[16px] bg-chip text-center text-subhead"><span className="flex flex-col items-center gap-1"><Plus className="h-6 w-6" />{busy ? t("{n} left", { n: busy }) : t("Add photos")}</span></button>
+        <button type="button" disabled={busy > 0} onClick={() => file.current?.click()} className="pressable grid aspect-[4/5] place-items-center rounded-[16px] glass-ctl text-center text-subhead"><span className="flex flex-col items-center gap-1"><Plus className="h-6 w-6" />{busy ? t("{n} left", { n: busy }) : t("Add photos")}</span></button>
         {b.photos.map((p, i) => <button key={p.id} type="button" onClick={() => setOpen(p.id)} aria-label={[i === 0 ? t("Cover photo") : p.featured ? t("Featured photo") : t("Photo"), p.caption].filter(Boolean).join(", ")} className="pressable relative aspect-[4/5] overflow-hidden rounded-[16px] bg-fill">
           <img src={p.url} alt="" className="h-full w-full object-cover" />{(i === 0 || p.featured) && <span className="glass-clear absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-footnote">{i === 0 ? t("Cover") : t("Featured")}</span>}</button>)}
       </div>
@@ -223,7 +223,7 @@ export function TimeOffEditor({ e }: { e: Editor }) {
 /** A row with a list to choose from. */
 function Choose<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   const list = options.some(([n]) => n === value) ? options : [[value, String(value)] as [T, string], ...options];
-  return <Row label={label} right={<select aria-label={label} value={value} onChange={(x) => onPick((typeof value === "number" ? Number(x.target.value) : x.target.value) as T)} className="max-w-[58%] appearance-none bg-transparent text-right text-body text-muted outline-none" style={{ textAlignLast: "right" }}>{list.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>} />;
+  return <Row label={label} right={<Dropdown label={label} className="-my-1 max-w-[62%]" value={String(value)} onPick={(x) => onPick((typeof value === "number" ? Number(x) : x) as T)} options={list.map(([n, l]) => [String(n), l])} />} />;
 }
 const hoursBefore = (n: number): [number, string] => [n, count(n, "{n} hour before", "{n} hours before")];
 const RULE_HOURS = [2, 6, 12, 24, 48];

@@ -66,7 +66,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         {!barber && upcoming && a.status === "confirmed" && a.place !== "mobile" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
         {!barber && upcoming && a.status === "requested" && a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
         {barber && !started && a.status === "confirmed" && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Move")}</Button>}
-        <button type="button" aria-label={t("More")} onClick={() => setSheet("more")} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip"><Dots className="h-6 w-6" /></button>
+        <button type="button" aria-label={t("More")} onClick={() => setSheet("more")} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl"><Dots className="h-6 w-6" /></button>
       </div>
 
       <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={name} detent="auto">
@@ -145,7 +145,7 @@ export function AfterBooking({ first, moved }: { first: Appointment; moved: bool
   const text = a.status === "requested" ? t("{name} will accept or suggest another time. We'll tell you right away.", { name: a.peer.name }) : a.status === "held" ? t("If you just paid, this updates in a moment. Otherwise we're holding this time until {time}.", { time: timeOf(a.holdUntil!, a.timezone) }) : t("We'll remind you the day before.");
   return (
     <>
-      <div className="px-4"><h1 className="text-largetitle font-bold">{title}</h1><p className="mt-1 text-body text-muted" role="status">{text}</p></div>
+      <div className="px-4"><h1 className="text-title3 font-semibold">{title}</h1><p className="mt-1 text-body text-muted" role="status">{text}</p></div>
       <div className="px-4 pt-5"><AppointmentCard a={a} onChange={() => void check()} /></div>
       {a.status !== "held" && Date.parse(freeUntil(a)) > Date.now() && <p className="px-8 pt-3 text-footnote text-muted">{t("Free to cancel until {when}.", { when: exactWhen(freeUntil(a), a.timezone) })}</p>}
       <div className="flex gap-2 px-4 pt-6">{a.status === "confirmed" && <Button variant="tinted" className="flex-1" onClick={() => saveCalendarFile(a)}>{t("Add to calendar")}</Button>}<Link href="/appointments" className={`${linkButton.filled} flex-1`}>{t("Appointments")}</Link></div>

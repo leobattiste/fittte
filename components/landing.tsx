@@ -54,7 +54,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
             <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[56px]">{t("Your Haitian barber, booked in a minute.")}</h1>
             <p className="mt-4 max-w-[540px] text-[17px] leading-[1.55] text-muted">{t("See real cuts, real prices and the next open time. Pick yours. No calls, no waiting around.")}</p>
             <form className="mt-7 flex max-w-[540px] gap-2" role="search" onSubmit={(e) => { e.preventDefault(); router.push(`/barbers${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`); }}>
-              <label className="field-box flex h-[54px] min-w-0 flex-1 items-center gap-2.5 rounded-full bg-chip px-4"><Search className="h-6 w-6 shrink-0 text-muted" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("City, name or shop")} aria-label={t("City, name or shop")} className="min-w-0 flex-1 bg-transparent text-body outline-none" /></label>
+              <label className="field-box flex h-[54px] min-w-0 flex-1 items-center gap-2.5 rounded-full glass-ctl px-4"><Search className="h-6 w-6 shrink-0 text-muted" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("City, name or shop")} aria-label={t("City, name or shop")} className="min-w-0 flex-1 bg-transparent text-body outline-none" /></label>
               <button type="submit" className="pressable h-[54px] shrink-0 rounded-full bg-ink px-6 text-body text-paper">{t("Find")}</button>
             </form>
             <Link href="/barbers?near=1" className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-body"><MapPin className="h-5 w-5" />{t("Barbers near me")}</Link>
@@ -116,10 +116,10 @@ function HeroPanel() {
   return (
     <figure className="card w-full p-5" aria-label={t("Example of a barber's booking page")}>
       <div aria-hidden>
-        <div className="flex items-center gap-3"><span className="grid h-14 w-14 place-items-center rounded-[24%] bg-ink text-title3 text-paper">JB</span><div><p className="text-headline">Jean Baptiste</p><p className="text-subhead text-muted">Orlando · 4.9 (38)</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid h-14 w-14 place-items-center rounded-full bg-ink text-title3 text-paper">JB</span><div><p className="text-headline">Jean Baptiste</p><p className="text-subhead text-muted">Orlando · 4.9 (38)</p></div></div>
         <div className="hairlines mt-4">{[[t("Haircut"), "$35"], [t("Haircut and beard"), "$45"], [t("Lineup"), "$15"]].map(([l, p], i) => <p key={l} className="flex justify-between py-3 text-body"><span>{l}</span><span className={i ? "text-muted" : "font-semibold"}>{p}</span></p>)}</div>
         <p className="mt-3 text-subhead text-muted">{t("Tomorrow")}</p>
-        <div className="mt-2 grid grid-cols-3 gap-2">{times.map((x, i) => <span key={x} className={`grid h-11 place-items-center rounded-full text-subhead tabular-nums ${i === 1 ? "bg-ink text-paper" : "bg-chip"}`}>{x}</span>)}</div>
+        <div className="mt-2 grid grid-cols-3 gap-2">{times.map((x, i) => <span key={x} className={`grid h-11 place-items-center rounded-full text-subhead tabular-nums ${i === 1 ? "bg-ink text-paper" : "glass-ctl"}`}>{x}</span>)}</div>
         <span className="mt-4 grid h-[50px] place-items-center rounded-full bg-ink text-body text-paper">{t("Book appointment")}</span>
       </div>
       <figcaption className="pt-3 text-center text-footnote text-muted">{t("Example")}</figcaption>

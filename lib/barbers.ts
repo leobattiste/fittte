@@ -1,4 +1,4 @@
-import { addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
+import { count, addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
 import { errText, getSupabase } from "./supabase";
 
 /*
@@ -61,6 +61,14 @@ export interface Barber {
   /** The names of their services. */ offers?: string[]; /** An example page: an admin can try booking it, and nothing is ever charged. */ demo?: boolean;
 }
 export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
+/** Featured photos first, the same order as the card on the Barbers list. */
+export const photosOf = (b: { photos: Photo[] }) => [...b.photos.filter((p) => p.featured), ...b.photos.filter((p) => !p.featured)];
+/** What the Reviews tab can show: everything, one number of stars, or only reviews with a photo. */
+export type ReviewFilter = "all" | "5" | "4" | "3" | "2" | "1" | "photo";
+export const filterReviews = (list: Review[], f: ReviewFilter) => list.filter((r) => f === "all" || (f === "photo" ? Boolean(r.photoUrl) : r.rating === Number(f)));
+/** Only what would find something, each with how many. */
+export const reviewFilters = (list: Review[]): [ReviewFilter, string][] => (["all", "5", "4", "3", "2", "1", "photo"] as const).map((f) => [f, filterReviews(list, f).length] as const).filter(([f, n]) => f === "all" || n > 0)
+  .map(([f, n]) => [f, `${f === "all" ? t("All reviews") : f === "photo" ? t("With photos") : count(Number(f), "{n} star", "{n} stars")} (${n})`]);
 export interface BarberLinks { instagram?: string; tiktok?: string; facebook?: string; website?: string }
 export interface BarberDetail extends Barber { bio: string; links: BarberLinks; directions: string; payMethods: string[]; moveHours: number; lateMin: number; noShow: "keep" | "refund"; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[] }
 

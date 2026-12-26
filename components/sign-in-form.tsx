@@ -136,7 +136,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
 
   if (sent) return (
     <div className="px-4 pt-0.5">
-      <h1 className="text-largetitle font-semibold">{t("Enter your email code")}</h1>
+      <h1 className="text-title3 font-semibold">{t("Enter your email code")}</h1>
       <p className="mt-2 text-body text-muted">{t(sent === "confirm" ? t("We sent a 6-digit code to {email}.") : t("If {email} has an account, a 6-digit code is on its way."), { email: email.trim().toLowerCase() })}</p>
       <form onSubmit={confirmAuthCode} className="mt-5">
         <label className="block text-subhead text-muted">{t("Email code")}<input autoFocus aria-label={t("Email code")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className="field mt-2 tracking-[.3em]" /></label>
@@ -150,8 +150,8 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
 
   return (
     <div className="px-4">
-      <h1 className="pt-0.5 text-largetitle font-bold">{mode === "in" ? t("Welcome back") : t("Create an account")}</h1>
-      {mode === "in" && <p className="mt-1 text-body text-muted">{t("Sign in to your account to continue.")}</p>}
+      <h1 className="sr-only">{mode === "in" ? t("Welcome back") : t("Create an account")}</h1>
+      {mode === "in" && <p className="text-body text-muted">{t("Sign in to your account to continue.")}</p>}
 
       <form className="mt-6 flex flex-col gap-5" onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
         <label className="block">

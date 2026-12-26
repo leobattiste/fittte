@@ -23,12 +23,12 @@ function Appointments() {
   const now = tab ?? (wanted && list ? (["upcoming", "completed", "cancelled"] as const).find((x) => of(x).some((a) => a.id === wanted)) ?? "upcoming" : "upcoming");
   const shown = now === "upcoming" ? of(now).reverse() : of(now);
   useEffect(() => { if (wanted && list) document.getElementById(`a-${wanted}`)?.scrollIntoView({ block: "center" }); }, [wanted, list]);
-  const title = <div className="px-4"><h1 className="text-largetitle font-bold">{t("Appointments")}</h1></div>;
+  const title = <h1 className="sr-only">{t("Appointments")}</h1>;
   if (ready && !signedIn) return <>{title}<Empty title={t("Sign in to see your appointments")} text={t("Everything you book shows up here.")} action={<Button onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>{t("Sign in")}</Button>} /></>;
   return (
     <>
       {title}
-      <div className="mx-4 mt-2"><Tabs id="appointments" label={t("Appointments")} value={now} onChange={setTab} options={[{ value: "upcoming", label: t("Upcoming") }, { value: "completed", label: t("Completed") }, { value: "cancelled", label: t("Cancelled") }]} /></div>
+      <div className="mx-4"><Tabs id="appointments" label={t("Appointments")} value={now} onChange={setTab} options={[{ value: "upcoming", label: t("Upcoming") }, { value: "completed", label: t("Completed") }, { value: "cancelled", label: t("Cancelled") }]} /></div>
       <div role="tabpanel" id={`appointments-panel-${now}`} aria-labelledby={`appointments-tab-${now}`} className="flex flex-col gap-3 pt-3">
         {failed ? <LoadError text={t("We couldn't load your appointments. Check your connection and try again.")} onRetry={() => void load()} />
           : !list ? [0, 1].map((i) => <Skeleton key={i} className="mx-4 h-[170px]" />)

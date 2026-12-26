@@ -12,6 +12,7 @@ type Tab = "barbers" | "drafts" | "appointments" | "reports" | "accounts" | "set
 const STATUS: Record<AdminBarber["status"], string> = { draft: "Draft", live: "Live", paused: "Paused by them", removed: "Taken down" };
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 interface AdminReport {
+  review: boolean;
   id: string; reason: string; details: string | null; status: string; created_at: string;
   subject: { id: string; name: string; username: string | null; suspended?: boolean; admin?: boolean }; reporter: string;
   appointment?: { id: string; services: { name: string }[]; starts_at: string; price_cents: number; status: string; deposit: string } | null;
@@ -55,6 +56,16 @@ export default function Admin() {
     setBusyId(null);
     if (error) return showToast(errText(error));
     showToast(status === "actioned" ? "Marked handled" : "Dismissed");
+    void load();
+  };
+
+  const removeReview = async (id: string) => {
+    if (!sb) return;
+    setBusyId(id);
+    const { error } = await sb.rpc("admin_remove_review", { p_report: id });
+    setBusyId(null);
+    if (error) return showToast(errText(error));
+    showToast("Review deleted");
     void load();
   };
 
@@ -112,6 +123,7 @@ export default function Admin() {
               <div className="mt-3 flex gap-2">
                 <Button variant="tinted" className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "dismissed")}>Dismiss</Button>
                 <Button className="flex-1" disabled={busyId === r.id} onClick={() => resolve(r.id, "actioned")}>Mark handled</Button>
+                {r.review && <Button variant="danger" className="flex-1" disabled={busyId === r.id} onClick={() => void removeReview(r.id)}>Delete review</Button>}
               </div>
               {!r.subject.suspended && !r.subject.admin && r.subject.id !== me.id && <button type="button" onClick={() => setSuspending(r.subject)} className="mt-1 min-h-[44px] text-body text-danger">Suspend {r.subject.name}</button>}
             </article>

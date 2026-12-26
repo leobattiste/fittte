@@ -16,7 +16,7 @@ const nextConfig = {
   },
   // /@username is served by the profile page in app/u/[username]
   async rewrites() {
-    return [{ source: "/@:username", destination: "/u/:username" }];
+    return [{ source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }];
   },
   async redirects() {
     // Links people may still have from fittte.

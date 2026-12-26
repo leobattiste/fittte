@@ -46,19 +46,19 @@ export function TimePicker({ barber, minutes, timezone, value, onChange, moving,
           const free = byDay.has(d), on = d === shown, [, m, n] = d.split("-").map(Number);
           return (
             <button key={d} type="button" disabled={!free} aria-pressed={on} aria-label={`${fullDay(d)}${free ? "" : `, ${t("Fully booked")}`}`} onClick={() => { setDay(d); onChange(null); }}
-              className={clsx("pressable flex h-[76px] w-[62px] shrink-0 flex-col items-center justify-center rounded-[22px]", on ? "bg-ink text-paper" : free ? "bg-card" : "text-faint")}>
+              className={clsx("pressable flex h-[76px] w-[62px] shrink-0 flex-col items-center justify-center rounded-[22px]", on ? "bg-ink text-paper" : free ? "glass-ctl" : "text-faint")}>
               <span className="text-footnote">{d === today ? t("Today") : dayShort(weekday(d))}</span><span className="text-title3 tabular-nums">{n}</span><span className="text-caption">{monthName(m - 1).slice(0, 3)}</span>
             </button>
           );
         })}
-        {days < 56 && <button type="button" onClick={() => setDays(days + STEP)} className="pressable h-[76px] shrink-0 rounded-[22px] bg-card px-4 text-subhead">{t("Later")}</button>}
+        {days < 56 && <button type="button" onClick={() => setDays(days + STEP)} className="pressable h-[76px] shrink-0 rounded-[22px] glass-ctl px-4 text-subhead">{t("Later")}</button>}
       </div>
       {groups.map(([name, list]) => list.length > 0 && (
         <section key={name} className="px-4 pt-5">
           <h3 className="pb-2 text-subhead text-muted">{name}</h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{list.map((iso) => {
             const on = value != null && +new Date(value) === +new Date(iso);
-            return <button key={iso} type="button" aria-pressed={on} onClick={() => onChange(iso)} className={clsx("pressable min-h-[46px] rounded-full text-body tabular-nums", on ? "bg-ink text-paper" : "bg-card")}>{timeOf(iso, timezone)}</button>;
+            return <button key={iso} type="button" aria-pressed={on} onClick={() => onChange(iso)} className={clsx("pressable min-h-[46px] rounded-full text-body tabular-nums", on ? "bg-ink text-paper" : "glass-ctl")}>{timeOf(iso, timezone)}</button>;
           })}</div>
         </section>
       ))}

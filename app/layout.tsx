@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: { default: NAME, template: `%s | ${NAME}` },
   description: "Find and book Haitian barbers.",
   openGraph: { siteName: NAME, type: "website", images: ["/og.png"] },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: NAME },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: NAME },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
@@ -17,9 +17,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  colorScheme: "light",
+  colorScheme: "dark",
   viewportFit: "cover",
-  themeColor: "#F4F4F4",
+  themeColor: "#191919",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -81,7 +81,7 @@ export function LocationInput({ value, onPick, onClear, placeholder = t("City"),
           className="field flex-1" />
         {!address && <button type="button" disabled={busy} aria-label={t("Use my location")} title={t("Use my location")}
           onClick={() => locate().then(pick).catch((e) => onError?.((e as Error).message))}
-          className="pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-chip disabled:opacity-60">
+          className="pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full glass-ctl disabled:opacity-60">
           <MapPin className={clsx("h-5 w-5", busy && "animate-pulse")} />
         </button>}
       </div>

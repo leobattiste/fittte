@@ -30,7 +30,7 @@ function Apply() {
 
   if (!b || !editor) return (
     <>
-      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Join as a barber")}</h1><p className="mt-2 text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
+      <div className="px-4"><h1 className="sr-only">{t("Join as a barber")}</h1><p className="text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
       <Group header={t("How it works")}>
         <Row label={t("1. Build your page")} sub={t("Nine short steps, about 15 minutes. It saves as you go.")} />
         <Row label={t("2. See it before anyone else")} sub={t("Preview your page exactly as clients will see it.")} />
@@ -48,7 +48,7 @@ function Apply() {
     const next = APPLY_STEPS.findIndex((_, i) => left(i).length > 0);
     return (
       <>
-        <div className="px-4"><h1 className="text-largetitle font-bold">{t("Your page")}</h1><p className="mt-1 text-body text-muted">{b.missing.length ? count(b.missing.length, "{n} thing left. It saves as you go.", "{n} things left. It saves as you go.") : t("Everything is in. Publish it when you're ready.")}</p></div>
+        <div className="px-4"><h1 className="sr-only">{t("Your page")}</h1><p className="text-body text-muted">{b.missing.length ? count(b.missing.length, "{n} thing left. It saves as you go.", "{n} things left. It saves as you go.") : t("Everything is in. Publish it when you're ready.")}</p></div>
         <Group>{APPLY_STEPS.map((s, i) => { const n = left(i).map((x) => t(MISSING[x])).join(", "), last = i === all - 1, optional = s.key === "payouts";
           return <Row key={s.key} label={`${i + 1}. ${t(s.title)}`} sub={n || (last ? b.missing.length ? t("After the other steps") : t("Ready") : optional ? b.payouts ? t("Ready") : t("Optional") : t("Done"))} right={!n && !last && (!optional || b.payouts) ? <Check className="h-5 w-5" aria-hidden /> : undefined} onClick={() => go(i + 1)} chevron />; })}</Group>
         <div className="px-4 pt-6"><Button className="w-full" onClick={() => go(next < 0 ? all : next + 1)}>{next < 0 ? t("Review and publish") : t("Continue")}</Button></div>
@@ -58,9 +58,9 @@ function Apply() {
   const s = APPLY_STEPS[step - 1], n = left(step - 1);
   return (
     <>
-      <div className="px-4"><p className="text-subhead text-muted">{t("Step {n} of {all}", { n: step, all })}</p>
+      <div className="px-4"><h1 className="text-subhead"><span className="text-muted">{t("Step {n} of {all}", { n: step, all })} · </span>{t(s.title)}</h1>
         <div className="mt-2 flex gap-1" aria-hidden>{APPLY_STEPS.map((x, i) => <span key={x.key} className={`h-1 flex-1 rounded-full ${i < step ? "bg-ink" : "bg-chip"}`} />)}</div>
-        <h1 className="mt-4 text-largetitle font-bold">{t(s.title)}</h1><p className="mt-1 text-body text-muted">{t(s.about)}</p></div>
+        <p className="mt-4 text-body text-muted">{t(s.about)}</p></div>
       {s.key === "personal" && <PersonalEditor e={editor} />}
       {s.key === "profile" && <ProfileEditor e={editor} />}
       {s.key === "place" && <PlaceEditor e={editor} />}
@@ -141,4 +141,4 @@ function PublishStep({ b, load, go }: { b: MyBarber; load: () => Promise<void>; 
   );
 }
 
-const Done = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => <div className="px-4"><h1 className="text-largetitle font-bold">{title}</h1><p className="mt-2 text-body text-muted" role="status">{text}</p><div className="mt-6 flex flex-wrap gap-2">{children}</div></div>;
+const Done = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) => <div className="px-4"><h1 className="text-title3 font-semibold">{title}</h1><p className="mt-1.5 text-body text-muted" role="status">{text}</p><div className="mt-6 flex flex-wrap gap-2">{children}</div></div>;

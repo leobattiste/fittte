@@ -98,7 +98,7 @@ interface Store extends Data {
   unsendMessage: (threadId: string, msgId: string) => Promise<void>;
   respondThread: (id: string, accept: boolean) => Promise<void>;
   setBlocked: (peerId: string, blocked: boolean) => Promise<boolean>;
-  report: (r: { subjectId: string; reason: string; details?: string; appointmentId?: string }) => Promise<boolean>;
+  report: (r: { subjectId: string; reason: string; details?: string; appointmentId?: string; reviewId?: string }) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
@@ -373,9 +373,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
 
-    report: async ({ subjectId, reason, details, appointmentId }) => {
+    report: async ({ subjectId, reason, details, appointmentId, reviewId }) => {
       if (!requireAccount()) return false;
-      const { error } = await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null, ...(appointmentId ? { appointment_id: appointmentId } : {}) });
+      const { error } = reviewId ? await sb!.rpc("report_review", { p_review: reviewId, p_reason: reason, p_details: details?.trim() ?? "" }) : await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null, ...(appointmentId ? { appointment_id: appointmentId } : {}) });
       if (error) { fail(error); return false; }
       showToast(say("Report sent. Our team will review it."));
       return true;

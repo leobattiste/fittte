@@ -16,8 +16,8 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
-2. **Glass floats, content doesn't.** Glass (`.glass`) is only for header buttons, the menu bar, the desktop navigation, close and back buttons, and the bars you type in at the bottom. Never on cards, rows, fields or ordinary buttons (Apple: no Liquid Glass in the content layer).
-3. **Light only.** One light look for everyone, whatever the device is set to (the owner's rule, December 2026). No dark values, no `prefers-color-scheme`.
+2. **Controls are liquid glass** (the owner's rule, December 2026, from the Fellowsheap app): text boxes, buttons, choices, switches, dropdowns, tabs in a track. `.glass` floats over the page and blurs it (menu bar, back and close, buttons on the map); `.glass-ctl` sits on the page. The one main button on a page is solid `ink`, and so is a chosen answer. Cards, rows and messages are never glass.
+3. **Dark only.** One dark look for everyone, whatever the device is set to (the owner's rule, December 2026). No light values, no `prefers-color-scheme`.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
 6. **Plain words.** Sentence case, active voice. Buttons say what happens ("Book", "Mark complete").
@@ -32,12 +32,12 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 
 | Token | Value | Use |
 |---|---|---|
-| `paper` | #F4F4F4 | The page, sheets |
-| `card` | #FFFFFF | Cards, groups of rows, received messages, placeholders |
-| `fill` | #EBEBEB | Photo placeholders, panels on the homepage |
-| `chip` | gray 16% | Fields, second buttons, choices, tags |
-| `ink` / `muted` / `faint` | #191919 / #656565 / 34% | Words; second lines and hints; chevrons |
-| `line` | #E2E2E2 | Separators between rows |
+| `paper` | #191919 | The page, sheets |
+| `card` | #202020 | Cards, groups of rows, received messages, placeholders |
+| `fill` | #2A2A2A | Photo placeholders |
+| `chip` | white 8% | Quiet tags, the page you're on in the menu bar. Controls use `.glass-ctl` |
+| `ink` / `muted` / `faint` | #EFEFEF / #A2A2A2 / 36% | Words and the main button; second lines and hints; chevrons |
+| `line` | #333333 | Separators between rows |
 | `blue`, `money`, `alert`, `danger`, `warn` | | Only for the meanings above |
 
 `text-paper` is the word color on `bg-ink`.
@@ -48,7 +48,7 @@ The system font: SF Pro on Apple devices, the device's own font elsewhere (SF ca
 
 | Class | Size / line | Use |
 |---|---|---|
-| `text-largetitle` | 34/41 semibold | Page titles |
+| `text-largetitle` | 34/41 semibold | Not used: pages have no titles |
 | `text-title1`, `title2`, `title3` | 28/34, 22/28, 20/25 | Big numbers, names, empty states |
 | `text-headline` | 17/22 semibold | Names and titles inside cards, sheet titles |
 | `text-body` | 17/22 | Default text, rows, buttons, fields |
@@ -75,7 +75,7 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 
 **Phones and tablets (under 1024px):** the app column, 430px wide (760px from 768px). Phone layouts must not change when desktop work is done.
 
-**No header with the name.** Phones: the main pages start with their title; every other page has only a round back button (`components/back.tsx`) at the top left that scrolls away with the page: nothing is pinned at the top. A conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
+**No header with the name.** Phones: pages show no title (the `h1` is `sr-only`, for screen readers and search): the main pages start with their search box, tabs or content, and every other page has only a round back button (`components/back.tsx`) at the top left that scrolls away with the page: nothing is pinned at the top. A conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
 
 **Menu bar (phones and tablets):** a floating glass capsule with symbols only, the same as the iPhone app: Barbers (a group of people), Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
 
@@ -128,6 +128,12 @@ Status is always in words. Unread is a blue dot with a label for screen readers.
 ### Notes that need attention
 `.note-warn`: an orange tint, no outline. A paused page, what to change in an application, message warnings.
 
+### Dropdown (`Dropdown` in `components/ui.tsx`)
+A glass pill with what is chosen and an arrow down; the device's own menu opens on it. Used for sorting, the reviews filter ("All reviews (12)", only answers that would find something) and settings in a row.
+
+### Reviews (`components/reviews.tsx`)
+The filter, then each review with Report at its end. Reports go to Admin, where "Delete review" takes it down.
+
 ### Over photos
 `.glass-clear`: see-through on a 35% dim, white symbols.
 
@@ -155,7 +161,7 @@ When a person has no photo, `toneOf(id)` in `components/ui.tsx` picks one of 14 
 ### Photos
 - Photos sit on `fill` until they load.
 - A barber's cuts are 4:5 in a 3-column grid; the first or chosen one is the cover, 4:3 on the card. Tapping one opens it large.
-- Profile photos are a square with 24% corners (`Avatar`), straight.
+- Profile photos are circles (`Avatar`).
 
 ---
 
@@ -183,8 +189,8 @@ Rules:
 
 | Page | Notes |
 |---|---|
-| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and List or Map on the right; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small square photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
-| Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens the Photos tab. Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Five tabs in this order, open on Services: Overview (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
+| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and Map on the right. The map fills the screen (`/barbers?view=map`): Back, Filters and "Use my location" float on it, and every barber has a small card at the bottom to swipe through; a card and its pin choose each other; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small square photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
+| Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens every photo on its own page (`/@username/photos`). Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Four tabs in this order, open on Services: Details (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
 | Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |

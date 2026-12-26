@@ -76,7 +76,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className={clsx("relative z-40 lg:sticky lg:top-0 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
         <div className="header-fade hidden lg:block" aria-hidden />
         <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4">
-          <div>{!root && !chat && <BackButton home={PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
+          <div>{!root && !chat && <BackButton home={path.match(/^(\/(?:@|u\/)[^/]+)\/photos$/)?.[1] ?? PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
           <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>
             {tabs.map(({ href, label, Icon, n }) => {
               const on = path === href || path.startsWith(href + "/");

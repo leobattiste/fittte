@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { NavBar } from "@/components/ui";
 
 // DRAFT. Have a Florida lawyer review these before launch. English only, so there is one version that counts.
 const DOCS: Record<string, { title: string; body: [string, string][] }> = {
@@ -73,7 +72,7 @@ export default async function Legal({ params }: { params: Promise<{ doc: string 
     // Desktop: the text column keeps a reading width; a contents list stays in view on the right
     <div className="lg:!max-w-none lg:grid lg:grid-cols-[minmax(0,680px)_240px] lg:items-start lg:gap-x-16">
       <div className="min-w-0">
-        <NavBar title={d.title} />
+        <h1 className="px-4 text-title3 font-semibold">{d.title}</h1>
         <article className="space-y-5 px-4 pb-10 pt-2">
           {d.body.map(([h, p]) => (
             <section key={h} id={slug(h)} className="scroll-mt-6">

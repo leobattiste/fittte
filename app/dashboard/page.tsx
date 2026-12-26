@@ -38,8 +38,8 @@ function Dashboard() {
   const waiting = (list ?? []).filter((a) => a.status === "requested" && isUpcoming(a)).length;
   return (
     <>
-      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Dashboard")}</h1></div>
-      <div className="mx-4 mt-2"><Tabs id="dash" label={t("Dashboard")} value={tab} onChange={setTab} options={[{ value: "today", label: waiting ? `${t("Today")} (${waiting})` : t("Today") }, { value: "calendar", label: t("Calendar") }, { value: "setup", label: t("Setup") }, { value: "earnings", label: t("Earnings") }]} /></div>
+      <h1 className="sr-only">{t("Dashboard")}</h1>
+      <div className="mx-4"><Tabs id="dash" label={t("Dashboard")} value={tab} onChange={setTab} options={[{ value: "today", label: waiting ? `${t("Today")} (${waiting})` : t("Today") }, { value: "calendar", label: t("Calendar") }, { value: "setup", label: t("Setup") }, { value: "earnings", label: t("Earnings") }]} /></div>
       <div role="tabpanel" id={`dash-panel-${tab}`} aria-labelledby={`dash-tab-${tab}`}>
         {tab !== "setup" && listFailed ? <LoadError text={t("We couldn't load your appointments. Check your connection and try again.")} onRetry={() => void loadList()} />
           : tab !== "setup" && !list ? <Skeleton className="mx-4 mt-4 h-[300px]" />
@@ -83,7 +83,7 @@ function Calendar({ b, list, onOpen, onWalkIn, onBlock }: { b: MyBarber; list: A
   const [view, setView] = useState<"day" | "week">("day"), [day, setDay] = useState(today);
   const step = view === "day" ? 1 : 7, days = Array.from({ length: 7 }, (_, i) => addDays(day, i));
   const on = (d: string) => list.filter((a) => dateIn(a.startsAt, b.timezone) === d && (isUpcoming(a) || ["confirmed", "completed", "no_show"].includes(a.status))).sort((x, y) => +new Date(x.startsAt) - +new Date(y.startsAt));
-  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip";
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl";
   return (
     <div className="px-4 pt-4">
       <div className="flex items-center gap-2">
@@ -133,7 +133,7 @@ function Earnings({ b, list }: { b: MyBarber; list: Appointment[] }) {
   const key = `${y}-${String(m + 1).padStart(2, "0")}`, its = list.filter((a) => dateIn(a.startsAt, b.timezone).startsWith(key));
   const done = its.filter((a) => a.status === "completed"), sum = (l: Appointment[], f: (a: Appointment) => number) => l.reduce((n, a) => n + f(a), 0);
   const kept = its.filter((a) => ["paid", "kept"].includes(a.deposit)), returned = its.filter((a) => ["refund_due", "refunded"].includes(a.deposit)), money = its.filter((a) => ["paid", "kept", "refund_due", "refunded"].includes(a.deposit));
-  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip disabled:text-faint";
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl disabled:text-faint";
   return (
     <div>
       <div className="flex items-center gap-2 px-4 pt-4"><button type="button" aria-label={t("Earlier")} onClick={() => setBack(back + 1)} className={round}><CaretLeft className="h-5 w-5" /></button><p className="flex-1 text-center text-headline first-letter:uppercase">{monthName(m)} {y}</p><button type="button" aria-label={t("Later")} disabled={!back} onClick={() => setBack(back - 1)} className={round}><CaretRight className="h-5 w-5" /></button></div>
