@@ -42,7 +42,7 @@ function Barbers() {
   const nearMe = useCallback(() => void find(true), [find]);
   const anywhere = () => setF((x) => ({ ...x, sort: "recommended" }));
   // Distances for everyone who allows it. Quiet when it doesn't work out: they didn't ask for it.
-  useEffect(() => { if (params.get("near") !== "1") void mayLocate().then((ok) => (ok ? locate().then(setNear) : undefined)).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (params.get("near") !== "1") void mayLocate().then((ok) => (ok ? locate(true).then(setNear) : undefined)).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (params.get("near") === "1") { router.replace("/barbers"); nearMe(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (list ? findBarbers(list, f) : null), [list, f]);

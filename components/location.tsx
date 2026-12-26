@@ -17,19 +17,19 @@ const position = (exact = false) => new Promise<GeolocationPosition>((resolve, r
   if (e.code === e.PERMISSION_DENIED || exact) reject(e); else position(true).then(resolve, reject);
 }, { enableHighAccuracy: exact, timeout: exact ? 20000 : 8000, maximumAge: 300000 }));
 
-/** Asks the browser for the current position, then turns it into a city. The browser asks the person the first time. */
+/** Asks the browser for the current position, then turns it into a city. The browser asks the person the first time. `quiet` leaves `busy` alone, so a question nobody answers holds nothing up. */
 export function useMyLocation() {
   const [busy, setBusy] = useState(false);
-  const locate = useCallback(async (): Promise<Place> => {
+  const locate = useCallback(async (quiet = false): Promise<Place> => {
     if (!("geolocation" in navigator)) throw new Error(t("Your browser can't share your location. Type a city instead."));
-    setBusy(true);
+    if (!quiet) setBusy(true);
     try {
       const { latitude: lat, longitude: lng } = (await position()).coords;
       const [p] = await lookup(`lat=${lat}&lng=${lng}`).catch(() => [] as Place[]);
       return p ? { ...p, label: [p.city, p.state].filter(Boolean).join(", ") || p.label, lat, lng } : { label: t("your location"), city: null, state: null, lat, lng };
     } catch (e) {
       throw new Error((e as GeolocationPositionError).code === 1 ? t("Location is off for this site. Allow it in your browser settings, or type a city.") : t("Couldn't get your location. Type a city instead."));
-    } finally { setBusy(false); }
+    } finally { if (!quiet) setBusy(false); }
   }, []);
   return { locate, busy };
 }
