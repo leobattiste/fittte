@@ -5,14 +5,14 @@ import { addDays, clock, dayLabel, exactWhen, lengthText, moment, parts, timeOf,
 
 const NY = "America/New_York";
 test("times are shown on the shop's clock, also when daylight saving changes", () => {
-  assert.equal(timeOf("2026-12-26T15:00:00Z", NY), "10:00 AM"); assert.equal(timeOf("2026-07-04T14:00:00Z", NY), "10:00 AM");
+  assert.equal(timeOf("2026-12-26T15:00:00Z", NY), "10:00\u00a0AM"); assert.equal(timeOf("2026-07-04T14:00:00Z", NY), "10:00\u00a0AM");
   assert.equal(moment("2026-03-08", "09:00", NY).toISOString(), "2026-03-08T13:00:00.000Z"); assert.equal(moment("2026-03-07", "09:00", NY).toISOString(), "2026-03-07T14:00:00.000Z"); assert.equal(moment("2026-11-01", "00:00", NY).toISOString(), "2026-11-01T04:00:00.000Z");
   assert.equal(parts("2026-12-26T05:00:00Z", NY).h, 0); assert.equal(weekday("2026-12-26"), "sat"); assert.equal(addDays("2026-12-31", 1), "2027-01-01");
 });
 test("dates read right in all three languages", () => {
   const at = "2026-12-26T19:30:00Z";
-  assert.equal(exactWhen(at, NY, "en"), "Saturday, December 26 at 2:30 PM"); assert.match(exactWhen(at, NY, "ht"), /Samdi 26 desanm/); assert.match(exactWhen(at, NY, "fr"), /Samedi 26 décembre.*14 h 30/);
-  assert.equal(clock(0, 0, "en"), "12:00 AM"); assert.equal(clock(12, 5, "en"), "12:05 PM"); assert.equal(lengthText(75, "en"), "1 h 15 min"); assert.equal(dayLabel(parts(Date.now(), NY).date, NY, "en"), "Today");
+  assert.equal(exactWhen(at, NY, "en"), "Saturday, December 26 at 2:30\u00a0PM"); assert.match(exactWhen(at, NY, "ht"), /Samdi 26 desanm/); assert.match(exactWhen(at, NY, "fr"), /Samedi 26 décembre.*14\u00a0h\u00a030/);
+  assert.equal(clock(0, 0, "en"), "12:00\u00a0AM"); assert.equal(clock(12, 5, "en"), "12:05\u00a0PM"); assert.equal(lengthText(75, "en"), "1 h 15 min"); assert.equal(dayLabel(parts(Date.now(), NY).date, NY, "en"), "Today");
 });
 test("fills blanks, and shows English when a translation is missing", () => { assert.equal(translate("ht", "zz {n} zz", { n: 3 }), "zz 3 zz"); });
 const barber = (o: Partial<Barber>): Barber => ({ id: "1", name: "Jean Baptiste", username: "jb", avatarUrl: null, coverUrl: null, status: "live", shopName: "Kay Coiffure", address: null, city: "Orlando", state: "FL", lat: null, lng: null, timezone: NY, years: 1, languages: ["Haitian Creole"], instant: true, cancelHours: 24, fromCents: 3000, categories: ["haircuts"], rating: null, reviews: 0, miles: null, next: null, saved: false, ...o });

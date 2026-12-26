@@ -7,7 +7,7 @@ const body = (e: string) => `${e}|Haircut|a1|2026-12-26T15:00:00Z|America/New_Yo
 
 test("appointment emails say what, who and when on the shop's clock, and open the right page", () => {
   const booked = composeNotificationEmail({ ...base, body: body("booked") })!;
-  assert.equal(booked.subject, "Jean booked you"); assert.match(booked.text, /Haircut, Saturday, December 26 at 10:00 AM/); assert.match(booked.link, /\/dashboard\?a=a1$/);
+  assert.equal(booked.subject, "Jean booked you"); assert.match(booked.text, /Haircut, Saturday, December 26 at 10:00\u00a0AM/); assert.match(booked.link, /\/dashboard\?a=a1$/);
   const conf = composeNotificationEmail({ ...base, body: body("confirmed") })!;
   assert.match(conf.text, /\$10 deposit is paid/); assert.match(conf.link, /\/appointments\?a=a1$/);
   assert.equal(composeNotificationEmail({ ...base, body: "weird|x|y" }), null);

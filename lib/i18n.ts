@@ -67,8 +67,9 @@ export function moment(date: string, time: string, tz: string): Date {
 }
 
 export function clock(h: number, min: number, l: Lang = current) {
-  if (l === "fr") return `${h} h${min ? ` ${String(min).padStart(2, "0")}` : ""}`;
-  return `${h % 12 || 12}:${String(min).padStart(2, "0")} ${h % 24 < 12 ? "AM" : "PM"}`;
+  // The spaces don't break, so "PM" never lands on a line by itself.
+  if (l === "fr") return `${h}\u00a0h${min ? `\u00a0${String(min).padStart(2, "0")}` : ""}`;
+  return `${h % 12 || 12}:${String(min).padStart(2, "0")}\u00a0${h % 24 < 12 ? "AM" : "PM"}`;
 }
 export const timeOf = (iso: string | number | Date, tz: string, l: Lang = current) => { const p = parts(iso, tz); return clock(p.h, p.min, l); };
 /** "09:00" as people say it. */

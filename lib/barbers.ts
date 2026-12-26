@@ -124,7 +124,7 @@ export function statusText(a: Appointment, now = Date.now()): string {
 export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "priceCents" | "status">, money: (c: number) => string): string | null {
   const v = { amount: money(a.depositCents), rest: money(a.priceCents - a.depositCents) };
   switch (a.deposit) {
-    case "due": return t("{amount} deposit due", v);
+    case "due": return a.status === "held" ? t("{amount} deposit due", v) : null;
     case "paid": return a.priceCents === a.depositCents ? t("{amount} paid", v) : t("{amount} deposit paid, {rest} at the shop", v);
     case "refund_due": return t("{amount} deposit is being refunded", v);
     case "refunded": return t("{amount} deposit refunded", v);

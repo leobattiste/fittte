@@ -29,6 +29,8 @@ export function AboutEditor({ e, legal }: { e: Editor; /** The application also 
   const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false);
   const set = async (p: Parameters<typeof updateProfile>[0]) => { if (await updateProfile(p)) await e.reload(); };
   const locked = !["draft", "submitted", "changes"].includes(b.status);
+  const [speaks, setSpeaks] = useState(me.languages); // shows right away, so two quick taps count as two
+  useEffect(() => { setSpeaks(me.languages); }, [me.languages.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={box}>
       <div className="flex items-center gap-4">
@@ -39,7 +41,7 @@ export function AboutEditor({ e, legal }: { e: Editor; /** The application also 
       <Save label={t("Name clients see")} value={me.name} max={60} placeholder="Wolf Cuts" onSave={(name) => (name.trim() ? set({ name }) : showToast(t("Add your name")))} />
       <Save label={t("Username")} value={me.username ?? ""} max={20} clean={(v) => v.toLowerCase().replace(/[^a-z0-9_]/g, "")} hint={t("Your booking link: haitianbarbers.com/@{name}", { name: me.username || t("username") })} onSave={(username) => (/^[a-z0-9_]{3,20}$/.test(username) && !RESERVED_USERNAMES.has(username) ? set({ username }) : showToast(t("Usernames are 3 to 20 letters, numbers or _")))} />
       <Save label={t("About you")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
-      <Picks label={t("Languages you speak")} options={LANGUAGES.map((l) => [l, t(l)])} value={me.languages} onChange={(languages) => void set({ languages })} />
+      <Picks label={t("Languages you speak")} options={LANGUAGES.map((l) => [l, t(l)])} value={speaks} onChange={(languages) => { setSpeaks(languages); void set({ languages }); }} />
       <Save label={t("Years cutting, optional")} type="text" inputMode="numeric" max={2} clean={(v) => v.replace(/\D/g, "")} value={b.years == null ? "" : String(b.years)} onSave={(v) => save({ years: v === "" ? "" : Math.min(Number(v), 70) })} />
       <Save label={t("Instagram, optional")} value={me.links.instagram ?? ""} max={200} placeholder="instagram.com/you" onSave={(instagram) => set({ links: { ...me.links, instagram: instagram.trim().startsWith("@") ? `instagram.com/${instagram.trim().slice(1)}` : instagram } })} />
       {legal && <>
@@ -66,7 +68,7 @@ export function ShopEditor({ e }: { e: Editor }) {
       const r = await fetch(`/api/geo?kind=address&q=${encodeURIComponent([street, city, state].filter(Boolean).join(", "))}`).then((x) => x.json()).catch(() => null) as { places?: Place[] } | null;
       const hit = r?.places?.find((x) => x.street && x.city?.toLowerCase() === city.toLowerCase()); if (hit) at = { lat: hit.lat, lng: hit.lng };
     }
-    await save({ address: street, ...(p ? { city: p.city, state: p.state } : {}), ...(at ?? {}) });
+    await save({ address: street, ...(p ? { city: p.city, state: p.state } : {}), ...(p?.state && !b.licenseState && !locked ? { licenseState: p.state } : {}), ...(at ?? {}) });
   };
   return (
     <div className={box}>
