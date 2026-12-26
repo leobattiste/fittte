@@ -17,16 +17,11 @@ import { Button, Skeleton } from "./ui";
 const destinations = { notification_banner: ConnectNotificationBanner, account_management: ConnectAccountManagement, payouts: ConnectPayouts, payments: ConnectPayments, balances: ConnectBalances, documents: ConnectDocuments };
 
 type Props = { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
-/** Stripe's forms in the site's colors, light or dark like the device. */
-const payoutLook = () => {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return { overlays: "dialog" as const, variables: {
-    ...(dark
-      ? { colorPrimary: "#EFEFEF", buttonPrimaryColorText: "#191919", colorBackground: "#202020", colorText: "#EFEFEF", colorSecondaryText: "#9F9F9F", colorBorder: "#333333", colorDanger: "#FF6961", offsetBackgroundColor: "#2A2A2A", formBackgroundColor: "#2A2A2A", buttonSecondaryColorBackground: "#2A2A2A", buttonSecondaryColorText: "#EFEFEF", actionPrimaryColorText: "#79A9EB" }
-      : { colorPrimary: "#191919", colorBackground: "#FFFFFF", colorText: "#191919", colorSecondaryText: "#656565", colorBorder: "#E2E2E2", colorDanger: "#B42318" }),
-    borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "16px", fontFamily: "-apple-system, system-ui, sans-serif", fontSizeBase: "16px",
-  } };
-};
+/** Stripe's forms in the site's colors. */
+const PAYOUT_LOOK = { overlays: "dialog" as const, variables: {
+  colorPrimary: "#191919", colorBackground: "#FFFFFF", colorText: "#191919", colorSecondaryText: "#656565", colorBorder: "#E2E2E2", colorDanger: "#B42318",
+  borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "16px", fontFamily: "-apple-system, system-ui, sans-serif", fontSizeBase: "16px",
+} };
 
 export function StripePayouts({ userId, onboarding, onExit, destination }: Props) {
   const [challenge, setChallenge] = useState(false);
@@ -93,16 +88,13 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: Props
             throw e;
           }
         },
-        appearance: payoutLook(),
+        appearance: PAYOUT_LOOK,
       });
       setInstance(current);
     }).catch((e) => {
       if (!canceled) setError(e instanceof Error ? e.message : t("We couldn't load the secure payout tools."));
     });
-    const mode = window.matchMedia("(prefers-color-scheme: dark)");
-    const restyle = () => current?.update({ appearance: payoutLook() });
-    mode.addEventListener("change", restyle);
-    return () => { canceled = true; mode.removeEventListener("change", restyle); controller.abort(); if (current) void current.logout().catch(() => {}); };
+    return () => { canceled = true; controller.abort(); if (current) void current.logout().catch(() => {}); };
   }, [userId, attempt, onboarding, destination]);
 
   const loadError = ({ error }: { error: { type: string } }) => {

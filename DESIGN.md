@@ -16,29 +16,29 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
-2. **Glass floats, content doesn't.** Glass (`.glass`) is only for header buttons, the desktop navigation, menus, close and back buttons, and the bars you type in at the bottom. Never on cards, rows, fields or ordinary buttons (Apple: no Liquid Glass in the content layer).
-3. **Follow the device.** Light and dark both work and follow the system setting. No theme switch of our own (Apple: avoid an app-specific appearance setting).
+2. **Glass floats, content doesn't.** Glass (`.glass`) is only for header buttons, the menu bar, the desktop navigation, close and back buttons, and the bars you type in at the bottom. Never on cards, rows, fields or ordinary buttons (Apple: no Liquid Glass in the content layer).
+3. **Light only.** One light look for everyone, whatever the device is set to (the owner's rule, December 2026). No dark values, no `prefers-color-scheme`.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
 6. **Plain words.** Sentence case, active voice. Buttons say what happens ("Book", "Mark complete").
 7. **Calm motion.** 150–400ms, ease-out, one moment at a time, off with reduced motion.
-8. **Signed-out people never see private features** (Settings, Notifications, Messages, Appointments, Dashboard, Report and Block).
+8. **Signed-out people never see private features** (Notifications, Dashboard, Report and Block). Appointments, Messages and Profile open and say what's there once you sign in.
 
 ---
 
 ## 2. Tokens
 
-Values are in `app/globals.css` (light and dark), names in `tailwind.config.ts`. Never write a hex color in a page.
+Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a hex color in a page.
 
-| Token | Dark | Light | Use |
-|---|---|---|---|
-| `paper` | #191919 | #F4F4F4 | The page, sheets |
-| `card` | #202020 | #FFFFFF | Cards, groups of rows, received messages, placeholders |
-| `fill` | #2A2A2A | #EBEBEB | Photo placeholders, panels on the homepage |
-| `chip` | white 8% | gray 16% | Fields, second buttons, choices, tags |
-| `ink` / `muted` / `faint` | #EFEFEF / #9F9F9F / 36% | #191919 / #656565 / 34% | Words; second lines and hints; chevrons |
-| `line` | #333333 | #E2E2E2 | Separators between rows |
-| `blue`, `money`, `alert`, `danger`, `warn` | | | Only for the meanings above |
+| Token | Value | Use |
+|---|---|---|
+| `paper` | #F4F4F4 | The page, sheets |
+| `card` | #FFFFFF | Cards, groups of rows, received messages, placeholders |
+| `fill` | #EBEBEB | Photo placeholders, panels on the homepage |
+| `chip` | gray 16% | Fields, second buttons, choices, tags |
+| `ink` / `muted` / `faint` | #191919 / #656565 / 34% | Words; second lines and hints; chevrons |
+| `line` | #E2E2E2 | Separators between rows |
+| `blue`, `money`, `alert`, `danger`, `warn` | | Only for the meanings above |
 
 `text-paper` is the word color on `bg-ink`.
 
@@ -75,7 +75,9 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 
 **Phones and tablets (under 1024px):** the app column, 430px wide (760px from 768px). Phone layouts must not change when desktop work is done.
 
-**Header:** floats over the page, which fades under it. Phones: round menu button left, logo in the middle, notifications and profile in one capsule on the right (or Sign in). Desktop: logo left, the pages in a glass capsule in the middle, the capsule and the menu button on the right.
+**Header:** floats over the page, which fades under it. Phones: a round back button left (none on the four main pages), logo in the middle, notifications on the right (or Sign in). Desktop: back button and logo left, the pages in a glass capsule in the middle, notifications and Profile on the right.
+
+**Menu bar (phones and tablets):** the iPhone app's floating glass capsule with symbols only: Barbers, Appointments (Dashboard for a barber), Messages, Profile. The page you're on sits on a soft pill; unread messages show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: a barber's page, booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
 
 **Desktop (1024px+):** content in one of these widths. Shell picks the width from the route (`pageWidth()` in `components/shell.tsx`; the classes are in `globals.css`).
 
@@ -92,7 +94,7 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 - Legal pages on desktop: a Contents list in a 240px column on the right that stays in view.
 - Never stretch a control or text block to the full window. If something looks too wide, it belongs in a grid or a narrower width.
 - When one block of content has to sit in a different place on phones and desktop, render it twice: once with `lg:hidden` where it goes on phones, once with `hidden lg:block` where it goes on desktop. Both copies come from one shared JSX variable.
-- Sheets: bottom sheets on phones, centered 500px dialogs on desktop. The menu (`Sheet menu`) is a glass menu that opens from its button on both.
+- Sheets: bottom sheets on phones, centered 500px dialogs on desktop. 
 
 ---
 
@@ -130,10 +132,10 @@ Status is always in words. Unread is a blue dot with a label for screen readers.
 `.glass-clear`: see-through on a 35% dim, white symbols.
 
 ### Stripe
-Payout forms take the site's colors in both looks (`payoutLook` in `components/stripe-payouts.tsx`). Checkout is always drawn white by Stripe, so it sits on its own white card.
+Payout forms take the site's colors (`PAYOUT_LOOK` in `components/stripe-payouts.tsx`). Checkout is always drawn white by Stripe, so it sits on its own white card.
 
 ### Empty states (`Empty`)
-Left-aligned title, one line of text, an optional second button. No icons.
+Left-aligned title, one line of text, an optional second button. Never an icon, never centered. When nothing matches a search, say to change the filters; never use an empty list to sell something, like joining as a barber.
 
 ### Loading (`Skeleton`)
 Card-colored blocks with a soft pulse, shaped like what they replace. Never "Loading…" on its own.
@@ -178,15 +180,15 @@ Rules:
 
 | Page | Notes |
 |---|---|
-| Barbers (`/barbers`) | Search (city, name or shop), Near me, Filters (sort, open today, service, language, starting price), service choices to scroll, List or Map. A card shows the cover photo, name, rating, shop, next open time and lowest price. |
-| Barber (`/@username`) | Photo, name, shop, rating; next opening; Book, Message, Save, ···. Featured photos in a strip, then specialties. Tabs Services (tap to pick, then "Pick a time"), Cuts, Reviews, About (place, hours, languages, ways to pay, booking rules). Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
+| Barbers (`/barbers`) | Search (city, name or shop), Near me, Filters (sort, open today, service, language, starting price), service choices to scroll, List or Map. A card, from the top: the barber's photos to swipe through (`Gallery`, up to eight), photo and name, stars with reviews and the place, then next open time and lowest price. |
+| Barber (`/@username`) | One page, no tabs, most important first: all photos to swipe through, name, stars, years and place; Message, Save, Share, ···; specialties; Services (tap to pick); Reviews (three, then "See all"); Where and when (today's hours, then "All hours"); About; Booking rules. A bar at the bottom always has the price, the next opening and Book ("Pick a time" once something is picked). On a desktop the photos stay in view on the left. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
 | Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |
 | Application (`/apply`) | Nine steps that save as you go: personal information, professional profile, where you work, portfolio, services, availability, booking preferences, payouts (optional), review and publish. A thin bar shows the step. The last step previews the page, lists what was entered, asks for both confirmations and takes the $50; the page is live right after. |
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
 | Messages, Notifications | Inbox / Requests. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit. |
-| Settings (`/profile`) | Profile, saved barbers, language, notifications, blocked people, help, legal, sign out, delete account. |
+| Profile (`/profile`) | You, then Saved barbers and "Join as a barber" (a barber sees Your barber page instead), Settings (Notifications, Messages and blocked people, Language), Account (email, password), Help and legal, and last Sign out and Delete account. Every notification switch is inside Notifications. Signed out: sign in, Join as a barber, language, help and legal. |
 | Admin (`/admin`) | English only. Barbers (take down, put back, waive the fee), Drafts, Appointments, Reports, Accounts, Settings. |
 
 ---
@@ -213,7 +215,7 @@ English, Haitian Creole and French. The English sentence is the key: `t("Pick a 
 - No focus rectangles or outlines anywhere (the owner's rule). A field shows a thin edge while you type in it.
 - Sheets trap focus and restore it on close.
 - Tap targets are at least 44px.
-- Text contrast is at least 4.5:1 in both looks. Reduce Transparency turns glass solid; Increase Contrast strengthens lines and gray text.
+- Text contrast is at least 4.5:1. Reduce Transparency turns glass solid; Increase Contrast strengthens lines and gray text.
 - Color is never the only signal (status pills have words, unread dots have `aria-label="Unread"`).
 - Images have `alt` text; decorative ones use `alt=""`.
 
@@ -223,7 +225,7 @@ English, Haitian Creole and French. The English sentence is the key: `t("Pick a 
 
 1. Uses the tokens above (no new grays, no new accent colors).
 2. Uses shared components (`Button`, `Sheet`, `Empty`, `Skeleton`, `Group`, `Row`, `Avatar`).
-3. Works at 320px, 390px and 1440px wide, in light and dark.
+3. Works at 320px, 390px and 1440px wide.
 4. Works signed out (private features hidden).
 5. Works with the keyboard and with reduced motion, and fits in French.
 6. `npx tsc --noEmit` passes.
@@ -234,8 +236,8 @@ Email confirmation and email sign-in use six-digit codes, not action links. Pass
 
 ## Navigation
 
-- Pages: Barbers, Appointments (Dashboard for a barber), Messages. Notifications and Settings are in the header; help and legal are in the menu and the footer.
-- The way in for barbers is labeled by `barberCta()` in `lib/links.ts`: Become a barber, Your application, Go live or Dashboard.
+- Pages: Barbers, Appointments (Dashboard for a barber), Messages, Profile. Settings, help and legal are in Profile; there is no separate menu.
+- The way in for barbers is one row in Profile, labeled by `barberCta()` in `lib/links.ts` (Join as a barber, Finish your page), and the barbers' section of the homepage. Nowhere else.
 - Tabs can be disabled (`disabled` on an option): faded, not focusable with arrow keys, no click.
 
 ## Visual change requirements

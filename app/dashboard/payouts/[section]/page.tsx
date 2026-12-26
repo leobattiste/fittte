@@ -18,7 +18,7 @@ export default function EarningsSection() {
     else if (ready && !signedIn) router.replace("/sign-in?next=" + encodeURIComponent("/dashboard/payouts/" + section));
   }, [section, valid, ready, signedIn, router]);
   if (!valid || !ready || !signedIn || !session?.access_token) return <NavBar title={t("Payouts")} />;
-  if (!me.barber) return <><NavBar title={t("Payouts")} /><div className="px-4"><Link className="underline" href="/apply">{t("Become a barber")}</Link></div></>;
+  if (!me.barber) return <><NavBar title={t("Payouts")} /><div className="px-4"><Link className="underline" href="/apply">{t("Join as a barber")}</Link></div></>;
   const destination = section as keyof typeof titles;
   return <><NavBar title={t(titles[destination])} /><div className="mx-auto max-w-3xl px-4 pb-10">
     <Link href="/dashboard/payouts" className="mt-2 inline-block text-body underline underline-offset-4">{t("All payouts")}</Link>

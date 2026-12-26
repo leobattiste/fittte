@@ -52,6 +52,6 @@ export function notificationHtml(name: string | null, text: string, link: string
 <p style="font-size:16px;line-height:1.5;margin:0 0 8px">${esc(name ? t("Hi {name},", { name }) : t("Hi,"))}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 24px">${esc(text)}</p>
 <a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(t("Open Haitian Barbers"))}</a>
-<p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(t("You're getting this because of activity on your account. Turn off emails in Settings, Notifications."))}</p>
+<p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(t("You're getting this because of activity on your account. Turn off emails in Profile, Notifications."))}</p>
 </div></body></html>`;
 }

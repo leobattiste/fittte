@@ -31,7 +31,7 @@ export function sentences(): string[] {
   block("app/dashboard/payouts/page.tsx", "const payoutStatus: Record<string, string> = {", "export default").filter((s) => /^[A-Z]/.test(s)).forEach((s) => out.add(s));
   // Problems the server and the database answer with.
   for (const f of ["lib/deposits.ts", "lib/barber-fee.ts", "app/api/geo/route.ts", "app/api/app/open/route.ts"]) for (const m of read(f).matchAll(/(?:fail\(|error: )"((?:[^"\\]|\\.)*)"/g)) out.add(m[1]);
-  for (const m of ["041325_haitian_barbers_tables", "041445_haitian_barbers_booking", "041525_haitian_barbers_server", "065714_barber_self_publish"].map((f) => read(`supabase/migrations/20261226${f}.sql`)).join("").matchAll(/raise exception '((?:[^']|'')+)'|cancel_reason = (?:case when [^']*'held' then )?'((?:[^']|'')+)'(?: else '((?:[^']|'')+)')?/g)) for (const s of m.slice(1)) if (s && !/ changed$|^Admins only$|''[^']*\.''/.test(s) && s !== "held") out.add(s.replace(/''/g, "'"));
+  for (const m of ["041325_haitian_barbers_tables", "041445_haitian_barbers_booking", "041525_haitian_barbers_server", "065714_barber_self_publish", "080000_barber_card_gallery"].map((f) => read(`supabase/migrations/20261226${f}.sql`)).join("").matchAll(/raise exception '((?:[^']|'')+)'|cancel_reason = (?:case when [^']*'held' then )?'((?:[^']|'')+)'(?: else '((?:[^']|'')+)')?/g)) for (const s of m.slice(1)) if (s && !/ changed$|^Admins only$|''[^']*\.''/.test(s) && s !== "held") out.add(s.replace(/''/g, "'"));
   ["You have appointments coming up. Cancel them first, then delete your account."].forEach((s) => out.add(s));
   // Names of columns and constraints are matched, never shown.
   return [...out].filter((s) => !/^[a-z_]+$/.test(s) || ["request", "username", "confirm"].includes(s));

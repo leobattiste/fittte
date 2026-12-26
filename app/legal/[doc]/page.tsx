@@ -30,7 +30,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["Problems with a visit", "Talk to the barber first. If that doesn't settle it, report it from the appointment. We may ask the barber to refund a deposit, but we can't force a refund of money paid in person. This doesn't limit any rights you have by law."],
     ["Your content", "You own what you post. You let us show it to run and promote the service. Post only what you have the right to share."],
     ["Liability", "The service is provided as is. To the extent the law allows, we aren't liable for injury, loss or damage from an appointment, and our total liability is limited to what you paid us in the last 12 months."],
-    ["Ending your account", "You can delete your account in Settings. We may suspend or close accounts that break these terms."],
+    ["Ending your account", "You can delete your account in Profile. We may suspend or close accounts that break these terms."],
     ["Law and changes", "Florida law applies. If we change these terms in a way that matters, we'll tell you by email or in the app before it takes effect."],
   ] },
   privacy: { title: "Privacy policy", body: [
@@ -42,7 +42,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["Who we share it with", "Companies that run parts of the service for us (hosting, database, email, payments, error tracking, maps), and authorities when the law requires it."],
     ["Calendar and alerts", "The iPhone app adds an appointment to your calendar only when you tap the button, and never reads your calendar."],
     ["How long we keep it", "As long as you have an account. If you delete it, your page, photos and messages are removed. Past appointments stay with the other person, with your name and what was booked."],
-    ["Your choices", "Change or delete your information in Settings, turn off emails and alerts, or write to support@haitianbarbers.com to get a copy of what we have."],
+    ["Your choices", "Change or delete your information in Profile, turn off emails and alerts, or write to support@haitianbarbers.com to get a copy of what we have."],
     ["Children", "Accounts are for people 18 and older. If a photo of your child is here without your OK, write to us and we'll remove it."],
     ["Changes", "If we change this in a way that matters, we'll tell you by email or in the app before it takes effect."],
   ] },

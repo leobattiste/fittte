@@ -108,7 +108,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   };
 
   const recoverAccount = async () => {
-    if (!emailOk) return setError(t("Enter your email address to get a sign-in code. You can change your password in Settings after signing in."));
+    if (!emailOk) return setError(t("Enter your email address to get a sign-in code. You can change your password in Profile after signing in."));
     await sendEmailCode();
   };
   const confirmAuthCode = async (event: React.FormEvent) => {

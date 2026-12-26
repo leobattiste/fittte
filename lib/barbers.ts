@@ -37,7 +37,7 @@ export interface DayHours { from: string; to: string; breaks: { from: string; to
 export type Hours = Partial<Record<Day, DayHours>>;
 export type BarberStatus = "draft" | "live" | "paused" | "removed";
 export interface Barber {
-  id: string; name: string; username: string | null; avatarUrl: string | null; coverUrl: string | null; status: BarberStatus;
+  id: string; name: string; username: string | null; avatarUrl: string | null; coverUrl: string | null; /** The first photos, featured ones first. */ gallery?: string[]; status: BarberStatus;
   /** The address is empty and the spot is rounded unless it's a barbershop. */
   place: PlaceType | null; travelMiles: number | null; specialties: string[]; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
   years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];

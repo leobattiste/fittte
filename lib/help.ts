@@ -29,7 +29,7 @@ export const HELP: [string, [string, string][]][] = [
   ["Account and safety", [
     ["Are the barbers licensed?", "Every barber confirms they hold the license their state requires. We don't check it ourselves, so feel free to ask to see it, and report anyone who isn't licensed."],
     ["How do I report a problem?", "Open the appointment, tap More, then Report a problem. For a person, use the menu on their page. We read every report."],
-    ["Can I change the language?", "Yes, in Settings: English, Kreyòl ayisyen or Français. Emails and alerts follow it."],
-    ["How do I delete my account?", "In Settings, choose Delete account. Cancel appointments that are still ahead first."],
+    ["Can I change the language?", "Yes, in Profile: English, Kreyòl ayisyen or Français. Emails and alerts follow it."],
+    ["How do I delete my account?", "In Profile, choose Delete account. Cancel appointments that are still ahead first."],
   ]],
 ];

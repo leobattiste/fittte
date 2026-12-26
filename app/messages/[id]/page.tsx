@@ -10,7 +10,7 @@ import { useApp, REACTIONS } from "@/lib/store";
 import { screenMessage } from "@/lib/format";
 import { dateIn, dayLabel as dayWords, t as say, timeOf as clockAt } from "@/lib/i18n";
 import type { Message, Person } from "@/lib/types";
-import { Avatar, Button, LoadError, Sheet, Group, Row, Skeleton } from "@/components/ui";
+import { Avatar, Button, Empty, linkButton, LoadError, Sheet, Group, Row, Skeleton } from "@/components/ui";
 import { ReportSheet } from "@/components/report-sheet";
 
 const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤗","🙏","👏","🙌","💪","👍","❤️","💛","💚","💙","🔥","✨","🎉","💈","✂️","☕","🍕","😮","😢","😅","🤞","✅","💯","👋","🤝"];
@@ -86,7 +86,7 @@ function Chat({ id }: { id: string }) {
     <div className="px-4" aria-busy="true" aria-label={say("Loading")}><Skeleton className="h-[70px] w-full rounded-card" /><Skeleton className="mt-3 h-[320px] w-full rounded-card" /></div>
   );
   if (!peer) return (
-    <div className="px-8 pt-24 text-center text-subhead text-muted">{say("This conversation isn't available.")} <Link className="text-ink underline" href="/messages">{say("Back to messages")}</Link></div>
+    <Empty title={say("This conversation isn't available.")} text={say("It may have been removed.")} action={<Link className={linkButton.tinted} href="/messages">{say("Back to messages")}</Link>} />
   );
   const first = peer.name.split(" ")[0];
   const incomingRequest = thread?.status === "request" && !thread.requestedByMe;

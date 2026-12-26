@@ -63,6 +63,9 @@ import {
   UserMultipleIcon,
   Video01Icon,
   ViewIcon,
+  ScissorIcon,
+  BubbleChatIcon,
+  UserCircleIcon,
 } from "@hugeicons/core-free-icons";
 
 /* Hugeicons wrapped with a simple className/strokeWidth API. Size comes from Tailwind classes. Stroke is fixed at 1.7 so every icon has the same weight (any strokeWidth prop is ignored). */
@@ -118,6 +121,10 @@ export const ArrowUpDown = mk(ArrowUpDownIcon);
 export const UserCheck = mk(UserCheck01Icon);
 export const Eye = mk(ViewIcon);
 export const Settings2 = mk(Settings02Icon);
+
+export const Scissors = mk(ScissorIcon);
+export const Chats = mk(BubbleChatIcon);
+export const UserBadge = mk(UserCircleIcon);
 
 export const Edit = mk(Edit02Icon);
 export const ImageAdd = mk(ImageAdd01Icon);

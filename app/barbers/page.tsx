@@ -8,10 +8,7 @@ import { useMyLocation } from "@/components/location";
 import { Button, Empty, LoadError, Segmented, Sheet, Skeleton, Switch, Row, Group } from "@/components/ui";
 import { browseBarbers, CATEGORIES, categoryName, filterCount, findBarbers, LANGUAGES, NO_FILTERS, type Barber, type Category, type Filters } from "@/lib/barbers";
 import { count, t } from "@/lib/i18n";
-import { barberCta, barberHref } from "@/lib/links";
 import { useApp } from "@/lib/store";
-import { linkButton } from "@/components/ui";
-import Link from "next/link";
 
 const BarberMap = dynamic(() => import("@/components/barber-map"), { ssr: false, loading: () => <Skeleton className="h-[420px] lg:h-[560px]" /> });
 const PRICES = [2000, 3000, 4000, 6000];
@@ -19,7 +16,7 @@ const PRICES = [2000, 3000, 4000, 6000];
 export default function Page() { return <Suspense><Barbers /></Suspense>; }
 
 function Barbers() {
-  const { ready, showToast, me } = useApp();
+  const { ready, showToast } = useApp();
   const params = useSearchParams(), router = useRouter();
   const [f, setF] = useState<Filters>({ ...NO_FILTERS, q: params.get("q") ?? "", category: (CATEGORIES.some(([k]) => k === params.get("c")) ? params.get("c") : "") as Category | "" });
   const [near, setNear] = useState<{ lat: number; lng: number; label: string } | null>(null);
@@ -65,15 +62,13 @@ function Barbers() {
         </div>
       </div>
 
-      {shown && shown.length > 0 && <div className="flex items-center justify-between gap-3 px-4 pt-4"><p className="min-w-0 truncate pl-4 text-subhead text-muted" role="status">{count(shown.length, "{n} barber", "{n} barbers")}{near ? ` · ${t("near {place}", { place: near.label })}` : ""}</p>
+      {shown && shown.length > 0 && <div className="flex items-center justify-between gap-3 px-4 pt-4"><p className="min-w-0 truncate text-subhead text-muted" role="status">{count(shown.length, "{n} barber", "{n} barbers")}{near ? ` · ${t("near {place}", { place: near.label })}` : ""}</p>
         <div className="w-[150px] shrink-0"><Segmented label={t("View")} value={view} onChange={setView} options={[{ value: "list", label: t("List") }, { value: "map", label: t("Map") }]} /></div></div>}
       {failed ? <LoadError text={t("We couldn't load barbers. Check your connection and try again.")} onRetry={() => void load()} />
-        : !shown ? <div className="grid gap-4 px-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[340px]" />)}</div>
-        : !shown.length ? (list!.length
-          ? <Empty title={t("No barbers match")} text={t("Try another city or fewer filters.")} action={<Button variant="tinted" onClick={() => setF(NO_FILTERS)}>{t("Clear filters")}</Button>} />
-          : <Empty title={t("The first barbers are joining now")} text={t("We're starting in Orlando. Are you a licensed barber? Your page can be live today.")} action={<Link href={barberHref(me)} className={linkButton.filled}>{barberCta(me)}</Link>} />)
+        : !shown ? <div className="grid gap-4 px-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[430px]" />)}</div>
+        : !shown.length ? <Empty title={t("No barbers match")} text={t("Try another city or change your filters.")} action={(n > 0 || Boolean(f.q.trim())) && <Button variant="tinted" onClick={() => setF(NO_FILTERS)}>{t("Clear filters")}</Button>} />
         : view === "map" ? <div className="px-4 pt-5 lg:grid lg:grid-cols-[1fr_380px] lg:gap-5"><BarberMap list={shown} chosen={chosen} onChoose={setChosen} /><div className="pt-4 lg:pt-0">{pinned ? <BarberCard key={pinned.id} b={pinned} /> : <p className="text-subhead text-muted">{t("Choose a price on the map to see the barber.")}</p>}</div></div>
-        : <>          <div className="grid gap-4 px-4 pt-3 md:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BarberCard key={b.id} b={b} />)}</div></>}
+        : <div className="grid gap-5 px-4 pt-3 md:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BarberCard key={b.id} b={b} />)}</div>}
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title={t("Filters")} detent="auto">
         <Group className="!pt-1"><Row label={t("Open today")} right={<Switch label={t("Open today")} checked={f.today} onChange={(today) => set({ today })} />} /></Group>

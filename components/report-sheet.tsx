@@ -29,7 +29,7 @@ export function MemberMenu({ open, onClose, person, onShare }: { open: boolean; 
   const [reporting, setReporting] = useState(false);
   const is = blocked.includes(person.id);
   return <>
-    <Sheet open={open} onClose={onClose} title={person.name} detent="auto"><Group className="!pt-1" footer={t("Blocking hides you from each other. You can undo it in Settings.")}>
+    <Sheet open={open} onClose={onClose} title={person.name} detent="auto"><Group className="!pt-1" footer={t("Blocking hides you from each other. You can undo it in Profile.")}>
       {onShare && <Row label={t("Share")} onClick={() => { onClose(); onShare(); }} chevron />}
       <Row label={t("Report")} onClick={() => { onClose(); if (requireAccount()) setReporting(true); }} chevron />
       <Row destructive label={is ? t("Unblock") : t("Block")} onClick={async () => { onClose(); if (requireAccount() && await setBlocked(person.id, !is)) showToast(is ? t("Unblocked") : t("Blocked")); }} /></Group></Sheet>

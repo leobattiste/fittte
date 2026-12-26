@@ -30,7 +30,7 @@ function Apply() {
 
   if (!b || !editor) return (
     <>
-      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Become a barber")}</h1><p className="mt-2 text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
+      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Join as a barber")}</h1><p className="mt-2 text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
       <Group header={t("How it works")}>
         <Row label={t("1. Build your page")} sub={t("Nine short steps, about 15 minutes. It saves as you go.")} />
         <Row label={t("2. See it before anyone else")} sub={t("Preview your page exactly as clients will see it.")} />

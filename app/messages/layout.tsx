@@ -14,7 +14,7 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
       <div className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-140px)] lg:overflow-y-auto lg:no-scrollbar"><Messages /></div>
       <div className={clsx("min-w-0", root && "lg:hidden")}>{children}</div>
       {root && (
-        <div className="hidden min-h-[420px] place-items-center card p-8 text-center lg:grid">
+        <div className="panel hidden p-8 lg:block">
           <div>
             <p className="text-title3 font-semibold">{t("Select a conversation")}</p>
             <p className="mt-1 text-subhead text-muted">{t("Choose one on the left. To start a new one, open a barber's page and tap Message.")}</p>

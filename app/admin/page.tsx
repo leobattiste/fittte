@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase, errText } from "@/lib/supabase";
-import { Flag } from "@/components/hi";
 import { adminAppointments, adminBarbers, manageBarber, placeName, type AdminAppointment, type AdminBarber } from "@/lib/barbers";
 import { useApp } from "@/lib/store";
 import { Tabs } from "@/components/tabs";
@@ -47,7 +46,7 @@ export default function Admin() {
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
   if (!ready) return <><NavBar title="Admin" /><Skeleton className="mx-4 h-[160px] rounded-card" /></>;
-  if (!me.isAdmin) return <><NavBar title="Admin" /><Empty icon={<Flag className="h-6 w-6" />} title="Admins only" text="This area is for the Haitian Barbers review team." /></>;
+  if (!me.isAdmin) return <><NavBar title="Admin" /><Empty title="Admins only" text="This area is for the Haitian Barbers review team." /></>;
 
   const resolve = async (id: string, status: "actioned" | "dismissed") => {
     if (!sb) return;

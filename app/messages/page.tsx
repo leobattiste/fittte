@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import clsx from "clsx";
-import { MessageCircle } from "@/components/hi";
 import { t as say } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import { PullToRefresh } from "@/components/motion";
@@ -35,7 +34,7 @@ export default function Messages() {
       {!ready ? (
         <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label={say("Loading")}>{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full" />)}</div>
       ) : !signedIn ? (
-        <Empty icon={<MessageCircle className="h-6 w-6" />} title={say("Sign in to see messages")} text={say("Write to your barber before or after your cut.")}
+        <Empty title={say("Sign in to see messages")} text={say("Write to your barber before or after your cut.")}
           action={<Button variant="tinted" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>{say("Sign in")}</Button>} />
       ) : list.length ? (
         <>
@@ -62,7 +61,7 @@ export default function Messages() {
         </ul>
         </>
       ) : (
-        <Empty icon={<MessageCircle className="h-6 w-6" />}
+        <Empty
           title={tab === "inbox" ? say("No messages yet") : say("No requests")}
           text={tab === "inbox" ? say("Open a barber's page and tap Message to ask something before you book.") : say("Messages from new people show up here.")}
           action={tab === "inbox" ? <Link href="/barbers"><Button variant="tinted">{say("Find a barber")}</Button></Link> : undefined} />

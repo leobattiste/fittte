@@ -7,5 +7,5 @@ export const bookHref = (p: { username?: string | null; id: string }, more = "")
 
 /** A barber with a page works from the Dashboard; everyone else sees where their application stands. */
 export const isBarber = (me: Pick<Me, "barber">) => me.barber === "live" || me.barber === "paused";
-export const barberCta = (me: Pick<Me, "barber">) => isBarber(me) ? t("Dashboard") : !me.barber || me.barber === "removed" ? t("Become a barber") : t("Finish your page");
+export const barberCta = (me: Pick<Me, "barber">) => isBarber(me) ? t("Dashboard") : !me.barber || me.barber === "removed" ? t("Join as a barber") : t("Finish your page");
 export const barberHref = (me: Pick<Me, "barber">) => (isBarber(me) ? "/dashboard" : "/apply");

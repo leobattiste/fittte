@@ -206,7 +206,7 @@ const topSheet = () => [...sheetStack].reverse().find((element) => element.isCon
 const notifySheets = () => { sheetListeners.forEach((listener) => listener()); };
 const serverSheet = () => null;
 
-export function Sheet({ open, onClose, children, title, hideTitle, detent = "large", menu = false }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string; hideTitle?: boolean; detent?: "large" | "auto"; /** A glass menu under the header's menu button instead of a sheet. */ menu?: boolean }) {
+export function Sheet({ open, onClose, children, title, hideTitle, detent = "large" }: { open: boolean; onClose: () => void; children: React.ReactNode; title?: string; hideTitle?: boolean; detent?: "large" | "auto" }) {
 
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
@@ -261,8 +261,8 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
         if (e.shiftKey && (document.activeElement === first || document.activeElement === element)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && (document.activeElement === last || document.activeElement === element)) { e.preventDefault(); first.focus(); }
       }}>
-      <div className={clsx("animate-fade absolute inset-0", !menu && "bg-[var(--dim)]")} onClick={onClose} aria-hidden="true" />
-      {menu ? <div className="menu-place menu-surface glass no-scrollbar absolute overflow-y-auto">{children}</div> : <div
+      <div className="animate-fade absolute inset-0 bg-[var(--dim)]" onClick={onClose} aria-hidden="true" />
+      <div
         className={clsx("sheet-surface sheet-panel animate-sheet absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[430px] flex-col overflow-hidden",
           detent === "large" ? "top-[calc(var(--safe-top)+20px)]" : "max-h-[calc(100%-var(--safe-top)-20px)]")}
         style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: start.current === null ? "transform .35s cubic-bezier(.32,.72,0,1)" : "none" }}
@@ -278,7 +278,7 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
           {title && !hideTitle && <h2 className="truncate text-headline">{title}</h2>}
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto pb-[calc(20px+var(--safe-bottom))]">{children}</div>
-      </div>}
+      </div>
     </dialog>
   );
 }
@@ -297,7 +297,7 @@ export function Toast({ text }: { text: string | null }) {
   return modal ? createPortal(content, modal) : content;
 }
 
-export function Empty({ title, text, action, page }: { icon?: React.ReactNode; /** The whole page, so its title is the main heading. */ page?: boolean; title: string; text: string; action?: React.ReactNode }) {
+export function Empty({ title, text, action, page }: { /** The whole page, so its title is the main heading. */ page?: boolean; title: string; text: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-start px-4 pt-6 text-left">
       {page ? <h1 className="text-title3 font-semibold">{title}</h1> : <h2 className="text-title3 font-semibold">{title}</h2>}
