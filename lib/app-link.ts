@@ -1,4 +1,4 @@
 /** Pages the iPhone app may open signed in, by name. Never a path from the request. */
-export const APP_PAGES = { payouts: "/dashboard/payouts", fee: "/apply" } as const;
+export const APP_PAGES = { payouts: "/dashboard/payouts", fee: "/apply?step=9" } as const;
 export type AppPage = keyof typeof APP_PAGES;
 export const isAppPage = (v: unknown): v is AppPage => typeof v === "string" && Object.hasOwn(APP_PAGES, v);
