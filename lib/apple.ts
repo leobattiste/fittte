@@ -6,7 +6,7 @@ import { createPrivateKey, sign } from "node:crypto";
  * Sign in with Apple turned on: APPLE_SIGNIN_KEY and APPLE_SIGNIN_KEY_ID, or the push key (APNS_KEY, APNS_KEY_ID) when that one
  * key does both. APNS_TEAM_ID is the same for either.
  */
-const CLIENT = "com.fittte.app";
+const CLIENT = "app.fittteonios.dqqdcm";
 const env = () => ({ key: (process.env.APPLE_SIGNIN_KEY || process.env.APNS_KEY || "").replace(/\\n/g, "\n"), id: (process.env.APPLE_SIGNIN_KEY ? process.env.APPLE_SIGNIN_KEY_ID : process.env.APNS_KEY_ID) ?? "", team: process.env.APNS_TEAM_ID ?? "" });
 export const appleConfigured = () => { const e = env(); return Boolean(e.key && e.id && e.team); };
 
