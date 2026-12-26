@@ -12,7 +12,7 @@ function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boole
     charges_enabled: true, country: "US", details_submitted: !options.fresh, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: options.bankStatus ?? "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "Haircuts and barber services, booked online through Haitian Barbers", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7230" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+  const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "Haircuts and barber services, booked online through koupe", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7230" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
     summary: { minimum_deadline: { status: "past_due" } },
     entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
@@ -135,8 +135,8 @@ test("new sandbox accounts are Stripe-managed Express accounts with our pricing 
   assert.equal(params.identity.country, "US");
   assert.equal(params.identity.entity_type, "individual");
   assert.equal(params.configuration.merchant.mcc, "7230");
-  assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "HAITIAN BARBERS", prefix: "HTBARBERS" });
-  assert.deepEqual(params.configuration.merchant.support, { email: "support@haitianbarbers.com", phone: "+13212362250", url: "https://hb.example/@partner_id" });
+  assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "KOUPE", prefix: "KOUPE" });
+  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", phone: "+13212362250", url: "https://hb.example/@partner_id" });
   assert.deepEqual(params.identity.individual, { email: "partner@example.com" });
   assert.equal(params.defaults.profile.business_url, "https://hb.example/@partner_id");
   assert.match(params.defaults.profile.product_description, /barber services/);

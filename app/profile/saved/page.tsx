@@ -15,5 +15,5 @@ export default function Saved() {
   if (failed) return <LoadError text={t("We couldn't load this. Check your connection and try again.")} onRetry={load} />;
   if (!list) return <Skeleton className="mx-4 mt-4 h-[320px]" />;
   if (!list.length) return <Empty title={t("No saved barbers")} text={t("Open a barber, tap the three dots, then Save.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
-  return <div className="pt-4">{list.map((b) => <BarberRow key={b.id} b={b} />)}</div>;
+  return <div className="grid gap-3 px-4 pt-4">{list.map((b) => <BarberRow key={b.id} b={b} />)}</div>;
 }

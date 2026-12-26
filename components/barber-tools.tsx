@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { addTimeOff, addWalkIn, minutesOf, moveAppointment, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
+import { addTimeOff, addWalkIn, minutesOf, moveAppointment, offerName, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { addDays, clockText, dateIn, lengthText, moment, parts, t, whenText } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
@@ -44,7 +44,7 @@ export function WalkInSheet({ b, onClose, onDone, day }: { b: MyBarber; onClose:
   return (
     <Sheet open onClose={onClose} title={t("Add walk-in")}>
       <div className="px-4"><label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Name, optional")}</span><input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} className="field" autoComplete="off" /></label></div>
-      <Group header={t("Services")}>{active.map((s) => { const on = picked.includes(s.id); return <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="block w-full text-left"><Row label={s.name} sub={`${dollars(s.priceCents)} · ${lengthText(s.minutes)}`} right={<span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full text-footnote ${on ? "bg-ink text-paper" : "bg-chip"}`}>{on ? "✓" : ""}</span>} /></button>; })}</Group>
+      <Group header={t("Services")}>{active.map((s) => { const on = picked.includes(s.id); return <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="block w-full text-left"><Row label={offerName(s.name)} sub={`${dollars(s.priceCents)} · ${lengthText(s.minutes)}`} right={<span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full text-footnote ${on ? "bg-ink text-paper" : "bg-chip"}`}>{on ? "✓" : ""}</span>} /></button>; })}</Group>
       <div className="px-4 pt-7"><DateTime date={date} time={time} onDate={setDate} onTime={setTime} />
         <Button className="mt-5 w-full" disabled={!picked.length || busy} onClick={() => void go()}>{busy ? t("One moment…") : t("Add to calendar")}</Button></div>
     </Sheet>

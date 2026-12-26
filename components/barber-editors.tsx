@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, orderPhotos, PAY_METHODS, PLACES, placeName, removePhoto, removeService, removeTimeOff, savePhoto, saveService, SPECIALTIES, specialtyName, STARTERS, type BarberLinks, type Category, type Hours, type PlaceType, type Service } from "@/lib/barbers";
+import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, offerName, offerOf, orderPhotos, PAY_METHODS, PLACES, placeName, removePhoto, removeService, removeTimeOff, savePhoto, saveService, servicesIn, SPECIALTIES, specialtyName, STARTERS, type BarberLinks, type Category, type Hours, type PlaceType, type Service } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import type { Place } from "@/lib/geo";
 import { addDays, clockText, count, dateIn, DAY_KEYS, dayName, fullDay, lengthText, parts, t, timeOf, type Day } from "@/lib/i18n";
@@ -56,7 +56,7 @@ export function ProfileEditor({ e }: { e: Editor }) {
         <input ref={file} type="file" accept="image/*" hidden onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) { setBusy(true); const url = await uploadPhoto(f); if (url) await set({ avatarUrl: url }); setBusy(false); } }} />
       </div>
       <Save label={t("Professional name")} value={me.name} max={60} placeholder="Wolf Cuts" hint={t("The name clients see.")} onSave={(name) => (name.trim() ? set({ name }) : showToast(t("Add your name")))} />
-      <Save label={t("Username")} value={me.username ?? ""} max={20} clean={(v) => v.toLowerCase().replace(/[^a-z0-9_]/g, "")} hint={t("Your booking link: haitianbarbers.com/@{name}", { name: me.username || t("username") })} onSave={(username) => (/^[a-z0-9_]{3,20}$/.test(username) && !RESERVED_USERNAMES.has(username) ? set({ username }) : showToast(t("Usernames are 3 to 20 letters, numbers or _")))} />
+      <Save label={t("Username")} value={me.username ?? ""} max={20} clean={(v) => v.toLowerCase().replace(/[^a-z0-9_]/g, "")} hint={t("Your booking link: fittte.com/@{name}", { name: me.username || t("username") })} onSave={(username) => (/^[a-z0-9_]{3,20}$/.test(username) && !RESERVED_USERNAMES.has(username) ? set({ username }) : showToast(t("Usernames are 3 to 20 letters, numbers or _")))} />
       <Save label={t("Biography")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
       <Save label={t("Years of experience")} inputMode="numeric" max={2} clean={(v) => v.replace(/\D/g, "")} value={b.years == null ? "" : String(b.years)} onSave={(v) => save({ years: v === "" ? "" : Math.min(Number(v), 70) })} />
       <Picks label={t("Specialties, up to 6")} options={SPECIALTIES.map(([k]) => [k, specialtyName(k)])} value={known} onChange={(specialties) => { if (specialties.length > 6) return showToast(t("Pick up to {n}", { n: 6 })); setKnown(specialties); void save({ specialties }); }} />
@@ -103,11 +103,11 @@ export function PlaceEditor({ e }: { e: Editor }) {
 
 export function ServicesEditor({ e }: { e: Editor }) {
   const [edit, setEdit] = useState<Partial<Service> | null>(null), { b, run } = e;
-  const left = STARTERS.filter((s) => !b.services.some((x) => x.name.toLowerCase() === t(s.name).toLowerCase()));
+  const left = STARTERS.filter((s) => !b.services.some((x) => offerOf(x.name) === s.name));
   return (
     <>
       <Group footer={b.services.length ? undefined : t("Add what you offer, with your price and how long it takes.")}>
-        {b.services.map((s) => <Row key={s.id} icon={s.photoUrl ? <img src={s.photoUrl} alt="" className="h-9 w-9 rounded-[10px] object-cover" /> : undefined} label={<span className={s.active ? "" : "text-muted"}>{s.name}</span>} sub={[lengthText(s.minutes), categoryName(s.category), s.depositCents ? t("{amount} deposit", { amount: dollars(s.depositCents) }) : null, s.active ? null : t("Hidden")].filter(Boolean).join(" · ")} detail={<span className="tabular-nums">{dollars(s.priceCents)}</span>} onClick={() => setEdit(s)} chevron />)}
+        {b.services.map((s) => <Row key={s.id} icon={s.photoUrl ? <img src={s.photoUrl} alt="" className="h-9 w-9 rounded-[10px] object-cover" /> : undefined} label={<span className={s.active ? "" : "text-muted"}>{offerName(s.name)}</span>} sub={[lengthText(s.minutes), categoryName(s.category), s.depositCents ? t("{amount} deposit", { amount: dollars(s.depositCents) }) : null, s.active ? null : t("Hidden")].filter(Boolean).join(" · ")} detail={<span className="tabular-nums">{dollars(s.priceCents)}</span>} onClick={() => setEdit(s)} chevron />)}
         <Row icon={<Plus className="h-6 w-6" />} label={t("Add a service")} onClick={() => setEdit({ category: "haircuts", minutes: 45, active: true })} />
       </Group>
       {left.length > 0 && b.services.length < 4 && <div className="px-4 pt-5"><p className="px-4 pb-2 text-subhead text-muted">{t("Quick add. Change the price after.")}</p><div className="flex flex-wrap gap-2">{left.map((s) => <button key={s.name} type="button" disabled={e.busy} onClick={() => void run(() => saveService({ ...s, name: t(s.name), description: "", active: true }))} className="pick">+ {t(s.name)} · {dollars(s.priceCents)}</button>)}</div></div>}
@@ -129,12 +129,13 @@ function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClo
   return (
     <Sheet open onClose={onClose} title={s.id ? t("Edit service") : t("Add a service")}>
       <div className="space-y-4 px-4">
-        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Name")}</span><input value={name} onChange={(x) => setName(x.target.value.slice(0, 60))} className="field" /></label>
+        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Category")}</span><select value={category} onChange={(x) => { if (servicesIn(category).includes(offerOf(name))) setName(""); setCategory(x.target.value as Category); }} className="field">{CATEGORIES.map(([k]) => <option key={k} value={k}>{categoryName(k)}</option>)}</select></label>
+        <div className="flex flex-wrap gap-2">{servicesIn(category).map((n) => <button key={n} type="button" aria-pressed={offerOf(name) === n} onClick={() => setName(t(n))} className={offerOf(name) === n ? "pick-on" : "pick"}>{t(n)}</button>)}</div>
+        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Name, or type your own")}</span><input value={name} onChange={(x) => setName(x.target.value.slice(0, 60))} className="field" /></label>
         <div className="flex gap-2">
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Price")}</span><span className="field-box flex h-[50px] items-center gap-1 rounded-full bg-chip px-4 text-body">$<input value={price} inputMode="decimal" onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="min-w-0 flex-1 bg-transparent outline-none" /></span></label>
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Length")}</span><select value={minutes} onChange={(x) => setMinutes(Number(x.target.value))} className="field">{(LENGTHS.includes(minutes) ? LENGTHS : [...LENGTHS, minutes].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{lengthText(m)}</option>)}</select></label>
         </div>
-        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Type")}</span><select value={category} onChange={(x) => setCategory(x.target.value as Category)} className="field">{CATEGORIES.map(([k]) => <option key={k} value={k}>{categoryName(k)}</option>)}</select></label>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Description, optional")}</span><textarea rows={2} value={desc} onChange={(x) => setDesc(x.target.value.slice(0, 300))} className="field-area" /></label>
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Deposit to book")}</p>
           <Segmented label={t("Deposit to book")} value={dep} onChange={setDep} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} />

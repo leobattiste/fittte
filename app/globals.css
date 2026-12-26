@@ -134,6 +134,8 @@ body {
 .map-box .leaflet-control-attribution { background: rgb(var(--paper) / .8); color: rgb(var(--muted)); }
 .map-box .leaflet-control-attribution a { color: inherit; }
 .map-pin { position: absolute; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 999px; background: rgb(var(--card)); color: rgb(var(--ink)); font: 600 15px/20px system-ui; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
+/* Where you are, as Apple draws it. */
+.map-me { border-radius: 999px; background: rgb(var(--blue)); border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
 .map-pin-on { background: rgb(var(--ink)); color: rgb(var(--paper)); z-index: 2; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }

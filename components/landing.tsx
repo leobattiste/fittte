@@ -64,7 +64,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
 
         {(list === null || list.length > 0) && <section className={`${wrap} py-10`}>
           <div className="flex items-end justify-between gap-4"><h2 className={heading}>{t("Barbers")}</h2><Link href="/barbers" className="shrink-0 pb-1 text-body underline underline-offset-4">{t("See all")}</Link></div>
-          <div className="-mx-4 mt-6 grid grid-cols-1 gap-x-8 md:grid-cols-2 xl:grid-cols-3">{list ? list.map((b) => <BarberRow key={b.id} b={b} />) : [0, 1, 2].map((i) => <Skeleton key={i} className="mx-4 mb-4 h-[180px]" />)}</div>
+          <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-5 xl:grid-cols-3">{list ? list.map((b) => <BarberRow key={b.id} b={b} />) : [0, 1, 2].map((i) => <Skeleton key={i} className="h-[230px]" />)}</div>
         </section>}
 
         <Steps title={t("How booking works")} steps={[

@@ -7,7 +7,7 @@ import { stateCode, type Place } from "@/lib/geo";
  * US only. Set GEOAPIFY_API_KEY in Vercel to use Geoapify.
  */
 const KEY = process.env.GEOAPIFY_API_KEY;
-const UA = "haitianbarbers/1.0 (support contact via site)";
+const UA = "koupe/1.0 (support contact via site)";
 
 type GeoapifyProps = { formatted?: string; housenumber?: string; street?: string; city?: string; town?: string; village?: string; county?: string; state?: string; state_code?: string; lat: number; lon: number; postcode?: string; address_line1?: string; result_type?: string };
 const fromGeoapify = (p: GeoapifyProps): Place => {

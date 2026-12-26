@@ -1,4 +1,4 @@
-import { addDays, clockText, dateIn, dayName, fullDay, moment, t, timeOf, weekday, type Day } from "./i18n";
+import { addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
 import { errText, getSupabase } from "./supabase";
 
 /*
@@ -6,18 +6,33 @@ import { errText, getSupabase } from "./supabase";
  * The database decides everything that matters: prices, open times, who can do what, and that nobody gets a taken slot.
  */
 
+/** What a service can be, with the usual ones under each. A barber can also type a name of their own. */
 export const CATEGORIES = [
-  ["haircuts", "Haircuts"], ["beard", "Beard grooming"], ["lineups", "Lineups"], ["designs", "Designs"],
-  ["kids", "Kids' haircuts"], ["locs", "Loc maintenance"], ["color", "Hair coloring"], ["other", "Other hair services"],
+  ["haircuts", "Haircuts", ["Adult haircut", "Kids haircut", "Senior haircut", "Hair transformation", "Head shave"]],
+  ["beard", "Beard & shaving", ["Beard trim and shaping", "Beard coloring", "Mustache trim", "Hot towel shave", "Razor shave"]],
+  ["lineups", "Line-ups & designs", ["Hairline line-up", "Beard line-up", "Hairline and beard line-up", "Hair designs", "Neckline clean-up"]],
+  ["color", "Coloring & enhancements", ["Hair coloring", "Bleaching", "Hair enhancements", "Gray coverage"]],
+  ["braids", "Braids, twists & locs", ["Braiding", "Twists", "Loc installation", "Loc maintenance", "Loc styling"]],
+  ["treatments", "Hair & facial treatments", ["Hair wash and conditioning", "Scalp treatment", "Facial treatment", "Eyebrow grooming", "Hot towel treatment"]],
+  ["packages", "Packages", ["Haircut and beard", "Haircut and enhancements", "Haircut and design", "Full grooming package", "Family haircut package"]],
+  ["other", "Other", ["Consultation", "Hair replacement", "Special occasion grooming", "Custom service"]],
 ] as const;
 export type Category = (typeof CATEGORIES)[number][0];
-export const categoryName = (c: string) => t(CATEGORIES.find(([k]) => k === c)?.[1] ?? "Other hair services");
+export const categoryName = (c: string) => t(CATEGORIES.find(([k]) => k === c)?.[1] ?? "Other");
+export const servicesIn = (c: string): readonly string[] => CATEGORIES.find(([k]) => k === c)?.[2] ?? [];
+/** One of our own names in any language, as its English name; a barber's own name as they typed it. */
+const known = new Map(CATEGORIES.flatMap(([, , names]) => names.flatMap((n) => LANGS.map(([l]) => [translate(l, n).toLowerCase(), n] as const))));
+export const offerOf = (name: string): string => known.get(name.trim().toLowerCase()) ?? name;
+/** A service's name in the reader's language when it's one of ours. */
+export const offerName = (name: string) => t(offerOf(name));
+/** Services under their categories, in the order of the list above. */
+export const byCategory = <T extends { category: Category }>(list: T[]): [Category, T[]][] => CATEGORIES.map(([k]) => [k, list.filter((s) => s.category === k)] as [Category, T[]]).filter(([, l]) => l.length);
 export const LANGUAGES = ["Haitian Creole", "English", "French", "Spanish"] as const;
 /** What a new barber usually offers; one tap adds it, prices can be changed. */
 export const STARTERS: { name: string; category: Category; priceCents: number; minutes: number }[] = [
-  { name: "Haircut", category: "haircuts", priceCents: 3500, minutes: 45 }, { name: "Haircut and beard", category: "haircuts", priceCents: 4500, minutes: 60 },
-  { name: "Beard trim", category: "beard", priceCents: 1500, minutes: 20 }, { name: "Lineup", category: "lineups", priceCents: 1500, minutes: 20 },
-  { name: "Kids' haircut", category: "kids", priceCents: 2500, minutes: 30 }, { name: "Loc retwist", category: "locs", priceCents: 9000, minutes: 90 },
+  { name: "Adult haircut", category: "haircuts", priceCents: 3500, minutes: 45 }, { name: "Haircut and beard", category: "packages", priceCents: 4500, minutes: 60 },
+  { name: "Beard trim and shaping", category: "beard", priceCents: 1500, minutes: 20 }, { name: "Hairline line-up", category: "lineups", priceCents: 1500, minutes: 20 },
+  { name: "Kids haircut", category: "haircuts", priceCents: 2500, minutes: 30 }, { name: "Loc maintenance", category: "braids", priceCents: 9000, minutes: 90 },
 ];
 export const FEE = "$50";
 /** What a barber is known for, up to six. */
@@ -43,6 +58,7 @@ export interface Barber {
   years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];
   rating: number | null; reviews: number; miles: number | null; next: string | null; saved: boolean;
   hours?: Hours; /** When time off that covers this moment ends; "infinity" when it doesn't. */ awayUntil?: string | null;
+  /** The names of their services. */ offers?: string[]; /** An example page: an admin can try booking it, and nothing is ever charged. */ demo?: boolean;
 }
 export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
 export interface BarberLinks { instagram?: string; tiktok?: string; facebook?: string; website?: string }
@@ -55,7 +71,7 @@ export interface Appointment {
   services: { id: string; name: string; priceCents: number; minutes: number }[]; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null;
   status: AppointmentStatus; holdUntil: string | null; place: PlaceType; /** False while the exact place is still hidden: then `shop` is only the area. */ exact: boolean; shop: string; directions: string; miles: number | null;
   note: string; photoUrl: string | null; cancelHours: number; moveHours: number; lateMin: number; noShow: "keep" | "refund"; cancelReason: string | null; cancelledByMe: boolean | null;
-  createdAt: string; reviewed: boolean; visits: number | null; refund?: boolean;
+  createdAt: string; reviewed: boolean; visits: number | null; refund?: boolean; demo?: boolean;
   peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
 }
 export interface TimeOff { id: string; startsAt: string; endsAt: string; note: string }
@@ -129,7 +145,7 @@ export const manageBarber = (id: string, action: "waive" | "unlist" | "relist") 
 
 /* ───────── What the pages say about an appointment ───────── */
 export const minutesOf = (a: Pick<Appointment, "startsAt" | "endsAt">) => Math.round((Date.parse(a.endsAt) - Date.parse(a.startsAt)) / 6e4);
-export const serviceNames = (a: Pick<Appointment, "services">) => a.services.map((s) => s.name).join(", ");
+export const serviceNames = (a: Pick<Appointment, "services">) => a.services.map((s) => offerName(s.name)).join(", ");
 /** Still ahead or happening: it belongs in Upcoming. */
 export const isUpcoming = (a: Appointment, now = Date.now()) => ["requested", "held", "confirmed"].includes(a.status) && Date.parse(a.endsAt) > now;
 /** Until this moment the client can cancel for free. */
@@ -198,15 +214,17 @@ export function openText(b: Pick<Barber, "hours" | "awayUntil" | "timezone">, no
 export const addressText = (b: Pick<Barber, "place" | "address" | "city" | "shopName" | "travelMiles">) => (b.place === "shop" && b.address ? [b.address, b.city].filter(Boolean).join(", ") : whereText(b));
 
 /* ───────── Finding a barber ───────── */
-export interface Filters { q: string; category: Category | ""; today: boolean; language: string; maxCents: number | null; sort: "recommended" | "near" | "price" | "rating" }
-export const NO_FILTERS: Filters = { q: "", category: "", today: false, language: "", maxCents: null, sort: "recommended" };
+export interface Filters { q: string; category: Category | ""; /** One of the names under that category. */ offer: string; today: boolean; language: string; maxCents: number | null; sort: "recommended" | "near" | "price" | "rating" }
+export const NO_FILTERS: Filters = { q: "", category: "", offer: "", today: false, language: "", maxCents: null, sort: "recommended" };
 export const filterCount = (f: Filters) => Number(Boolean(f.category)) + Number(f.today) + Number(Boolean(f.language)) + Number(f.maxCents != null);
+/** What the Sort button says. */
+export const sortText = (s: Filters["sort"]) => s === "near" ? t("Sorting by distance") : s === "price" ? t("Sorting by price") : s === "rating" ? t("Sorting by rating") : t("Sorting by recommended");
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
   const words = plain(f.q).split(/[\s,]+/).filter(Boolean);
   const out = list.filter((b) => {
-    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1]), ...b.specialties.map((c) => SPECIALTIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
-    return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.language || b.languages.includes(f.language))
+    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1]), ...(b.offers ?? []).flatMap((n) => [n, offerName(n)]), ...b.specialties.map((c) => SPECIALTIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
+    return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.offer || (b.offers ?? []).some((n) => offerOf(n) === f.offer)) && (!f.language || b.languages.includes(f.language))
       && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!f.today || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
   });
   // Recommended: barbers who can be booked, then the best rated (a few reviews count for less than many), then who's free first.
@@ -243,6 +261,6 @@ export const mapsLink = (place: string) => `https://maps.apple.com/?q=${encodeUR
 /** A calendar file for "Add to calendar". */
 export function calendarFile(a: Appointment, site: string) {
   const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, ""), esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Haitian Barbers//EN", "BEGIN:VEVENT", `UID:${a.id}@haitianbarbers.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//koupe//EN", "BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
     `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }

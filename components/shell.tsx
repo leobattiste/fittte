@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackButton, pageOpened } from "@/components/back";
-import { Bell, Calendar, Chats, Grid, Scissors, UserCircle, type Icon as IconType } from "@/components/icons";
+import { Bell, Calendar, Chats, Grid, UserCircle, UsersThree, type Icon as IconType } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { isBarber } from "@/lib/links";
 import { useApp } from "@/lib/store";
@@ -14,7 +14,7 @@ import { Sheet, Toast } from "./ui";
 
 /** The five places, the same as the iPhone app. A barber's Dashboard takes the place of Appointments. */
 const tabsFor = (me: Me, unread: number): { href: string; label: string; Icon: IconType; n?: number }[] => [
-  { href: "/barbers", label: t("Barbers"), Icon: Scissors },
+  { href: "/barbers", label: t("Barbers"), Icon: UsersThree },
   isBarber(me) ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
   { href: "/messages", label: t("Messages"), Icon: Chats, n: unread },
   { href: "/notifications", label: t("Notifications"), Icon: Bell, n: me.unreadNotifications },
@@ -72,9 +72,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-frame flex flex-col">
-      {/* Phones have no header: the main pages start with their title, the others with a back button. A conversation has its own row. */}
-      <header className={clsx("sticky top-0 z-40 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
-        <div className="header-fade" aria-hidden />
+      {/* Phones have no header: the main pages start with their title, the others with a back button that scrolls away with the page. A conversation has its own row. */}
+      <header className={clsx("relative z-40 lg:sticky lg:top-0 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
+        <div className="header-fade hidden lg:block" aria-hidden />
         <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4">
           <div>{!root && !chat && <BackButton home={PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
           <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>

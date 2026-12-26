@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { MapPin } from "@/components/icons";
 import { t } from "@/lib/i18n";
@@ -12,24 +12,35 @@ async function lookup(params: string): Promise<Place[]> {
   return d.places ?? [];
 }
 
-/** Asks the browser for the current position, then turns it into a city. */
+/** The browser's own answer. Rough first, because it's quick; if that fails, once more with GPS. */
+const position = (exact = false) => new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, (e) => {
+  if (e.code === e.PERMISSION_DENIED || exact) reject(e); else position(true).then(resolve, reject);
+}, { enableHighAccuracy: exact, timeout: exact ? 20000 : 8000, maximumAge: 300000 }));
+
+/** Asks the browser for the current position, then turns it into a city. The browser asks the person the first time. */
 export function useMyLocation() {
   const [busy, setBusy] = useState(false);
-  const locate = (): Promise<Place> => new Promise((resolve, reject) => {
-    if (!("geolocation" in navigator)) { reject(new Error(t("Your browser can't share your location. Type a city instead."))); return; }
+  const locate = useCallback(async (): Promise<Place> => {
+    if (!("geolocation" in navigator)) throw new Error(t("Your browser can't share your location. Type a city instead."));
     setBusy(true);
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      try {
-        const { latitude: lat, longitude: lng } = pos.coords;
-        const [p] = await lookup(`lat=${lat}&lng=${lng}`).catch(() => [] as Place[]);
-        resolve(p ? { ...p, label: [p.city, p.state].filter(Boolean).join(", ") || p.label, lat, lng } : { label: t("your location"), city: null, state: null, lat, lng });
-      } finally { setBusy(false); }
-    }, (err) => {
-      setBusy(false);
-      reject(new Error(err.code === err.PERMISSION_DENIED ? t("Location is off for this site. Allow it in your browser settings, or type a city.") : t("Couldn't get your location. Type a city instead.")));
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-  });
+    try {
+      const { latitude: lat, longitude: lng } = (await position()).coords;
+      const [p] = await lookup(`lat=${lat}&lng=${lng}`).catch(() => [] as Place[]);
+      return p ? { ...p, label: [p.city, p.state].filter(Boolean).join(", ") || p.label, lat, lng } : { label: t("your location"), city: null, state: null, lat, lng };
+    } catch (e) {
+      throw new Error((e as GeolocationPositionError).code === 1 ? t("Location is off for this site. Allow it in your browser settings, or type a city.") : t("Couldn't get your location. Type a city instead."));
+    } finally { setBusy(false); }
+  }, []);
   return { locate, busy };
+}
+const ASKED = "koupe:near";
+/** Whether to look up the position when Barbers opens: yes if it's already allowed, and once if the browser hasn't asked yet. */
+export async function mayLocate(): Promise<boolean> {
+  if (!("geolocation" in navigator)) return false;
+  let state = "prompt";
+  try { state = (await navigator.permissions.query({ name: "geolocation" })).state; } catch { /* an older browser can't say */ }
+  if (state !== "prompt") return state === "granted";
+  try { if (localStorage.getItem(ASKED)) return false; localStorage.setItem(ASKED, "1"); return true; } catch { return false; }
 }
 
 /** Text field with place suggestions and a "Use my location" button. */

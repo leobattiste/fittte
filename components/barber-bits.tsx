@@ -39,11 +39,11 @@ export function useSaved(barber: string, saved: boolean): [boolean, () => Promis
   }];
 }
 
-/** One barber in a list: photo, name and address; their cuts in small squares; then if they're open, how good and how much. A line on top, no card. */
+/** One barber in a list: photo, name and address; their cuts in small squares; then if they're open, how good and how much. */
 export function BarberRow({ b }: { b: Barber }) {
   const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [], hours = openText(b);
   return (
-    <article className="min-w-0 border-t border-line py-4">
+    <article className="card min-w-0 overflow-hidden py-4">
       <Link href={profileHref(b)} className="flex items-center gap-3 px-4 transition-opacity active:opacity-60">
         <Avatar person={b} size={48} />
         <span className="min-w-0 flex-1"><h3 className="truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]">{b.name}</h3>
@@ -56,5 +56,18 @@ export function BarberRow({ b }: { b: Barber }) {
         {b.fromCents != null && <span className="shrink-0 tabular-nums">{t("From {price}", { price: dollars(b.fromCents) })}</span>}
       </Link>
     </article>
+  );
+}
+
+/** The same barber without the cuts, small enough to sit on the map. */
+export function BarberMini({ b }: { b: Barber }) {
+  const hours = openText(b);
+  return (
+    <Link href={profileHref(b)} className="card flex min-w-0 items-center gap-3 p-3 transition-opacity active:opacity-60">
+      <Avatar person={b} size={56} />
+      <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-3"><span className="truncate text-headline">{b.name}</span>{b.fromCents != null && <span className="shrink-0 text-subhead tabular-nums">{t("From {price}", { price: dollars(b.fromCents) })}</span>}</span>
+        <span className="block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${t("{n} mi", { n: b.miles })}` : ""}</span>
+        <span className="flex items-center justify-between gap-3 text-subhead"><span className={clsx("min-w-0 truncate", !hours?.open && "text-muted")}>{hours?.text}</span><Rating b={b} className="shrink-0" /></span></span>
+    </Link>
   );
 }

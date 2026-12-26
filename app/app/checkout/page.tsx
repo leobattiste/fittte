@@ -19,7 +19,7 @@ export default function AppCheckout() {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     const given = (window as unknown as Bridge).hbApp;
-    if (!given?.token || !given.appointment) { setError(t("Open this from the Haitian Barbers app.")); return; }
+    if (!given?.token || !given.appointment) { setError(t("Open this from the koupe app.")); return; }
     setError(null);
     try {
       const res = await fetch("/api/appointments/pay", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${given.token}` }, body: JSON.stringify({ id: given.appointment }) });

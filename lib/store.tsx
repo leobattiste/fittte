@@ -25,7 +25,7 @@ export function cleanLinks(l: SocialLinks): SocialLinks {
 }
 const GUEST: Me = {
   id: "", email: "", name: "", username: null, bio: "", avatarUrl: null, city: null, state: null, languages: [], links: {},
-  barber: null, payouts: false, allowRequests: true, isAdmin: false, lang: "en", prefs: { requests: true, messages: true, email: true }, unreadNotifications: 0,
+  barber: null, payouts: false, newToRequests: false, isAdmin: false, lang: "en", prefs: { requests: true, messages: true, email: true }, unreadNotifications: 0,
 };
 
 interface Data {
@@ -90,7 +90,7 @@ interface Store extends Data {
   refresh: () => Promise<void>;
   loadProfile: (username: string) => Promise<PublicProfile | null>;
   uploadPhoto: (file: File) => Promise<string | null>;
-  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "allowRequests" | "city" | "state" | "languages" | "links">>) => Promise<boolean>;
+  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "newToRequests" | "city" | "state" | "languages" | "links">>) => Promise<boolean>;
   sendMessage: (peerId: string, text: string) => Promise<string | null>;
   /** Loads the conversation. Returns false when it can't. */
   openThread: (id: string) => Promise<boolean>;
@@ -154,7 +154,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         username: (a.username as string) ?? null, bio: String(a.bio ?? ""), avatarUrl: (a.avatar_url as string) ?? null,
         city: (a.city as string) ?? null, state: (a.state as string) ?? null, languages: (a.languages as string[]) ?? [], links: (a.links as SocialLinks) ?? {},
         barber: (a.barber as Me["barber"]) ?? null, payouts: Boolean((a.payouts as Row | null)?.enabled),
-        allowRequests: a.allow_requests !== false, isAdmin: Boolean(a.is_admin), lang: isLang(a.lang) ? a.lang : "en",
+        newToRequests: Boolean(a.new_to_requests), isAdmin: Boolean(a.is_admin), lang: isLang(a.lang) ? a.lang : "en",
         prefs: { ...GUEST.prefs, ...((a.notification_prefs as Partial<NotificationPrefs>) ?? {}) },
         unreadNotifications: Number(a.unread_notifications ?? 0),
       },
@@ -253,7 +253,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (error) throw new Error(say("We couldn't load this profile. Check your connection and try again."));
       if (!row) return null;
       const r = row as Row;
-      return { ...toPerson(r), bio: String(r.bio ?? ""), city: (r.city as string) ?? null, state: (r.state as string) ?? null, languages: (r.languages as string[]) ?? [], allowRequests: r.allow_requests !== false };
+      return { ...toPerson(r), bio: String(r.bio ?? ""), city: (r.city as string) ?? null, state: (r.state as string) ?? null, languages: (r.languages as string[]) ?? [] };
     },
 
     uploadPhoto: async (file) => {
@@ -284,7 +284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (patch.username !== undefined) upd.username = patch.username ? patch.username.toLowerCase() : null;
         if (patch.bio !== undefined) upd.bio = patch.bio.slice(0, 600);
         if (patch.avatarUrl !== undefined) upd.avatar_url = patch.avatarUrl;
-        if (patch.allowRequests !== undefined) upd.allow_requests = patch.allowRequests;
+        if (patch.newToRequests !== undefined) upd.new_to_requests = patch.newToRequests;
         const txt = (v: string | null | undefined, n: number) => (v ?? "").trim().slice(0, n) || null;
         if (patch.city !== undefined) upd.city = txt(patch.city, 60);
         if (patch.state !== undefined) upd.state = txt(patch.state, 40);

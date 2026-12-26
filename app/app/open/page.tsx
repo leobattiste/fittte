@@ -39,7 +39,7 @@ export default function OpenFromApp() {
   return (
     <div className="px-4 pt-6">
       <h1 className="text-title3 font-semibold">{state === "switch" ? say("Continue from the app") : say("This link has expired")}</h1>
-      <p className="mt-1.5 text-subhead text-muted">{state === "switch" ? say("This signs this browser in with the account you use in the Haitian Barbers app.") : say("Go back to the Haitian Barbers app and open the page again.")}</p>
+      <p className="mt-1.5 text-subhead text-muted">{state === "switch" ? say("This signs this browser in with the account you use in the koupe app.") : say("Go back to the koupe app and open the page again.")}</p>
       {state === "switch" && <Button className="mt-5" onClick={() => void enter()}>{say("Continue")}</Button>}
     </div>
   );

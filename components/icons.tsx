@@ -1,8 +1,8 @@
 import type { ComponentType } from "react";
 import {
-  ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, DotsThreeIcon,
+  ArrowsInIcon, ArrowsOutIcon, ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
   EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, ProhibitIcon,
-  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, UserCircleIcon, UserIcon, UsersIcon, WarningIcon, XIcon,
+  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
@@ -13,6 +13,8 @@ const mk = (Drawing: PhosphorIcon, weight: "regular" | "bold" = "regular"): Icon
     return <Drawing className={className} weight={filled ? "fill" : weight} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />;
   };
 
+export const ArrowsIn = mk(ArrowsInIcon);
+export const ArrowsOut = mk(ArrowsOutIcon);
 export const ArrowUp = mk(ArrowUpIcon);
 export const Bell = mk(BellIcon);
 export const Bookmark = mk(BookmarkSimpleIcon);
@@ -26,6 +28,7 @@ export const Chat = mk(ChatCircleIcon);
 export const Chats = mk(ChatsCircleIcon);
 export const Check = mk(CheckIcon, "bold");
 export const Copy = mk(CopyIcon);
+export const Crosshair = mk(CrosshairIcon);
 export const Dots = mk(DotsThreeIcon, "bold");
 export const Envelope = mk(EnvelopeSimpleIcon);
 export const Eye = mk(EyeIcon);
@@ -55,5 +58,6 @@ export const Trash = mk(TrashIcon);
 export const User = mk(UserIcon);
 export const UserCircle = mk(UserCircleIcon);
 export const Users = mk(UsersIcon);
+export const UsersThree = mk(UsersThreeIcon);
 export const Warning = mk(WarningIcon);
 export const X = mk(XIcon);

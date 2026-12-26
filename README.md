@@ -1,4 +1,4 @@
-# Haitian Barbers
+# koupe
 
 Find and book Haitian barbers, starting in Orlando. Clients book an open time for free. Barbers build their own page in nine steps, pay $50 once and publish it, and get their own page, calendar and optional deposits. No commission. The repository is still named fittte, which this grew out of; the tag `fittte-final` is the last version of that site.
 

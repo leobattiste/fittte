@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: { default: NAME, template: `%s | ${NAME}` },
   description: "Find and book Haitian barbers.",
   openGraph: { siteName: NAME, type: "website", images: ["/og.png"] },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "HB" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: NAME },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };

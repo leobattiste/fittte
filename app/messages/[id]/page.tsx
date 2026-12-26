@@ -140,7 +140,7 @@ function Chat({ id }: { id: string }) {
         {(!thread || (thread.loaded && !thread.messages.length)) && (
           <div className="pt-6">
             <h2 className="text-title3 font-semibold">{say("Message {name}", { name: first })}</h2>
-            <p className="mt-1 max-w-[460px] text-subhead text-muted">{say("Your first message arrives as a request.")}</p>
+            <p className="mt-1 max-w-[460px] text-subhead text-muted">{say("Ask about a style, a price or a time.")}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {[say("Hi! Do you have time this week?"), say("Do you do this style?"), say("Do you cut kids' hair?")].map((t) => (
                 <button key={t} onClick={() => setText(t)} className="pick pressable text-subhead">{t}</button>

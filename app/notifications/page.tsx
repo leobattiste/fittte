@@ -5,7 +5,7 @@ import { useApp } from "@/lib/store";
 import { relTime } from "@/lib/format";
 import { lang, t } from "@/lib/i18n";
 import { composeNotificationEmail } from "@/lib/notification-email";
-import { SITE } from "@/lib/site";
+import { NAME, SITE } from "@/lib/site";
 import { Gear } from "@/components/icons";
 import { Avatar, Button, Empty, linkButton, LoadError, Skeleton } from "@/components/ui";
 import type { AppNotification } from "@/lib/types";
@@ -57,7 +57,7 @@ export default function Notifications() {
             return (
               <li key={n.id}>
                 <Link href={d.href} className={"flex items-start gap-3 p-4 transition-colors active:bg-ink/5"}>
-                  <Avatar person={n.actor ?? { id: "hb", name: "H B" }} size={44} />
+                  <Avatar person={n.actor ?? { id: "hb", name: NAME }} size={44} />
                   <div className="min-w-0 flex-1">
                     <p className="text-body">{d.title}</p>{d.text && <p className="text-subhead text-muted">{d.text}</p>}
                     <p className="mt-1 text-caption text-muted">{relTime(n.createdAt)}</p>

@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Rating, Stars, useSaved } from "@/components/barber-bits";
-import { Gallery } from "@/components/gallery";
+import { Gallery, PhotoGrid } from "@/components/gallery";
 import { Check, Dots, Share } from "@/components/icons";
 import { MemberMenu } from "@/components/report-sheet";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
-import { getBarber, mapsLink, openText, payNames, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
+import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, payNames, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
 import { dollars, shortDate } from "@/lib/format";
 import { clockText, count, dateIn, DAY_KEYS, dayName, lengthText, t, weekday, whenText } from "@/lib/i18n";
 import { bookHref } from "@/lib/links";
@@ -35,13 +35,14 @@ export default function ProfilePage() {
   return person ? <MemberPage p={person} /> : <Empty page title={t("This page isn't available")} text={t("The link may be old, or the barber may have closed their page.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
 }
 
-type Tab = "overview" | "services" | "rules" | "reviews";
-/** The photos, who it is, and Book, Message and ···. Under them four tabs: where and when, what they cut, the rules, and what people say. */
+type Tab = "overview" | "services" | "photos" | "rules" | "reviews";
+/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: about and where, services, photos, the rules, and what people say. */
 function BarberPage({ b }: { b: BarberDetail }) {
   const { me, showToast, requireAccount } = useApp();
   const router = useRouter();
-  const [menu, setMenu] = useState(false), [tab, setTab] = useState<Tab>("overview");
+  const [menu, setMenu] = useState(false), [tab, setTab] = useState<Tab>("services");
   const [photo, setPhoto] = useState<number | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
   const mine = b.id === me.id, live = b.status === "live", city = [b.city, b.state].filter(Boolean).join(", "), address = [b.shopName, b.address, city].filter(Boolean).join(", ");
@@ -61,7 +62,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <div className="lg:sticky lg:top-[92px]">{photos.length ? <Gallery photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} photoClass="aspect-square" /> : <div className="panel mx-4 p-4 text-subhead text-muted">{t("No photos yet.")}</div>}</div>
+      <div className="lg:sticky lg:top-[92px]">{photos.length ? <Gallery photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} onAll={() => { setTab("photos"); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} photoClass="aspect-square" /> : <div className="panel mx-4 p-4 text-subhead text-muted">{t("No photos yet.")}</div>}</div>
       <div className="min-w-0">
         <header className="px-4 pt-5 lg:pt-0">
           <div className="flex items-center gap-4">
@@ -81,35 +82,37 @@ function BarberPage({ b }: { b: BarberDetail }) {
           </div>
         </header>
 
-        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "overview", label: t("Overview") }, { value: "services", label: t("Services") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
+        <div ref={tabsRef} className="scroll-mt-4 px-4 pt-5 lg:scroll-mt-[92px]"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "overview", label: t("Overview") }, { value: "services", label: t("Services") }, { value: "photos", label: t("Photos") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
         <TabPanel id="barber" value="overview" selected={tab}>
         <Group className="!pt-4">
-          {b.place === "shop" ? <><Row label={b.shopName ?? t("Shop")} sub={[b.address, city, b.directions].filter(Boolean).join(", ")} /><a href={mapsLink(address)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></>
-            : <Row label={[b.shopName, city].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {n} miles from {city}.", { n: b.travelMiles ?? 0, city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} />}
-          {hours && <Row label={<span className="font-semibold">{hours.text}</span>} sub={live ? b.next ? t("Next opening: {when}", { when: whenText(b.next, b.timezone, undefined, true) }) : t("Fully booked for the next two weeks") : undefined} />}
-          {[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => <Row key={d} label={<span className={d === today ? "font-semibold" : ""}>{dayName(d)}</span>} detail={hoursOf(d)} />)}
-        </Group>
-        <Group>
           {b.bio && <p className="whitespace-pre-line p-4 text-body [overflow-wrap:anywhere]">{b.bio}</p>}
           {b.languages.length > 0 && <Row label={t("Speaks")} detail={b.languages.map((l) => t(l)).join(", ")} />}
           {b.payMethods.length > 0 && <Row label={t("Takes")} detail={payNames(b.payMethods)} />}
           {links.map(([k, h]) => <Row key={k} label={{ instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", website: t("Website") }[k]} detail={<a href={h!} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4">{linkText(h!)}</a>} />)}
         </Group>
+        <Group>
+          {b.place === "shop" ? <><Row label={b.shopName ?? t("Shop")} sub={[b.address, city, b.directions].filter(Boolean).join(", ")} /><a href={mapsLink(address)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></>
+            : <Row label={[b.shopName, city].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {n} miles from {city}.", { n: b.travelMiles ?? 0, city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} />}
+          {hours && <Row label={<span className="font-semibold">{hours.text}</span>} sub={live ? b.next ? t("Next opening: {when}", { when: whenText(b.next, b.timezone, undefined, true) }) : t("Fully booked for the next two weeks") : undefined} />}
+          {[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => <Row key={d} label={<span className={d === today ? "font-semibold" : ""}>{dayName(d)}</span>} detail={hoursOf(d)} />)}
+        </Group>
         </TabPanel>
         <TabPanel id="barber" value="services" selected={tab}>
-        <Group className="!pt-4" footer={<>{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel until {n} hours before.", { n: b.cancelHours })}</>}>
-          {!b.services.length ? <p className="p-4 text-subhead text-muted">{t("No services yet.")}</p> : b.services.map((s) => {
+        {!b.services.length ? <p className="px-4 pt-4 text-subhead text-muted">{t("No services yet.")}</p> : byCategory(b.services).map(([c, list], i, all) => (
+          <Group key={c} className={i ? "" : "!pt-4"} header={categoryName(c)} footer={i === all.length - 1 && <>{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel until {n} hours before.", { n: b.cancelHours })}</>}>{list.map((s) => {
             const on = picked.includes(s.id), body = <>
               {s.photoUrl && <img src={s.photoUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />}
-              <span className="min-w-0 flex-1"><span className="block text-headline">{s.name}</span>
+              <span className="min-w-0 flex-1"><span className="block text-headline">{offerName(s.name)}</span>
                 <span className="mt-0.5 block text-subhead text-muted">{lengthText(s.minutes)}{s.depositCents > 0 ? ` · ${t("{amount} deposit to book", { amount: dollars(s.depositCents) })}` : ""}</span>
                 {s.description && <span className="mt-0.5 block text-subhead text-muted">{s.description}</span>}</span>
               <span className="shrink-0 text-headline tabular-nums">{dollars(s.priceCents)}</span></>;
             return live && !mine ? <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="flex w-full items-start gap-3 p-4 text-left transition-colors active:bg-ink/5">{body}<Tick on={on} /></button> : <div key={s.id} className="flex items-start gap-3 p-4">{body}</div>;
-          })}
-        </Group>
+          })}</Group>))}
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}
+        </TabPanel>
+        <TabPanel id="barber" value="photos" selected={tab}>
+          {photos.length ? <PhotoGrid photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} /> : <p className="px-4 pt-4 text-subhead text-muted">{t("No photos yet.")}</p>}
         </TabPanel>
         <TabPanel id="barber" value="rules" selected={tab}>
         <Group className="!pt-4" footer={t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} sub={d} />)}</Group>

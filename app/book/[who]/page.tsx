@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, X } from "@/components/icons";
-import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { DemoCheckout, InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
 import { LocationInput } from "@/components/location";
 import { TimePicker } from "@/components/time-picker";
 import { AfterBooking } from "@/components/appointment";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Skeleton } from "@/components/ui";
-import { bookBarber, freeUntil, getBarber, milesBetween, payNames, rulesOf, whereText, moveAppointment, myAppointments, minutesOf, type Appointment, type BarberDetail, type Where } from "@/lib/barbers";
+import { bookBarber, freeUntil, getBarber, milesBetween, payNames, rulesOf, whereText, moveAppointment, myAppointments, minutesOf, offerName, serviceNames, type Appointment, type BarberDetail, type Where } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { exactWhen, lengthText, t, whenText } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
@@ -33,6 +33,7 @@ function Book() {
   const [reload, setReload] = useState(0);
   const [done, setDone] = useState<Appointment | null>(null);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
+  const [demo, setDemo] = useState<Appointment | null>(null);
   const file = useRef<HTMLInputElement>(null), pending = useRef<Appointment | null>(null);
 
   const load = useCallback(async () => {
@@ -62,6 +63,7 @@ function Book() {
     setBusy(true);
     try {
       const a = moving ? await moveAppointment(moving.id, time) : await bookBarber(b.id, picked, time, note, photo, mobile && spot ? { ...spot, address: [spot.address, unit.trim()].filter(Boolean).join(", ") } : null);
+      if (a.status === "held" && a.demo) { pending.current = a; setDemo(a); return; }
       if (a.status === "held") { try { const c = await depositCheckout(a.id); pending.current = a; setCheckout(c); return; } catch (e) { showToast((e as Error).message); } }
       setDone(a); window.scrollTo(0, 0);
     } catch (e) { showToast((e as Error).message); setReload((n) => n + 1); }
@@ -74,10 +76,10 @@ function Book() {
     <>
       <Link href={profileHref(b)} className="mx-4 flex items-center gap-3"><Avatar person={b} size={52} /><div className="min-w-0"><h1 className="truncate text-title2">{moving ? t("Move your appointment") : t("Book {name}", { name: b.name })}</h1><p className="truncate text-subhead text-muted">{whereText(b)}</p></div></Link>
 
-      {moving ? <Group header={t("Now")}><Row label={moving.services.map((s) => s.name).join(", ")} sub={whenText(moving.startsAt, moving.timezone)} /></Group> : (
+      {moving ? <Group header={t("Now")}><Row label={serviceNames(moving)} sub={whenText(moving.startsAt, moving.timezone)} /></Group> : (
         <Group header={t("Services")}>{b.services.map((s) => { const on = picked.includes(s.id); return (
           <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id].slice(-6))} className="flex w-full items-center gap-4 p-4 text-left">
-            <span className="min-w-0 flex-1"><span className="block text-body">{s.name}</span><span className="block text-subhead text-muted">{lengthText(s.minutes)}</span></span><span className="text-body tabular-nums">{dollars(s.priceCents)}</span>
+            <span className="min-w-0 flex-1"><span className="block text-body">{offerName(s.name)}</span><span className="block text-subhead text-muted">{lengthText(s.minutes)}</span></span><span className="text-body tabular-nums">{dollars(s.priceCents)}</span>
             <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-footnote ${on ? "bg-ink text-paper" : "bg-chip"}`}>{on ? "✓" : ""}</span></button>); })}</Group>
       )}
 
@@ -112,6 +114,7 @@ function Book() {
       {time && !moving && <Group header={t("Booking rules")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
 
       <div className="footer-fade sticky bottom-0 z-10 mt-4 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8"><Button className="w-full" disabled={!time || busy || needsSpot || Boolean(far)} onClick={() => void submit()}>{busy ? t("One moment…") : !minutes ? t("Pick a service") : !time ? t("Pick a time") : needsSpot ? t("Add your address") : label}</Button></div>
+      <DemoCheckout a={demo} onClose={() => { setDemo(null); setDone(pending.current); }} />
       <InAppCheckout session={checkout} title={t("Pay your deposit")} onClose={() => { setCheckout(null); setDone(pending.current); }} onComplete={() => { setTimeout(() => { setCheckout(null); setDone(pending.current); window.scrollTo(0, 0); }, 900); }} />
     </>
   );

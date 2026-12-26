@@ -5,7 +5,7 @@ import { NavBar } from "@/components/ui";
 // DRAFT. Have a Florida lawyer review these before launch. English only, so there is one version that counts.
 const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   about: { title: "About us", body: [
-    ["What we do", "Haitian Barbers helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
+    ["What we do", "koupe helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
     ["Who the barbers are", "Independent barbers who work in a barbershop, in a private studio or at their clients' homes. They set their own prices, hours and rules. Every licensed barber who serves the community is welcome, whatever their background."],
     ["What we check", "Barbers publish their own pages. Each one confirms they hold the license their state requires. We don't check identities or licenses, inspect shops or run background checks. We read every report and take down pages that break the rules."],
     ["How we make money", "Barbers pay a one-time $50 application fee when they publish their page. We take no commission on appointments. Clients pay nothing to book."],
@@ -19,7 +19,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["If someone breaks these rules", "We may remove a review or photo, take down a page, cancel appointments or close an account."],
   ] },
   terms: { title: "Terms of service", body: [
-    ["Agreement", "By using Haitian Barbers you agree to these terms and the community rules. You must be 18 or older to have an account. You can book for a child you're responsible for."],
+    ["Agreement", "By using koupe you agree to these terms and the community rules. You must be 18 or older to have an account. You can book for a child you're responsible for."],
     ["Our role", "We provide the booking service. Barbers are independent businesses, not our employees or agents. The haircut is an agreement between you and the barber, and the barber is responsible for it, for their license, the place they work in and their taxes. We don't check barbers' identities, licenses or shops, and we don't promise that what a barber says is true."],
     ["Barbers", "By publishing a page you confirm that you are 18 or older, that you hold every license your state requires for the services you offer and the place you offer them in, and that what you entered is true. Keep your page accurate: services, prices, length, hours, place and photos. If your license is suspended or expires, pause your page until it's valid again. We may ask you to show it, and we may take your page down if you can't."],
     ["Application fee", "The one-time $50 fee is due when you publish your page, and your page goes live right after. It isn't refundable, including if we take your page down for breaking these terms. If it's refunded or charged back, your page is taken down. We take no commission. If we ever add a paid plan, we'll tell you at least 30 days before, and it will be your choice."],
@@ -36,13 +36,13 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   privacy: { title: "Privacy policy", body: [
     ["What we collect", "Your name, email, photo and language. Appointments, messages, reviews and reports. For barbers: full name, birth date, phone, city, where they work, services, hours and photos. For clients of barbers who travel: the address they give for the appointment. Basic device and error information."],
     ["What others see", "A barber's page is public: name, photo, specialties, services, prices, hours, cuts, reviews and city. A barbershop's address is public. A private studio's address is shown only to people with a confirmed appointment. A mobile barber's page shows a city and how far they travel. Barbers' full names, birth dates and phones are seen only by our team. A client's name, photo, note and past visits are seen by the barbers they book, and their address by a mobile barber once the appointment is confirmed. Reviews show a first name."],
-    ["Location", "We use your location only when you ask for barbers near you. It isn't saved."],
+    ["Location", "If you allow it, we use your location to show how far barbers are from you. It isn't saved."],
     ["Payments", "Stripe handles cards, deposits, refunds and payouts. We never see full card or bank numbers."],
     ["How we use it", "To run bookings, send reminders and messages, keep people safe and fix problems. We don't sell your information or use it for ads."],
     ["Who we share it with", "Companies that run parts of the service for us (hosting, database, email, payments, error tracking, maps), and authorities when the law requires it."],
     ["Calendar and alerts", "The iPhone app adds an appointment to your calendar only when you tap the button, and never reads your calendar."],
     ["How long we keep it", "As long as you have an account. If you delete it, your page, photos and messages are removed. Past appointments stay with the other person, with your name and what was booked."],
-    ["Your choices", "Change or delete your information in Profile, turn off emails and alerts, or write to support@haitianbarbers.com to get a copy of what we have."],
+    ["Your choices", "Change or delete your information in Profile, turn off emails and alerts, or write to support@fittte.com to get a copy of what we have."],
     ["Children", "Accounts are for people 18 and older. If a photo of your child is here without your OK, write to us and we'll remove it."],
     ["Changes", "If we change this in a way that matters, we'll tell you by email or in the app before it takes effect."],
   ] },
@@ -55,7 +55,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["Blocking", "Block someone from the menu on their page. You won't see each other or be able to message or book."],
   ] },
   contact: { title: "Contact us", body: [
-    ["Email", "Write to support@haitianbarbers.com. We answer within 1 to 2 business days."],
+    ["Email", "Write to support@fittte.com. We answer within 1 to 2 business days."],
     ["Phone", "(321) 236-2250."],
     ["About an appointment", "Include the date and the reference on the receipt. Never send a card number or password."],
     ["Barbers", "For your page, fee or payouts, write from the email on your account."],

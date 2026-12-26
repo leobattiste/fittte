@@ -2,8 +2,8 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
-import { canCancelFree, canMove, calendarFile, depositText, freeUntil, isUpcoming, lateAt, mapsLink, minutesOf, myAppointments, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
+import { DemoCheckout, InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { canCancelFree, canMove, calendarFile, depositText, freeUntil, isUpcoming, lateAt, mapsLink, minutesOf, myAppointments, offerName, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
 import { dollars, shortDate } from "@/lib/format";
 import { count, exactWhen, lengthText, t, timeOf, whenText } from "@/lib/i18n";
 import { bookHref, profileHref } from "@/lib/links";
@@ -27,14 +27,14 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   const { showToast } = useApp();
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "more" | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
-  const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
+  const [checkout, setCheckout] = useState<CheckoutSession | null>(null), [demo, setDemo] = useState(false);
   const barber = a.side === "barber", now = Date.now(), started = Date.parse(a.startsAt) <= now, upcoming = isUpcoming(a, now), free = canCancelFree(a, now), movable = canMove(a, now), waited = now >= lateAt(a);
   const act = async (action: Parameters<typeof respond>[1], done: string, reason = "") => {
     setBusy(true);
     try { const r = await respond(a.id, action, reason); if (r.refund) void sendRefund(a.id).then(onChange); setSheet(null); showToast(done); onChange(); }
     catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); }
   };
-  const pay = async () => { setBusy(true); try { setCheckout(await depositCheckout(a.id)); } catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); } };
+  const pay = async () => { if (a.demo) { setDemo(true); return; } setBusy(true); try { setCheckout(await depositCheckout(a.id)); } catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); } };
   const name = a.peer.name, canFinish = barber && started && ["confirmed", "completed", "no_show"].includes(a.status) && Date.parse(a.endsAt) > now - 3 * 864e5;
 
   return (
@@ -96,6 +96,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       {sheet === "move" && <MoveSheet a={a} onClose={() => setSheet(null)} onDone={onChange} />}
       {sheet === "review" && <ReviewSheet a={a} onClose={() => setSheet(null)} onDone={onChange} />}
       {a.peer.id && <ReportSheet open={sheet === "report"} onClose={() => setSheet(null)} name={name} subjectId={a.peer.id} appointmentId={a.id} />}
+      <DemoCheckout a={demo ? a : null} onClose={() => setDemo(false)} />
       <InAppCheckout session={checkout} title={t("Pay your deposit")} onClose={() => { setCheckout(null); onChange(); }} onComplete={() => setTimeout(() => { setCheckout(null); onChange(); setTimeout(onChange, 2500); }, 1200)} />
     </article>
   );
@@ -117,7 +118,7 @@ export function Receipt({ a }: { a: Appointment }) {
       <p className="mt-3">{exactWhen(a.startsAt, a.timezone)}</p>
       <p className="text-subhead text-muted">{t("Client")}: {a.side === "client" ? me.name : a.peer.name}</p>
       <dl className="hairlines panel mt-4 px-4">
-        {a.services.map((s) => <Line key={s.id} l={s.name} v={dollars(s.priceCents)} />)}
+        {a.services.map((s) => <Line key={s.id} l={offerName(s.name)} v={dollars(s.priceCents)} />)}
         <Line l={t("Total")} v={dollars(a.priceCents)} strong />
         {paid && <Line l={`${t("Deposit paid by card")}${a.paidAt ? `, ${shortDate(a.paidAt)}` : ""}`} v={dollars(a.depositCents)} />}
         {a.deposit === "refunded" && <Line l={t("Deposit refunded")} v={`−${dollars(a.depositCents)}`} />}

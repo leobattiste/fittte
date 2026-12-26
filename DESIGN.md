@@ -1,8 +1,8 @@
-# Haitian Barbers design guide
+# koupe design guide
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Haitian Barbers (haitianbarbers.com, "HB" on the icon) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, pay $50 once and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+koupe (always lowercase; "cut" in Haitian Creole; a "k" on the icon; at fittte.com until it has its own domain) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, pay $50 once and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
 
 ---
 
@@ -44,7 +44,7 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 
 ### Type
 
-The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Vampiro One, "Haitian Barbers", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
+The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Vampiro One, "koupe", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
 
 | Class | Size / line | Use |
 |---|---|---|
@@ -75,9 +75,9 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 
 **Phones and tablets (under 1024px):** the app column, 430px wide (760px from 768px). Phone layouts must not change when desktop work is done.
 
-**No header with the name.** Phones: the main pages start with their title; every other page has only a round back button (`components/back.tsx`) floating at the top left, and a conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
+**No header with the name.** Phones: the main pages start with their title; every other page has only a round back button (`components/back.tsx`) at the top left that scrolls away with the page: nothing is pinned at the top. A conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
 
-**Menu bar (phones and tablets):** a floating glass capsule with symbols only, the same as the iPhone app: Barbers, Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
+**Menu bar (phones and tablets):** a floating glass capsule with symbols only, the same as the iPhone app: Barbers (a group of people), Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
 
 **Desktop (1024px+):** content in one of these widths. Shell picks the width from the route (`pageWidth()` in `components/shell.tsx`; the classes are in `globals.css`).
 
@@ -137,6 +137,9 @@ Payout forms take the site's colors (`PAYOUT_LOOK` in `components/stripe-payouts
 ### Empty states (`Empty`)
 Left-aligned title, one line of text, an optional second button. Never an icon, never centered. When nothing matches a search, say to change the filters; never use an empty list to sell something, like joining as a barber.
 
+### Service categories (`CATEGORIES` in `lib/barbers.ts`)
+Eight categories, each with its usual names. Barbers tap a name or type their own; only the category is fixed. Our names show in the reader's language (`offerName`), a barber's own as typed.
+
 ### Loading (`Skeleton`)
 Card-colored blocks with a soft pulse, shaped like what they replace. Never "Loading…" on its own.
 
@@ -180,8 +183,8 @@ Rules:
 
 | Page | Notes |
 |---|---|
-| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service, starting price, language). Under them, a Sort dropdown on the left (Recommended, Distance, Price, Rated) and List or Map on the right; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a row, not a card (`BarberRow`): a line on top; photo, name (18px) and address (the area unless it's a barbershop); small square photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. |
-| Barber (`/@username`) | Photos with a look at the next one 10px away (`Gallery`), photo, name, stars once there's a review, years and place; then Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Four tabs: Overview (where, open or closed, next opening, the week's hours, about), Services (tap to pick; Book repeats at the end once something is picked), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
+| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and List or Map on the right; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small square photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
+| Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens the Photos tab. Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Five tabs in this order, open on Services: Overview (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
 | Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |

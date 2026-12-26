@@ -13,9 +13,9 @@ export default function Blocked() {
   useEffect(() => { if (ready) load(); }, [ready, load, blocked.length]);
   return (
     <>
-      <Group header={t("Messages")} footer={t("When this is off, only people you already talk with can write to you.")}>
-        <Row label={t("Accept new messages")} right={<Switch label={t("Accept new messages")} checked={me.allowRequests}
-          onChange={async value => { if (await updateProfile({ allowRequests: value })) showToast(t("Saved")); }} />} />
+      <Group header={t("Messages")} footer={t("Everyone can message you. When this is on, messages from new people wait in Requests until you answer.")}>
+        <Row label={t("Send new messages to Requests")} right={<Switch label={t("Send new messages to Requests")} checked={me.newToRequests}
+          onChange={async value => { if (await updateProfile({ newToRequests: value })) showToast(t("Saved")); }} />} />
       </Group>
       <h2 className="mx-8 mb-2 mt-7 text-subhead text-muted">{t("Blocked people")}</h2>
       {list && list.length ? (

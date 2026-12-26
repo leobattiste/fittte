@@ -28,7 +28,7 @@ export interface Me extends Person {
   barber: BarberStatus | null;
   /** Their Stripe account can take deposits. */
   payouts: boolean;
-  allowRequests: boolean; isAdmin: boolean; lang: Lang; prefs: NotificationPrefs; unreadNotifications: number;
+  /** Messages from new people wait in Requests. */ newToRequests: boolean; isAdmin: boolean; lang: Lang; prefs: NotificationPrefs; unreadNotifications: number;
 }
 export interface NotificationPrefs { requests: boolean; messages: boolean; email: boolean }
 
@@ -69,4 +69,4 @@ export interface Thread {
   loaded: boolean;
 }
 
-export interface PublicProfile extends Person { bio: string; city: string | null; state: string | null; languages: string[]; allowRequests: boolean }
+export interface PublicProfile extends Person { bio: string; city: string | null; state: string | null; languages: string[] }

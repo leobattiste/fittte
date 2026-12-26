@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Landing } from "@/components/landing";
 
 export const revalidate = 60;
-export const metadata: Metadata = { title: "Haitian Barbers | Find and book a Haitian barber", description: "See real cuts, prices and open times from Haitian barbers, and book in a minute. Starting in Orlando, Florida." };
+export const metadata: Metadata = { title: "koupe | Find and book a Haitian barber", description: "See real cuts, prices and open times from Haitian barbers, and book in a minute. Starting in Orlando, Florida." };
 
 /** The App Store address from Admin. The button stays hidden until there is one. */
 async function appStore(): Promise<string | null> {

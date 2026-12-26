@@ -46,7 +46,7 @@ export default function Admin() {
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
   if (!ready) return <><NavBar title="Admin" /><Skeleton className="mx-4 h-[160px] rounded-card" /></>;
-  if (!me.isAdmin) return <><NavBar title="Admin" /><Empty title="Admins only" text="This area is for the Haitian Barbers review team." /></>;
+  if (!me.isAdmin) return <><NavBar title="Admin" /><Empty title="Admins only" text="This area is for the koupe review team." /></>;
 
   const resolve = async (id: string, status: "actioned" | "dismissed") => {
     if (!sb) return;
