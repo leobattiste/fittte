@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarberCard } from "@/components/barber-bits";
-import { ChevronDown, MapPin, Search } from "@/components/hi";
+import { BarberRow } from "@/components/barber-bits";
+import { CaretDown, MapPin, Search } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { linkButton, Skeleton } from "@/components/ui";
 import { browseBarbers, FEE, findBarbers, NO_FILTERS, type Barber } from "@/lib/barbers";
@@ -63,8 +63,8 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
         </section>
 
         {(list === null || list.length > 0) && <section className={`${wrap} py-10`}>
-          <div className="flex items-end justify-between gap-4"><h2 className={heading}>{t("Next open times")}</h2><Link href="/barbers" className="shrink-0 pb-1 text-body underline underline-offset-4">{t("See all")}</Link></div>
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list ? list.map((b) => <BarberCard key={b.id} b={b} />) : [0, 1, 2].map((i) => <Skeleton key={i} className="h-[340px]" />)}</div>
+          <div className="flex items-end justify-between gap-4"><h2 className={heading}>{t("Barbers")}</h2><Link href="/barbers" className="shrink-0 pb-1 text-body underline underline-offset-4">{t("See all")}</Link></div>
+          <div className="-mx-4 mt-6 grid grid-cols-1 gap-x-8 md:grid-cols-2 xl:grid-cols-3">{list ? list.map((b) => <BarberRow key={b.id} b={b} />) : [0, 1, 2].map((i) => <Skeleton key={i} className="mx-4 mb-4 h-[180px]" />)}</div>
         </section>}
 
         <Steps title={t("How booking works")} steps={[
@@ -107,7 +107,7 @@ function Steps({ title, steps }: { title: string; steps: [string, string][] }) {
 }
 
 export function Faqs({ items }: { items: [string, string][] }) {
-  return <div className="group-list">{items.map(([q, a]) => <details key={q} className="group"><summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-body [&::-webkit-details-marker]:hidden">{t(q)}<ChevronDown className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-180" /></summary><p className="px-4 pb-5 text-body text-muted">{t(a)}</p></details>)}</div>;
+  return <div className="group-list">{items.map(([q, a]) => <details key={q} className="group"><summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 text-body [&::-webkit-details-marker]:hidden">{t(q)}<CaretDown className="h-5 w-5 shrink-0 text-faint transition-transform group-open:rotate-180" /></summary><p className="px-4 pb-5 text-body text-muted">{t(a)}</p></details>)}</div>;
 }
 
 /** What booking looks like: an example, said to be one. */

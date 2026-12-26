@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { NavBar } from "@/components/ui";
 import { t } from "@/lib/i18n";
-import { ChevronRight } from "@/components/hi";
+import { CaretRight } from "@/components/icons";
 
 const DOCS = [
   { href: "/legal/terms", label: "Terms of service" },
@@ -18,7 +18,7 @@ export default function LegalIndex() {
       <ul className="group-list mx-4">
         {DOCS.map((d) => (
           <li key={d.href}>
-            <Link href={d.href} className="flex min-h-[52px] items-center gap-3 px-4 text-body"><span className="flex-1">{t(d.label)}</span><ChevronRight className="h-5 w-5 text-faint" /></Link>
+            <Link href={d.href} className="flex min-h-[52px] items-center gap-3 px-4 text-body"><span className="flex-1">{t(d.label)}</span><CaretRight className="h-5 w-5 text-faint" /></Link>
           </li>
         ))}
       </ul>

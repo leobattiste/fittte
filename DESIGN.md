@@ -69,15 +69,15 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 | Main and second buttons, fields | 50px tall, fully round |
 | Buttons inside cards, choices, round glass buttons | 44px (Apple's smallest target) |
 | Rows | at least 52px |
-| Icons | Hugeicons, 24px (`components/hi.tsx`; SF Symbols aren't licensed for websites) |
+| Icons | Phosphor, 24px, regular weight, filled for chosen or where you are (`components/icons.tsx`). The iPhone app uses the same ones. |
 
 ### Layout
 
 **Phones and tablets (under 1024px):** the app column, 430px wide (760px from 768px). Phone layouts must not change when desktop work is done.
 
-**Header:** floats over the page, which fades under it. Phones: a round back button left (none on the four main pages), logo in the middle, notifications on the right (or Sign in). Desktop: back button and logo left, the pages in a glass capsule in the middle, notifications and Profile on the right.
+**No header with the name.** Phones: the main pages start with their title; every other page has only a round back button (`components/back.tsx`) floating at the top left, and a conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
 
-**Menu bar (phones and tablets):** the iPhone app's floating glass capsule with symbols only: Barbers, Appointments (Dashboard for a barber), Messages, Profile. The page you're on sits on a soft pill; unread messages show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: a barber's page, booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
+**Menu bar (phones and tablets):** a floating glass capsule with symbols only, the same as the iPhone app: Barbers, Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: a barber's page, booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
 
 **Desktop (1024px+):** content in one of these widths. Shell picks the width from the route (`pageWidth()` in `components/shell.tsx`; the classes are in `globals.css`).
 
@@ -90,7 +90,7 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 
 - Every page starts at the header's left edge. `page-form` and `page-narrow` keep the 1200px container and only cap each direct child (`.page-narrow > *`), so their content is left-aligned, never centered. To let one block run wider (like the legal contents list), give it `lg:!max-w-none`.
 
-- Public profile on desktop: a header band (photo, name, bio, counts, buttons), then the tab content.
+- A barber's page on desktop: photos on the left stay in view, everything else scrolls on the right.
 - Legal pages on desktop: a Contents list in a 240px column on the right that stays in view.
 - Never stretch a control or text block to the full window. If something looks too wide, it belongs in a grid or a narrower width.
 - When one block of content has to sit in a different place on phones and desktop, render it twice: once with `lg:hidden` where it goes on phones, once with `hidden lg:block` where it goes on desktop. Both copies come from one shared JSX variable.
@@ -180,14 +180,14 @@ Rules:
 
 | Page | Notes |
 |---|---|
-| Barbers (`/barbers`) | Search (city, name or shop), Near me, Filters (sort, open today, service, language, starting price), service choices to scroll, List or Map. A card, from the top: the barber's photos to swipe through (`Gallery`, up to eight), photo and name, stars with reviews and the place, then next open time and lowest price. |
-| Barber (`/@username`) | One page, no tabs, most important first: all photos to swipe through, name, stars, years and place; Message, Save, Share, ···; specialties; Services (tap to pick); Reviews (three, then "See all"); Where and when (today's hours, then "All hours"); About; Booking rules. A bar at the bottom always has the price, the next opening and Book ("Pick a time" once something is picked). On a desktop the photos stay in view on the left. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
+| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service, starting price, language). Under them, a Sort dropdown on the left and List or Map on the right; no count of barbers. Each barber is a row, not a card (`BarberRow`): a line on top, name with the lowest price, place, then small square photos to scroll. No stars, "New" or next opening there. |
+| Barber (`/@username`) | One page, no tabs: photos with a look at the next one 10px away (`Gallery`), name, stars once there's a review, years and place; next opening; specialties; Services (tap to pick); Where and when; About; Booking rules; Reviews always last (three, then "See all"). Pinned at the bottom while scrolling: Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block). Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
 | Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |
 | Application (`/apply`) | Nine steps that save as you go: personal information, professional profile, where you work, portfolio, services, availability, booking preferences, payouts (optional), review and publish. A thin bar shows the step. The last step previews the page, lists what was entered, asks for both confirmations and takes the $50; the page is live right after. |
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
-| Messages, Notifications | Inbox / Requests. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit. |
+| Messages, Notifications | Inbox / Requests. Tapping a message opens its options (react, copy, unsend); no buttons beside messages. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit; the gear opens their settings. |
 | Profile (`/profile`) | You, then Saved barbers and "Join as a barber" (a barber sees Your barber page instead), Settings (Notifications, Messages and blocked people, Language), Account (email, password), Help and legal, and last Sign out and Delete account. Every notification switch is inside Notifications. Signed out: sign in, Join as a barber, language, help and legal. |
 | Admin (`/admin`) | English only. Barbers (take down, put back, waive the fee), Drafts, Appointments, Reports, Accounts, Settings. |
 
@@ -236,7 +236,7 @@ Email confirmation and email sign-in use six-digit codes, not action links. Pass
 
 ## Navigation
 
-- Pages: Barbers, Appointments (Dashboard for a barber), Messages, Profile. Settings, help and legal are in Profile; there is no separate menu.
+- Pages: Barbers, Appointments (Dashboard for a barber), Messages, Notifications, Profile. Settings, help and legal are in Profile; there is no separate menu.
 - The way in for barbers is one row in Profile, labeled by `barberCta()` in `lib/links.ts` (Join as a barber, Finish your page), and the barbers' section of the homepage. Nowhere else.
 - Tabs can be disabled (`disabled` on an option): faded, not focusable with arrow keys, no click.
 

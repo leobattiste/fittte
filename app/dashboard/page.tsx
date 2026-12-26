@@ -5,7 +5,7 @@ import { AppointmentCard } from "@/components/appointment";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor, TimeOffEditor } from "@/components/barber-editors";
 import { TimeOffSheet, WalkInSheet } from "@/components/barber-tools";
 import { DayView } from "@/components/day-view";
-import { ChevronLeft, ChevronRight, Copy } from "@/components/hi";
+import { CaretLeft, CaretRight, Copy } from "@/components/icons";
 import { Tabs } from "@/components/tabs";
 import { Button, Empty, Group, LoadError, Row, Segmented, Sheet, Skeleton } from "@/components/ui";
 import { isUpcoming, pauseBarber, payNames, placeName, whereText, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
@@ -87,9 +87,9 @@ function Calendar({ b, list, onOpen, onWalkIn, onBlock }: { b: MyBarber; list: A
   return (
     <div className="px-4 pt-4">
       <div className="flex items-center gap-2">
-        <button type="button" aria-label={t("Earlier")} onClick={() => setDay(addDays(day, -step))} className={round}><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" aria-label={t("Earlier")} onClick={() => setDay(addDays(day, -step))} className={round}><CaretLeft className="h-5 w-5" /></button>
         <button type="button" onClick={() => setDay(today)} className="min-w-0 flex-1 truncate text-headline">{view === "day" ? dayLabel(day, b.timezone) : `${fullDay(day, undefined, true)} – ${fullDay(days[6], undefined, true)}`}</button>
-        <button type="button" aria-label={t("Later")} onClick={() => setDay(addDays(day, step))} className={round}><ChevronRight className="h-5 w-5" /></button>
+        <button type="button" aria-label={t("Later")} onClick={() => setDay(addDays(day, step))} className={round}><CaretRight className="h-5 w-5" /></button>
       </div>
       <div className="mx-auto mt-3 max-w-[320px]"><Segmented label={t("View")} value={view} onChange={setView} options={[{ value: "day", label: t("Day") }, { value: "week", label: t("Week") }]} /></div>
       {view === "day" ? <><div className="mt-4"><DayView b={b} list={list} day={day} onOpen={onOpen} /></div>
@@ -136,7 +136,7 @@ function Earnings({ b, list }: { b: MyBarber; list: Appointment[] }) {
   const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip disabled:text-faint";
   return (
     <div>
-      <div className="flex items-center gap-2 px-4 pt-4"><button type="button" aria-label={t("Earlier")} onClick={() => setBack(back + 1)} className={round}><ChevronLeft className="h-5 w-5" /></button><p className="flex-1 text-center text-headline first-letter:uppercase">{monthName(m)} {y}</p><button type="button" aria-label={t("Later")} disabled={!back} onClick={() => setBack(back - 1)} className={round}><ChevronRight className="h-5 w-5" /></button></div>
+      <div className="flex items-center gap-2 px-4 pt-4"><button type="button" aria-label={t("Earlier")} onClick={() => setBack(back + 1)} className={round}><CaretLeft className="h-5 w-5" /></button><p className="flex-1 text-center text-headline first-letter:uppercase">{monthName(m)} {y}</p><button type="button" aria-label={t("Later")} disabled={!back} onClick={() => setBack(back - 1)} className={round}><CaretRight className="h-5 w-5" /></button></div>
       <div className="mx-4 mt-4 card p-4"><p className="text-subhead text-muted">{t("Cuts done")}</p><p className="text-title1 tabular-nums text-money">{dollars(sum(done, (a) => a.priceCents))}</p><p className="text-subhead text-muted">{count(done.length, "{n} appointment, at your listed prices", "{n} appointments, at your listed prices")}</p></div>
       <Group footer={t("Stripe's card fee, 2.9% + 30¢, comes out of each deposit. We take nothing.")}>
         <Row label={t("Deposits received")} detail={<span className="tabular-nums">{dollars(sum(kept, (a) => a.depositCents))}</span>} />

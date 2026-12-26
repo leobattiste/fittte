@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Camera } from "@/components/hi";
+import { Camera } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { RESERVED_USERNAMES } from "@/lib/profile-fields";
 import { useApp } from "@/lib/store";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor } from "@/components/barber-editors";
-import { Check } from "@/components/hi";
+import { Check } from "@/components/icons";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
 import { Button, Group, linkButton, LoadError, Row, Skeleton, Switch } from "@/components/ui";
 import { APPLY_STEPS, FEE, MISSING, payNames, placeName, publishBarber, specialtyName, whereText, type MyBarber } from "@/lib/barbers";

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, X } from "@/components/hi";
+import { Camera, X } from "@/components/icons";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
 import { LocationInput } from "@/components/location";
 import { TimePicker } from "@/components/time-picker";

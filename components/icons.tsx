@@ -1,0 +1,59 @@
+import type { ComponentType } from "react";
+import {
+  ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, DotsThreeIcon,
+  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, PlusIcon, ProhibitIcon,
+  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, UserCircleIcon, UserIcon, UsersIcon, WarningIcon, XIcon,
+} from "@phosphor-icons/react/ssr";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+
+/* Phosphor icons, the same set as the iPhone app. Size comes from Tailwind classes. `filled` means chosen, or you are here. */
+export type Icon = ComponentType<{ className?: string; filled?: boolean; "aria-label"?: string }>;
+const mk = (Drawing: PhosphorIcon, weight: "regular" | "bold" = "regular"): Icon =>
+  function Icon({ className, filled, "aria-label": label }) {
+    return <Drawing className={className} weight={filled ? "fill" : weight} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />;
+  };
+
+export const ArrowUp = mk(ArrowUpIcon);
+export const Bell = mk(BellIcon);
+export const Bookmark = mk(BookmarkSimpleIcon);
+export const Calendar = mk(CalendarBlankIcon);
+export const Camera = mk(CameraIcon);
+export const CaretDown = mk(CaretDownIcon);
+export const CaretLeft = mk(CaretLeftIcon);
+export const CaretRight = mk(CaretRightIcon);
+export const CaretUpDown = mk(CaretUpDownIcon);
+export const Chat = mk(ChatCircleIcon);
+export const Chats = mk(ChatsCircleIcon);
+export const Check = mk(CheckIcon, "bold");
+export const Copy = mk(CopyIcon);
+export const Dots = mk(DotsThreeIcon, "bold");
+export const Envelope = mk(EnvelopeSimpleIcon);
+export const Eye = mk(EyeIcon);
+export const EyeSlash = mk(EyeSlashIcon);
+export const FileText = mk(FileTextIcon);
+export const Flag = mk(FlagIcon);
+export const Gauge = mk(GaugeIcon);
+export const Gear = mk(GearSixIcon);
+export const Grid = mk(SquaresFourIcon);
+export const Hand = mk(HandPalmIcon);
+export const IdCard = mk(IdentificationCardIcon);
+export const Lock = mk(LockSimpleIcon);
+export const MapPin = mk(MapPinIcon);
+export const Plus = mk(PlusIcon);
+export const Prohibit = mk(ProhibitIcon);
+export const Question = mk(QuestionIcon);
+export const Scissors = mk(ScissorsIcon);
+export const Search = mk(MagnifyingGlassIcon);
+export const Share = mk(ExportIcon);
+export const Shield = mk(ShieldCheckIcon);
+export const SignOut = mk(SignOutIcon);
+export const Sliders = mk(SlidersHorizontalIcon);
+export const Smiley = mk(SmileyIcon);
+export const Star = mk(StarIcon);
+export const Translate = mk(TranslateIcon);
+export const Trash = mk(TrashIcon);
+export const User = mk(UserIcon);
+export const UserCircle = mk(UserCircleIcon);
+export const Users = mk(UsersIcon);
+export const Warning = mk(WarningIcon);
+export const X = mk(XIcon);

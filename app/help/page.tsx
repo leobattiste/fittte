@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Faqs } from "@/components/landing";
-import { Search } from "@/components/hi";
+import { Search } from "@/components/icons";
 import { linkButton } from "@/components/ui";
 import { t } from "@/lib/i18n";
 import { HELP } from "@/lib/help";

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { MapPin } from "@/components/hi";
+import { MapPin } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { type Place } from "@/lib/geo";
 

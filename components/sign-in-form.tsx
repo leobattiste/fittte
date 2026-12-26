@@ -3,7 +3,7 @@ import { safePath } from "@/lib/safe-path";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff } from "@/components/hi";
+import { Eye, EyeSlash } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
@@ -168,7 +168,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
               placeholder={mode === "up" ? t("At least 8 characters") : t("Enter your password")}
               className="field pr-[52px]" />
             <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? t("Hide password") : t("Show password")} className="absolute right-1 top-0 grid h-[50px] w-[46px] place-items-center text-muted">
-              {show ? <EyeOff className="h-6 w-6" /> : <Eye className="h-6 w-6" />}
+              {show ? <EyeSlash className="h-6 w-6" /> : <Eye className="h-6 w-6" />}
             </button>
           </span>
         </label>

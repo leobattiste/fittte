@@ -2,10 +2,10 @@
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { BarberCard } from "@/components/barber-bits";
-import { MapPin, Search, SlidersHorizontal, X } from "@/components/hi";
+import { BarberRow } from "@/components/barber-bits";
+import { CaretUpDown, Search, Sliders, X } from "@/components/icons";
 import { useMyLocation } from "@/components/location";
-import { Button, Empty, LoadError, Segmented, Sheet, Skeleton, Switch, Row, Group } from "@/components/ui";
+import { Button, Empty, Group, LoadError, Row, Segmented, Sheet, Skeleton, Switch } from "@/components/ui";
 import { browseBarbers, CATEGORIES, categoryName, filterCount, findBarbers, LANGUAGES, NO_FILTERS, type Barber, type Category, type Filters } from "@/lib/barbers";
 import { count, t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
@@ -15,6 +15,7 @@ const PRICES = [2000, 3000, 4000, 6000];
 
 export default function Page() { return <Suspense><Barbers /></Suspense>; }
 
+/** Search, one button for every filter, a way to sort, and the list or the map. */
 function Barbers() {
   const { ready, showToast } = useApp();
   const params = useSearchParams(), router = useRouter();
@@ -36,10 +37,13 @@ function Barbers() {
   const nearMe = useCallback(() => {
     locate().then((p) => { setNear(p); setF((x) => ({ ...x, sort: "near" })); }).catch((e) => showToast((e as Error).message));
   }, [locate, showToast]);
+  const anywhere = () => { setNear(null); setF((x) => ({ ...x, sort: x.sort === "near" ? "soon" : x.sort })); };
   useEffect(() => { if (params.get("near") === "1") { router.replace("/barbers"); nearMe(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (list ? findBarbers(list, f) : null), [list, f]);
-  const n = filterCount(f), pinned = shown?.find((b) => b.id === chosen);
+  const n = filterCount(f) + Number(Boolean(near)), pinned = shown?.find((b) => b.id === chosen);
+  const clear = () => { setNear(null); setF({ ...NO_FILTERS, q: f.q }); };
+  const sorts: [Filters["sort"], string][] = [["soon", t("Soonest")], ["near", t("Nearest")], ["price", t("Lowest price")], ["rating", t("Best rated")]];
 
   return (
     <>
@@ -51,32 +55,35 @@ function Barbers() {
             <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder={t("City, name or shop")} aria-label={t("City, name or shop")} className="min-w-0 flex-1 bg-transparent text-body outline-none [&::-webkit-search-cancel-button]:hidden" />
             {f.q && <button type="button" aria-label={t("Clear")} onClick={() => set({ q: "" })} className="-mr-2 grid h-11 w-9 place-items-center"><X className="h-5 w-5 text-muted" /></button>}
           </label>
-          <button type="button" onClick={() => (near ? (setNear(null), set({ sort: "soon" })) : nearMe())} disabled={busy} aria-pressed={Boolean(near)} aria-label={t("Near me")} className={`pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full ${near ? "bg-ink text-paper" : "bg-chip"}`}><MapPin className={`h-6 w-6 ${busy ? "animate-pulse" : ""}`} /></button>
-          <button type="button" onClick={() => setSheet(true)} aria-label={n ? t("Filters, {n} on", { n }) : t("Filters")} className={`pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full ${n ? "bg-ink text-paper" : "bg-chip"}`}><SlidersHorizontal className="h-6 w-6" /></button>
+          <button type="button" onClick={() => setSheet(true)} aria-label={n ? t("Filters, {n} on", { n }) : t("Filters")} className={`pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full ${n ? "bg-ink text-paper" : "bg-chip"}`}><Sliders className="h-6 w-6" /></button>
         </div>
-        <div className="mt-3">
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            <button type="button" aria-pressed={f.today} onClick={() => set({ today: !f.today })} className={f.today ? "pick-on shrink-0" : "pick shrink-0"}>{t("Open today")}</button>
-            {CATEGORIES.slice(0, 7).map(([k]) => <button key={k} type="button" aria-pressed={f.category === k} onClick={() => set({ category: f.category === k ? "" : k })} className={f.category === k ? "pick-on shrink-0" : "pick shrink-0"}>{categoryName(k)}</button>)}
-          </div>
+        <div className="flex items-center justify-between gap-3 pb-4 pt-4">
+          <label className="relative inline-flex min-w-0 items-center">
+            <select aria-label={t("Sort by")} value={f.sort} disabled={busy} onChange={(e) => { const sort = e.target.value as Filters["sort"]; if (sort === "near" && !near) nearMe(); else set({ sort }); }} className="h-[46px] min-w-0 max-w-full appearance-none truncate rounded-full bg-chip pl-4 pr-10 text-subhead text-ink outline-none">
+              {sorts.map(([k, l]) => <option key={k} value={k}>{t("Sort: {way}", { way: l })}</option>)}
+            </select>
+            <CaretUpDown className="pointer-events-none absolute right-3.5 h-4 w-4" />
+          </label>
+          <div className="w-[126px] shrink-0 min-[360px]:w-[140px]"><Segmented label={t("View")} value={view} onChange={setView} options={[{ value: "list", label: t("List") }, { value: "map", label: t("Map") }]} /></div>
         </div>
+        <p className="sr-only" role="status">{shown ? count(shown.length, "{n} barber", "{n} barbers") : ""}</p>
       </div>
 
-      {shown && shown.length > 0 && <div className="flex items-center justify-between gap-3 px-4 pt-4"><p className="min-w-0 truncate text-subhead text-muted" role="status">{count(shown.length, "{n} barber", "{n} barbers")}{near ? ` · ${t("near {place}", { place: near.label })}` : ""}</p>
-        <div className="w-[150px] shrink-0"><Segmented label={t("View")} value={view} onChange={setView} options={[{ value: "list", label: t("List") }, { value: "map", label: t("Map") }]} /></div></div>}
       {failed ? <LoadError text={t("We couldn't load barbers. Check your connection and try again.")} onRetry={() => void load()} />
-        : !shown ? <div className="grid gap-4 px-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[430px]" />)}</div>
-        : !shown.length ? <Empty title={t("No barbers match")} text={t("Try another city or change your filters.")} action={(n > 0 || Boolean(f.q.trim())) && <Button variant="tinted" onClick={() => setF(NO_FILTERS)}>{t("Clear filters")}</Button>} />
-        : view === "map" ? <div className="px-4 pt-5 lg:grid lg:grid-cols-[1fr_380px] lg:gap-5"><BarberMap list={shown} chosen={chosen} onChoose={setChosen} /><div className="pt-4 lg:pt-0">{pinned ? <BarberCard key={pinned.id} b={pinned} /> : <p className="text-subhead text-muted">{t("Choose a price on the map to see the barber.")}</p>}</div></div>
-        : <div className="grid gap-5 px-4 pt-3 md:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BarberCard key={b.id} b={b} />)}</div>}
+        : !shown ? <div className="grid gap-5 px-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[180px]" />)}</div>
+        : !shown.length ? <Empty title={t("No barbers match")} text={t("Try another city or change your filters.")} action={(n > 0 || Boolean(f.q.trim())) && <Button variant="tinted" onClick={() => { setNear(null); setF(NO_FILTERS); }}>{t("Clear filters")}</Button>} />
+        : view === "map" ? <div className="lg:grid lg:grid-cols-[1fr_400px] lg:gap-5"><div className="px-4"><BarberMap list={shown} chosen={chosen} onChoose={setChosen} /></div><div className="pt-4 lg:pt-0">{pinned ? <BarberRow key={pinned.id} b={pinned} /> : <p className="px-4 text-subhead text-muted">{t("Choose a price on the map to see the barber.")}</p>}</div></div>
+        : <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BarberRow key={b.id} b={b} />)}</div>}
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title={t("Filters")} detent="auto">
-        <Group className="!pt-1"><Row label={t("Open today")} right={<Switch label={t("Open today")} checked={f.today} onChange={(today) => set({ today })} />} /></Group>
-        <Choices title={t("Sort by")} value={f.sort} onPick={(sort) => { if (sort === "near" && !near) nearMe(); set({ sort: sort as Filters["sort"] }); }} options={[["soon", t("Soonest")], ["near", t("Nearest")], ["price", t("Lowest price")], ["rating", t("Best rated")]]} />
+        <Group className="!pt-1">
+          <Row label={t("Near me")} sub={busy ? t("Finding you…") : near?.label} right={<Switch label={t("Near me")} checked={Boolean(near)} onChange={(on) => { if (on) nearMe(); else anywhere(); }} />} />
+          <Row label={t("Open today")} right={<Switch label={t("Open today")} checked={f.today} onChange={(today) => set({ today })} />} />
+        </Group>
         <Choices title={t("Service")} value={f.category} onPick={(c) => set({ category: (c === f.category ? "" : c) as Category | "" })} options={CATEGORIES.map(([k]) => [k, categoryName(k)])} />
         <Choices title={t("Starting price")} value={String(f.maxCents ?? "")} onPick={(v) => set({ maxCents: Number(v) === f.maxCents ? null : Number(v) })} options={PRICES.map((p) => [String(p), t("Up to {price}", { price: `$${p / 100}` })])} />
         <Choices title={t("Speaks")} value={f.language} onPick={(v) => set({ language: v === f.language ? "" : v })} options={LANGUAGES.map((l) => [l, t(l)])} />
-        <div className="flex gap-2 px-4 pt-7"><Button variant="tinted" className="flex-1" onClick={() => setF({ ...NO_FILTERS, q: f.q })}>{t("Clear")}</Button><Button className="flex-1" onClick={() => setSheet(false)}>{shown ? count(shown.length, "Show {n} barber", "Show {n} barbers") : t("Done")}</Button></div>
+        <div className="footer-fade sticky -bottom-5 flex gap-2 px-4 pb-4 pt-7"><Button variant="tinted" className="flex-1" onClick={clear}>{t("Clear")}</Button><Button className="flex-1" onClick={() => setSheet(false)}>{shown ? count(shown.length, "Show {n} barber", "Show {n} barbers") : t("Done")}</Button></div>
       </Sheet>
     </>
   );

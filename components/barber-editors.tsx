@@ -8,7 +8,7 @@ import { RESERVED_USERNAMES } from "@/lib/profile-fields";
 import { useApp } from "@/lib/store";
 import type { Editor } from "@/lib/use-my-barber";
 import { TimeOffSheet } from "./barber-tools";
-import { Camera, ChevronLeft, ChevronRight, Plus, X } from "./hi";
+import { Camera, CaretLeft, CaretRight, Plus, X } from "./icons";
 import { LocationInput } from "./location";
 import { Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 
@@ -201,7 +201,7 @@ export function PhotosEditor({ e, min }: { e: Editor; min?: boolean }) {
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={(x) => { void add(x.target.files); x.target.value = ""; }} />
       <Sheet open={Boolean(chosen)} onClose={() => setOpen(null)} title={t("Photo")} detent="auto">{chosen && <div className="px-4">
         <img src={chosen.url} alt="" className="mx-auto max-h-[38dvh] rounded-card" />
-        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" aria-label={t("Move earlier")} disabled={e.busy || !canSwap(at - 1)} onClick={() => swap(at - 1)} className={round}><ChevronLeft className="h-5 w-5" /></button><span className="text-subhead text-muted">{t("Photo {n} of {all}", { n: at + 1, all: b.photos.length })}</span><button type="button" aria-label={t("Move later")} disabled={e.busy || !canSwap(at + 1)} onClick={() => swap(at + 1)} className={round}><ChevronRight className="h-5 w-5" /></button></div>
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" aria-label={t("Move earlier")} disabled={e.busy || !canSwap(at - 1)} onClick={() => swap(at - 1)} className={round}><CaretLeft className="h-5 w-5" /></button><span className="text-subhead text-muted">{t("Photo {n} of {all}", { n: at + 1, all: b.photos.length })}</span><button type="button" aria-label={t("Move later")} disabled={e.busy || !canSwap(at + 1)} onClick={() => swap(at + 1)} className={round}><CaretRight className="h-5 w-5" /></button></div>
         <div className="mt-4"><Save key={chosen.id} label={t("Description, optional")} max={120} value={chosen.caption} placeholder={t("Low taper with a design")} onSave={(caption) => run(() => savePhoto(chosen.id, { caption }))} /></div>
         <div className="panel mt-4"><Row label={t("Feature this photo")} sub={t("Shown first. Up to 6.")} right={<Switch label={t("Feature this photo")} checked={Boolean(chosen.featured)} onChange={(on) => { if (!on || featured < 6) void run(() => savePhoto(chosen.id, { featured: on })); else e.say(t("You can feature up to 6 photos")); }} />} /></div>
         <button type="button" disabled={e.busy} onClick={async () => { await run(() => removePhoto(chosen.id), t("Removed")); setOpen(null); }} className="mt-2 min-h-[44px] w-full text-body text-danger">{t("Remove photo")}</button></div>}</Sheet>

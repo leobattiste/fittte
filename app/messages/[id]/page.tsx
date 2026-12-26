@@ -3,7 +3,8 @@ import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
-import { ArrowUp, MoreHorizontal, AlertTriangle, Ban, Flag, UserRound, Smile, Copy, MoreVertical, Trash2 as Trash } from "@/components/hi";
+import { BackButton } from "@/components/back";
+import { ArrowUp, Copy, Dots, Flag, Prohibit, Smiley, Trash, User, Warning } from "@/components/icons";
 import { getSupabase } from "@/lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useApp, REACTIONS } from "@/lib/store";
@@ -110,8 +111,9 @@ function Chat({ id }: { id: string }) {
   let lastDay = "";
   const lastMineId = thread?.messages.filter((m) => m.fromMe).at(-1)?.id;
   return (
-    <div className="flex min-h-[calc(100dvh-110px)] flex-col lg:min-h-[calc(100dvh-170px)]">
-      <div className="mx-4 flex items-center gap-3">
+    <div className="flex min-h-[100dvh] flex-col lg:min-h-[calc(100dvh-110px)]">
+      <div className="sticky top-0 z-30 pt-[calc(var(--safe-top)+12px)] lg:static lg:pt-0"><div className="header-fade lg:hidden" aria-hidden /><div className="relative flex items-center gap-3 px-4">
+        <BackButton home="/messages" />
         <Link href={profileHref} className="flex min-w-0 flex-1 items-center gap-3">
           <span className="relative">
             <Avatar person={peer} size={44} />
@@ -124,8 +126,8 @@ function Chat({ id }: { id: string }) {
             </span>
           </span>
         </Link>
-        <button onClick={() => setSheet("menu")} aria-label={say("More")} className="pressable grid h-11 w-11 place-items-center rounded-full bg-chip"><MoreHorizontal className="h-6 w-6" /></button>
-      </div>
+        <button onClick={() => setSheet("menu")} aria-label={say("More")} className="glass pressable grid h-11 w-11 shrink-0 place-items-center rounded-full"><Dots className="h-6 w-6" /></button>
+      </div></div>
 
 
       <div className="mx-4 mb-2 mt-2 flex-1 space-y-1 pb-4 pt-3">
@@ -166,7 +168,7 @@ function Chat({ id }: { id: string }) {
               <div className={clsx("group flex flex-col", m.fromMe ? "items-end" : "items-start", !grouped && "mt-2")}>
                 <div className={clsx("flex max-w-[82%] items-center gap-1.5 lg:max-w-[520px]", m.fromMe && "flex-row-reverse")}>
                   <button type="button" disabled={pending}
-                    onDoubleClick={() => !pending && reactMessage(thread.id, m.id, mine === "❤️" ? null : "❤️")}
+                    onClick={() => { if (!getSelection()?.toString()) setPicked(m); }}
                     aria-label={`${m.fromMe ? say("You") : first}: ${m.text}`}
                     className={clsx("min-w-0 select-text whitespace-pre-wrap break-words px-3.5 py-2 text-left text-body [-webkit-touch-callout:none]",
                       m.fromMe ? "bg-ink text-paper" : "bg-card",
@@ -174,12 +176,6 @@ function Chat({ id }: { id: string }) {
                       "rounded-bubble")}>
                     {m.text}
                   </button>
-                  {!pending && (
-                    <button type="button" onClick={() => setPicked(m)} aria-label={say("More")}
-                      className="pressable grid h-8 w-6 shrink-0 place-items-center text-muted">
-                      <MoreVertical className="h-5 w-5" />
-                    </button>
-                  )}
                 </div>
                 {counts.length > 0 && (
                   <div className={clsx("relative z-[1] -mt-2 flex gap-1", m.fromMe ? "mr-2" : "ml-2")}>
@@ -194,7 +190,7 @@ function Chat({ id }: { id: string }) {
                 )}
                 {receipt && <p className="mt-1 px-1 text-caption text-muted">{receipt}</p>}
                 {m.flagged && !m.fromMe && (
-                  <p className="mt-1 flex max-w-[76%] items-center gap-1 text-caption text-muted"><AlertTriangle className="h-4 w-4 shrink-0" />{say("Be careful: this mentions paying or talking outside the app.")}</p>
+                  <p className="mt-1 flex max-w-[76%] items-center gap-1 text-caption text-muted"><Warning className="h-4 w-4 shrink-0" />{say("Be careful: this mentions paying or talking outside the app.")}</p>
                 )}
               </div>
             </div>
@@ -228,7 +224,7 @@ function Chat({ id }: { id: string }) {
           <>
             {warning && (
               <div className="mb-2 flex items-start gap-2 note-warn text-footnote" role="alert">
-                <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" /> {warning}
+                <Warning className="mt-0.5 h-6 w-6 shrink-0" /> {warning}
               </div>
             )}
             <form className="glass rounded-[27px]" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -249,7 +245,7 @@ function Chat({ id }: { id: string }) {
               <div className="flex items-end gap-1 p-1">
                 <button type="button" onClick={() => setEmojiOpen((x) => !x)} aria-label={say("Emoji")} aria-expanded={emojiOpen}
                   className={clsx("grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full", emojiOpen ? "text-ink" : "text-muted")}>
-                  <Smile className="h-6 w-6" />
+                  <Smiley className="h-6 w-6" />
                 </button>
                 <textarea ref={box} value={text} rows={1} placeholder={say("Message")} maxLength={4000}
                   onChange={(e) => { setText(e.target.value); sendTyping(Boolean(e.target.value.trim())); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`; }}
@@ -268,9 +264,9 @@ function Chat({ id }: { id: string }) {
 
       <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={first} detent="auto">
         <Group className="!pt-0">
-          <Row icon={<UserRound className="h-6 w-6" />} label={say("See profile")} href={profileHref} />
+          <Row icon={<User className="h-6 w-6" />} label={say("See profile")} href={profileHref} />
           <Row icon={<Flag className="h-6 w-6" />} label={say("Report")} onClick={() => setSheet("report")} />
-          <Row icon={<Ban className="h-6 w-6" />} label={isBlocked ? say("Unblock") : say("Block")}
+          <Row icon={<Prohibit className="h-6 w-6" />} label={isBlocked ? say("Unblock") : say("Block")}
             onClick={async () => { setSheet(null); if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? say("Unblocked") : say("Blocked")); }} />
         </Group>
       </Sheet>

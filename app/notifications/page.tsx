@@ -6,7 +6,8 @@ import { relTime } from "@/lib/format";
 import { lang, t } from "@/lib/i18n";
 import { composeNotificationEmail } from "@/lib/notification-email";
 import { SITE } from "@/lib/site";
-import { Avatar, Empty, linkButton, LoadError, Skeleton } from "@/components/ui";
+import { Gear } from "@/components/icons";
+import { Avatar, Button, Empty, linkButton, LoadError, Skeleton } from "@/components/ui";
 import type { AppNotification } from "@/lib/types";
 import { PullToRefresh } from "@/components/motion";
 
@@ -43,9 +44,10 @@ export default function Notifications() {
     <PullToRefresh onRefresh={load}>
       <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
         <h1 className="text-largetitle font-bold">{t("Notifications")}</h1>
-        <Link href="/profile/notifications" className="text-body text-ink underline underline-offset-4">{t("Settings")}</Link>
+        {signedIn && <Link href="/profile/notifications" aria-label={t("Notification settings")} className="pressable grid h-11 w-11 place-items-center rounded-full bg-chip"><Gear className="h-6 w-6" /></Link>}
       </div>
-      {notifications.length ? groups(notifications).map(([label, items]) => (
+      {ready && !signedIn ? <Empty title={t("Sign in to see notifications")} text={t("Appointments, reminders, reviews and messages show up here.")} action={<Button onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>{t("Sign in")}</Button>} />
+      : notifications.length ? groups(notifications).map(([label, items]) => (
         <section key={label} className="pt-5 first:pt-3">
         <h2 className="mb-2 px-8 text-subhead text-muted">{label}</h2>
         <ul className="group-list mx-4">

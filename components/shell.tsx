@@ -3,27 +3,32 @@ import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, CalendarDays, Chats, ChevronLeft, LayoutDashboard, Scissors, UserBadge, type LucideIcon } from "@/components/hi";
+import { BackButton, pageOpened } from "@/components/back";
+import { Bell, Calendar, Chats, Grid, Scissors, UserCircle, type Icon as IconType } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { isBarber } from "@/lib/links";
 import { useApp } from "@/lib/store";
 import type { Me } from "@/lib/types";
-import { Logo } from "./logo";
 import { SignInModalBody } from "./sign-in-form";
 import { Sheet, Toast } from "./ui";
 
-/** The four places, the same as the iPhone app. A barber's Dashboard takes the place of Appointments. */
-const tabsFor = (me: Me): { href: string; label: string; Icon: LucideIcon }[] => [
+/** The five places, the same as the iPhone app. A barber's Dashboard takes the place of Appointments. */
+const tabsFor = (me: Me, unread: number): { href: string; label: string; Icon: IconType; n?: number }[] => [
   { href: "/barbers", label: t("Barbers"), Icon: Scissors },
-  isBarber(me) ? { href: "/dashboard", label: t("Dashboard"), Icon: LayoutDashboard } : { href: "/appointments", label: t("Appointments"), Icon: CalendarDays },
-  { href: "/messages", label: t("Messages"), Icon: Chats },
-  { href: "/profile", label: t("Profile"), Icon: UserBadge },
+  isBarber(me) ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
+  { href: "/messages", label: t("Messages"), Icon: Chats, n: unread },
+  { href: "/notifications", label: t("Notifications"), Icon: Bell, n: me.unreadNotifications },
+  { href: "/profile", label: t("Profile"), Icon: UserCircle },
 ];
 /** These say "sign in" on the page itself; every page under them, and a link to one appointment, asks right away. */
-const OPEN = ["/appointments", "/messages", "/profile"];
+const OPEN = ["/appointments", "/messages", "/notifications", "/profile"];
 const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/admin"];
 /** Pages with their own buttons or a box to type in at the bottom, where the menu bar would be in the way. */
 const noBar = (path: string) => /^\/(@|%40|u\/|book\/|apply|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
+
+/** Pages whose own bottom bar already ends at the edge of the screen. */
+const noRoom = (path: string) => /^\/(@|%40|u\/|messages\/.)/.test(path);
+const Count = ({ n }: { n: number }) => <span aria-hidden className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-1 text-[11px] font-semibold leading-none text-white">{n > 99 ? "99+" : n}</span>;
 
 /** Desktop width for each page. See DESIGN.md › Layout. */
 function pageWidth(path: string) {
@@ -45,10 +50,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { toast, unread, ready, me, signedIn } = useApp();
 
   const scrollRef = useRef<HTMLElement>(null);
-  const visited = useRef(0);
-  useEffect(() => { visited.current += 1; scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
+  useEffect(() => { pageOpened(); scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
 
-  const tabs = tabsFor(me), root = tabs.some((l) => l.href === path), bar = !noBar(path);
+  const tabs = tabsFor(me, unread), root = tabs.some((l) => l.href === path), bar = !noBar(path), chat = path.startsWith("/messages/");
   // Sign in / create account opens as a modal sheet anywhere in the app (also via requireAccount).
   const [auth, setAuth] = useState<null | "in" | "up">(null);
   useEffect(() => {
@@ -63,71 +67,43 @@ export function Shell({ children }: { children: React.ReactNode }) {
     // Come back to the same page (say, a booking linked from an email) after signing in.
     if (PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace(`/sign-in?next=${encodeURIComponent(path + location.search)}`);
   }, [ready, signedIn, path, router]);
-  /** Where this page was opened from, or the place it belongs to when it was opened from a link. */
-  const back = () => {
-    if (visited.current > 1) { router.back(); return; }
-    router.push(PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers");
-  };
-  const dot = <span className="absolute right-[9px] top-[9px] h-2.5 w-2.5 rounded-full bg-blue" />;
-
   // The landing page has its own frame; /app pages show inside the iPhone app.
   if (path === "/" || path.startsWith("/app/")) return <>{children}<Toast text={toast} /></>;
 
   return (
     <div className="app-frame flex flex-col">
-      <header className="sticky top-0 z-40 shrink-0 pt-[calc(var(--safe-top)+12px)]">
+      {/* Phones have no header: the main pages start with their title, the others with a back button. A conversation has its own row. */}
+      <header className={clsx("sticky top-0 z-40 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
         <div className="header-fade" aria-hidden />
         <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4">
-          <div className="flex items-center gap-4 lg:gap-5">
-            {!root && <button type="button" onClick={back} aria-label={t("Back")} className="glass pressable grid h-11 w-11 place-items-center rounded-full"><ChevronLeft className="h-6 w-6" /></button>}
-            <span className="hidden lg:block"><Logo href="/barbers" /></span>
-          </div>
-          <div className={clsx("flex min-h-[44px] items-center lg:hidden", !root && "max-[350px]:invisible")}><Logo href="/barbers" className="px-1" /></div>
+          <div>{!root && !chat && <BackButton home={PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
           <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>
-            {tabs.slice(0, 3).map((l) => {
-              const on = path === l.href || path.startsWith(l.href + "/");
+            {tabs.map(({ href, label, Icon, n }) => {
+              const on = path === href || path.startsWith(href + "/");
               return (
-                <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-                  className={clsx("relative flex h-[42px] items-center rounded-full px-5 text-subhead transition-colors", on ? "bg-chip font-semibold text-ink" : "text-muted hover:text-ink")}>
-                  {l.label}
-                  {l.href === "/messages" && unread > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-blue" />}
+                <Link key={href} href={href} aria-label={n ? `${label} (${n})` : label} aria-current={on ? "page" : undefined}
+                  className={clsx("flex h-[42px] items-center gap-2 rounded-full px-4 text-subhead transition-colors", on ? "bg-chip font-semibold text-ink" : "text-muted hover:text-ink")}>
+                  <Icon filled={on} className="h-5 w-5" />{label}{n ? <Count n={n} /> : null}
                 </Link>
               );
             })}
           </nav>
-          <div className="flex justify-self-end">
-            {!ready ? <span className="h-11 w-11" aria-hidden /> : signedIn ? (
-              <div className="glass flex h-11 items-center rounded-full">
-                <Link href="/notifications" aria-label={me.unreadNotifications > 0 ? t("Notifications, new") : t("Notifications")} aria-current={path === "/notifications" ? "page" : undefined} className="relative grid h-11 w-11 place-items-center">
-                  <Bell className="h-6 w-6" />
-                  {me.unreadNotifications > 0 && dot}
-                </Link>
-                <Link href="/profile" aria-label={t("Profile")} aria-current={path.startsWith("/profile") ? "page" : undefined} className="hidden h-11 w-11 place-items-center lg:grid">
-                  <UserBadge className="h-6 w-6" />
-                </Link>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Link href="/profile" aria-label={t("Profile")} className="glass pressable hidden h-11 w-11 place-items-center rounded-full lg:grid"><UserBadge className="h-6 w-6" /></Link>
-                <button type="button" onClick={() => setAuth("in")} className="glass pressable h-11 whitespace-nowrap rounded-full px-3.5 text-subhead lg:px-4 lg:text-body">{t("Sign in")}</button>
-              </div>
-            )}
-          </div>
+          <div className="hidden justify-self-end lg:block">{ready && !signedIn && <button type="button" onClick={() => setAuth("in")} className="glass pressable h-11 whitespace-nowrap rounded-full px-4 text-body">{t("Sign in")}</button>}</div>
         </div>
       </header>
-      <main ref={scrollRef} className={clsx("app-scroll no-scrollbar pt-[26px]", bar ? "tab-room" : "pb-[calc(24px+var(--safe-bottom))]")} style={{ "--safe-top": "0px" } as React.CSSProperties}>
+      <main ref={scrollRef} className={clsx("app-scroll no-scrollbar lg:pt-[26px]", chat ? "pt-0" : root ? "pt-[calc(env(safe-area-inset-top,0px)+16px)]" : "pt-4", bar ? "tab-room" : noRoom(path) ? "" : "pb-[calc(24px+var(--safe-bottom))]")}>
         <div className={clsx("page", pageWidth(path))}>{children}</div>
       </main>
       {bar && (
         <div className="lg:hidden">
           <div className="tab-fade z-30" aria-hidden />
-          <nav aria-label={t("Menu")} className="pointer-events-none fixed inset-x-0 bottom-[calc(16px+var(--safe-bottom))] z-40 flex justify-center px-5">
-            <div className="glass pointer-events-auto flex h-[62px] gap-0.5 rounded-full p-1">
-              {tabs.map(({ href, label, Icon }) => {
-                const on = path === href || path.startsWith(href + "/"), n = href === "/messages" ? unread : 0;
+          <nav aria-label={t("Menu")} className="pointer-events-none fixed inset-x-0 bottom-[calc(16px+var(--safe-bottom))] z-40 flex justify-center px-4">
+            <div className="glass pointer-events-auto flex h-[62px] min-w-0 gap-0.5 rounded-full p-1">
+              {tabs.map(({ href, label, Icon, n }) => {
+                const on = path === href || path.startsWith(href + "/");
                 return (
-                  <Link key={href} href={href} aria-label={n ? `${label} (${n})` : label} aria-current={on ? "page" : undefined} className={clsx("pressable grid h-[54px] w-[68px] place-items-center rounded-full", on && "bg-chip")}>
-                    <span className="relative"><Icon className="h-[26px] w-[26px]" />{n > 0 && <span aria-hidden className="absolute -right-2.5 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-1 text-[11px] font-semibold leading-none text-white">{n}</span>}</span>
+                  <Link key={href} href={href} aria-label={n ? `${label} (${n})` : label} aria-current={on ? "page" : undefined} className={clsx("pressable grid h-[54px] w-[62px] min-w-0 shrink place-items-center rounded-full", on && "bg-chip")}>
+                    <span className="relative"><Icon filled={on} className="h-[26px] w-[26px]" />{n ? <span className="absolute -right-2.5 -top-1"><Count n={n} /></span> : null}</span>
                   </Link>
                 );
               })}

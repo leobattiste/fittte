@@ -4,7 +4,7 @@ import { reviewBarber, type Appointment } from "@/lib/barbers";
 import { t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import { Stars } from "./barber-bits";
-import { Camera } from "./hi";
+import { Camera } from "./icons";
 import { Button, Sheet } from "./ui";
 
 export function ReviewSheet({ a, onClose, onDone }: { a: Appointment; onClose: () => void; onDone: () => void }) {

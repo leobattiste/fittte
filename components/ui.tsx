@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
-import { ChevronLeft, ChevronRight, CloseX } from "@/components/hi";
+import { CaretLeft, CaretRight, X } from "@/components/icons";
 
 /* ───────── Avatars ───────── */
 // Fallback when there's no photo: a colorful two-hue gradient, unique per id.
@@ -89,7 +89,7 @@ export function NavBar({
       className="glass pressable grid h-11 w-11 place-items-center rounded-full"
       aria-label={t("Back")}
     >
-      <ChevronLeft className="h-6 w-6" />
+      <CaretLeft className="h-6 w-6" />
     </button>
   );
 
@@ -142,7 +142,7 @@ export function Row({
       </div>
       {detail && <span className="min-w-0 max-w-[60%] text-right text-body text-muted [overflow-wrap:anywhere]">{detail}</span>}
       {right}
-      {(chevron ?? Boolean(href)) && <ChevronRight className="-mr-1 h-5 w-5 shrink-0 text-faint" />}
+      {(chevron ?? Boolean(href)) && <CaretRight className="-mr-1 h-5 w-5 shrink-0 text-faint" />}
     </div>
   );
   if (href) return <Link href={href} className="block">{inner}</Link>;
@@ -274,7 +274,7 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
           onPointerMove={(e) => { if (start.current !== null) setDrag(Math.max(0, e.clientY - start.current)); }}
           onPointerUp={() => { const d = drag; start.current = null; setDrag(0); if (d > 110) onClose(); }}
         >
-          <button type="button" onClick={onClose} aria-label={t("Close")} className="glass pressable absolute left-4 top-[14px] grid h-11 w-11 place-items-center rounded-full"><CloseX className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label={t("Close")} className="glass pressable absolute left-4 top-[14px] grid h-11 w-11 place-items-center rounded-full"><X className="h-5 w-5" /></button>
           {title && !hideTitle && <h2 className="truncate text-headline">{title}</h2>}
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto pb-[calc(20px+var(--safe-bottom))]">{children}</div>
