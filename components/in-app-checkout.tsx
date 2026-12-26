@@ -8,7 +8,7 @@ import { Sheet } from "./ui";
 
 export interface CheckoutSession { clientSecret: string; publishableKey: string; stripeAccount?: string | null }
 
-/** Stripe's card form. For bookings, Stripe.js is initialized on the partner's connected account (direct charge). */
+/** Stripe's card form. For deposits, Stripe.js is initialized on the barber's connected account (direct charge). */
 export function CheckoutForm({ session, onComplete }: { session: CheckoutSession; onComplete: () => void }) {
   const stripe = useMemo(() => loadStripe(session.publishableKey, session.stripeAccount ? { stripeAccount: session.stripeAccount } : undefined), [session.publishableKey, session.stripeAccount]);
   return (
@@ -19,7 +19,7 @@ export function CheckoutForm({ session, onComplete }: { session: CheckoutSession
   );
 }
 
-/** Stripe Checkout inside a fittte sheet: the card form, 3-D Secure and the result all stay in the app. */
+/** Stripe Checkout inside a sheet of ours: the card form, 3-D Secure and the result all stay in the app. */
 export function InAppCheckout({ session, title, onClose, onComplete }: { session: CheckoutSession | null; title: string; onClose: () => void; onComplete: () => void }) {
   return (
     <Sheet open={Boolean(session)} onClose={onClose} title={title} detent="large">

@@ -5,7 +5,7 @@ import { db, json, userFrom } from "@/lib/server";
 export const runtime = "nodejs";
 
 /**
- * The iPhone app opens payouts, the application fee and the ID check on fittte.com, because Stripe needs a real
+ * The iPhone app opens payouts and the application fee on the website, because Stripe needs a real
  * browser there. This gives the signed-in member a single-use, short-lived ticket so they don't sign in twice.
  * It travels in the address after "#", which browsers never send to a server.
  */

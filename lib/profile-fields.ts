@@ -1,14 +1,9 @@
-import type { ProfileDetails } from "./types";
-
-export const locationLabel = (p: Pick<ProfileDetails, "city" | "state">) => [p.city, p.state].filter(Boolean).join(", ") || null;
-
-/** Display text for a link: host + path without protocol or trailing slash. */
+/** Display text for a link: host and path without the protocol. */
 export const linkText = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
-/** Only http(s) URLs are ever rendered as links. */
+/** Only http(s) addresses are ever shown as links. */
 export const safeHref = (url: string | undefined) => {
   if (!url) return null;
   try { const u = new URL(url); return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null; } catch { return null; }
 };
-
-/** Usernames that would clash with app pages (/username/category/service). Kept in sync with profiles_username_not_reserved. */
-export const RESERVED_USERNAMES = new Set(["admin", "api", "bookings", "explore", "help", "legal", "messages", "notifications", "profile", "reset-password", "sentry-tunnel", "service", "sign-in", "students", "partners", "categories", "posts", "feed", "p", "u", "welcome", "settings", "about", "s", "search", "dashboard"]);
+/** Usernames that would clash with pages. Kept in sync with profiles_username_not_reserved. */
+export const RESERVED_USERNAMES = new Set(["admin", "api", "bookings", "categories", "dashboard", "explore", "feed", "help", "legal", "messages", "notifications", "p", "partners", "posts", "profile", "reset-password", "sentry-tunnel", "service", "sign-in", "students", "u", "welcome", "settings", "about", "s", "search", "barbers", "appointments", "apply", "book", "pay", "for-barbers", "pricing", "support", "haitianbarbers", "barber"]);

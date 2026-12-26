@@ -1,10 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 
-/**
- * Counts up to `to` (ease-out). The first time `to` is known it starts from `from` (default: no animation);
- * after that it animates from the previous value. Jumps straight there when reduced motion is on.
- */
+/** Pull down at the top of a page to load it again. */
 export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promise<unknown> | void; children: React.ReactNode }) {
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -20,7 +18,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         else setPull(0);
       }}>
       <div className="flex justify-center overflow-hidden text-footnote text-muted" style={{ height: pull, transition: start.current === null ? "height .3s cubic-bezier(.32,.72,0,1)" : "none" }} aria-live="polite">
-        <span className="self-end pb-2">{busy ? "Refreshing…" : pull >= THRESH ? "Release to refresh" : pull > 8 ? "Pull to refresh" : ""}</span>
+        <span className="self-end pb-2">{busy ? t("Refreshing…") : pull >= THRESH ? t("Release to refresh") : pull > 8 ? t("Pull to refresh") : ""}</span>
       </div>
       {children}
     </div>

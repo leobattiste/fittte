@@ -7,6 +7,8 @@ const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta
 const config = [
   { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "public/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  // Members' photos are already made small in their browser before upload.
+  { rules: { "@next/next/no-img-element": "off" } },
 ];
 
 export default config;

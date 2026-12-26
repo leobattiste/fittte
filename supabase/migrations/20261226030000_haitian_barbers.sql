@@ -765,3 +765,21 @@ do $$ declare f record; begin
     else execute format('grant execute on function %s to authenticated, service_role', f.sig); end if;
   end loop;
 end $$;
+
+/* ───────── Details the server needs: the member's language, and what payout setup can fill in ───────── */
+do $$ declare d text; begin
+  d := pg_get_functiondef('public.server_claim_notification_email(text, uuid)'::regprocedure);
+  d := replace(d, 'return jsonb_build_object(', 'return jsonb_build_object(''lang'', (select p.lang from public.profiles p where p.id = n.user_id), ');
+  if d not like '%p.lang%' then raise exception 'server_claim_notification_email changed'; end if; execute d;
+  d := pg_get_functiondef('public.server_claim_notification_push(text, uuid)'::regprocedure);
+  d := replace(d, 'return jsonb_build_object(', 'return jsonb_build_object(''lang'', (select p.lang from public.profiles p where p.id = n.user_id), ');
+  if d not like '%p.lang%' then raise exception 'server_claim_notification_push changed'; end if; execute d;
+end $$;
+create function public.server_barber_personal(p_secret text, p_user uuid) returns jsonb language plpgsql stable security definer set search_path to '' as $$
+begin
+  perform private.check_secret(p_secret);
+  return (select jsonb_build_object('status', b.status, 'fullName', x.full_name, 'birthdate', x.birthdate, 'phone', x.phone, 'city', b.city, 'state', b.state)
+    from public.barbers b left join private.barber_private x on x.user_id = b.user_id where b.user_id = p_user);
+end $$;
+revoke all on function public.server_barber_personal(text, uuid) from public, anon, authenticated;
+grant execute on function public.server_barber_personal(text, uuid) to service_role;

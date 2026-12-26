@@ -1,28 +1,11 @@
 "use client";
-import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { useTabInView } from "@/components/tabs";
+import { usePathname } from "next/navigation";
+import { ChevronLeft } from "@/components/hi";
+import { t } from "@/lib/i18n";
 
-const sections = [
-  { href: "/profile", label: "Account" },
-  { href: "/profile/password", label: "Password" },
-  { href: "/profile/notifications", label: "Notifications" },
-  { href: "/profile/blocked", label: "Privacy" },
-  { href: "/profile/settings", label: "Settings" },
-];
-
+const TITLES: Record<string, string> = { "/profile": "Settings", "/profile/account": "Your profile", "/profile/saved": "Saved barbers", "/profile/bookings": "Your own bookings", "/profile/password": "Change password", "/profile/notifications": "Notifications", "/profile/blocked": "Messages and blocked people" };
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  const path = usePathname();
-  const strip = useTabInView(path);
-  return (
-    <div className="min-w-0">
-      <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Settings</h1></div>
-      <nav className="mx-4" aria-label="Settings"><div ref={strip} className="text-tabs no-scrollbar">
-        {sections.map(section => <Link key={section.href} href={section.href} className="text-tab"
-          onClick={() => { const active = document.activeElement; if (active instanceof HTMLElement && active.matches("input, textarea, select")) active.blur(); }}
-          aria-current={path === section.href ? "page" : undefined}>{section.label}</Link>)}
-      </div></nav>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
+  const path = usePathname(), root = path === "/profile" || path === "/profile/account";
+  return <div className="min-w-0"><div className="flex items-center gap-3 px-4 pb-1">{!root && <Link href="/profile" aria-label={t("Back")} className="glass pressable grid h-11 w-11 shrink-0 place-items-center rounded-full"><ChevronLeft className="h-6 w-6" /></Link>}<h1 className="text-largetitle font-bold">{t(TITLES[path] ?? "Settings")}</h1></div>{children}</div>;
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import clsx from "clsx";
 import { MessageCircle } from "@/components/hi";
+import { t as say } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import { PullToRefresh } from "@/components/motion";
 import { Empty, Avatar, Button, Skeleton } from "@/components/ui";
@@ -24,21 +25,21 @@ export default function Messages() {
   return (
     <PullToRefresh onRefresh={refresh}>
     <>
-      <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Messages</h1></div>
+      <div className="px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">{say("Messages")}</h1></div>
       {signedIn && (
-        <div className="mx-4 mt-2"><Tabs id={tabId} label="Messages" value={tab} onChange={setTab} options={[
-          { value: "inbox", label: "Inbox" }, { value: "requests", label: `Requests${requests.length ? ` (${requests.length})` : ""}` },
+        <div className="mx-4 mt-2"><Tabs id={tabId} label={say("Messages")} value={tab} onChange={setTab} options={[
+          { value: "inbox", label: say("Inbox") }, { value: "requests", label: `${say("Requests")}${requests.length ? ` (${requests.length})` : ""}` },
         ]} /></div>
       )}
       <div role="tabpanel" id={`${tabId}-panel-${tab}`} aria-labelledby={signedIn ? `${tabId}-tab-${tab}` : undefined}>
       {!ready ? (
-        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label="Loading messages">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full" />)}</div>
+        <div className="space-y-2.5 px-4 pt-3" aria-busy="true" aria-label={say("Loading")}>{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[86px] w-full" />)}</div>
       ) : !signedIn ? (
-        <Empty icon={<MessageCircle className="h-6 w-6" />} title="Sign in to see messages" text="Partners and clients can message each other privately."
-          action={<Button variant="tinted" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>Sign in</Button>} />
+        <Empty icon={<MessageCircle className="h-6 w-6" />} title={say("Sign in to see messages")} text={say("Write to your barber before or after your cut.")}
+          action={<Button variant="tinted" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))}>{say("Sign in")}</Button>} />
       ) : list.length ? (
         <>
-        {tab === "requests" && <p className="px-4 pt-3 text-subhead text-muted">Messages from people you haven&apos;t talked with yet. You never have to respond, and you can decline or block anyone.</p>}
+        {tab === "requests" && <p className="px-4 pt-3 text-subhead text-muted">{say("People you haven't talked with yet. You don't have to answer.")}</p>}
         <ul className="group-list mx-4 mt-3">
           {list.map((t) => (
             <li key={t.id}>
@@ -50,11 +51,11 @@ export default function Messages() {
                     <span className="shrink-0 text-footnote text-muted">{relTime(t.lastAt!)}</span>
                   </div>
                   <p className={clsx("line-clamp-2 text-subhead", t.unread && !t.lastFromMe ? "text-ink" : "text-muted")}>
-                    {t.lastFromMe ? `You: ${t.lastText}` : t.lastText}
+                    {t.lastFromMe ? `${say("You")}: ${t.lastText}` : t.lastText}
                   </p>
-                  {t.status === "request" && t.requestedByMe && <p className="mt-0.5 text-footnote text-muted">Request sent</p>}
+                  {t.status === "request" && t.requestedByMe && <p className="mt-0.5 text-footnote text-muted">{say("Request sent")}</p>}
                 </div>
-                {t.unread > 0 && !t.lastFromMe && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-blue" aria-label="Unread" />}
+                {t.unread > 0 && !t.lastFromMe && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-blue" aria-label={say("Unread")} />}
               </Link>
             </li>
           ))}
@@ -62,9 +63,9 @@ export default function Messages() {
         </>
       ) : (
         <Empty icon={<MessageCircle className="h-6 w-6" />}
-          title={tab === "inbox" ? "No messages yet" : "No requests"}
-          text={tab === "inbox" ? "Message a partner from their profile to ask questions before you book." : "New message requests from people you don't know show up here."}
-          action={tab === "inbox" ? <Link href="/partners"><Button variant="tinted">Find a partner</Button></Link> : undefined} />
+          title={tab === "inbox" ? say("No messages yet") : say("No requests")}
+          text={tab === "inbox" ? say("Open a barber's page and tap Message to ask something before you book.") : say("Messages from new people show up here.")}
+          action={tab === "inbox" ? <Link href="/barbers"><Button variant="tinted">{say("Find a barber")}</Button></Link> : undefined} />
       )}
       </div>
     </>

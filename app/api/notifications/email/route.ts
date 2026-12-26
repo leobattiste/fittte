@@ -2,7 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { db, json, SECRET } from "@/lib/server";
 import { pushConfigured, sendPush, type Device } from "@/lib/push";
-import { composeNotificationEmail, notificationHtml, type EmailNotice } from "@/lib/notification-email";
+import { isLang } from "@/lib/i18n";
+import { composeNotificationEmail, notificationHtml, readBody, type EmailNotice } from "@/lib/notification-email";
 
 export const runtime = "nodejs";
 
@@ -16,11 +17,11 @@ async function push(id: string) {
     if (error) throw new Error("Couldn't load the notification for push");
     const n = data as (EmailNotice & { devices: Device[] }) | null;
     if (!n?.devices?.length) return;
-    const text = n.kind === "follow" ? { title: `${n.actor || "Someone"} started following you` } : (() => { const m = composeNotificationEmail(n); return m && { title: m.subject, ...(n.kind === "booking" ? { body: m.text } : {}) }; })();
+    const text = (() => { const m = composeNotificationEmail(n); return m && { title: m.subject, ...(n.kind === "booking" ? { body: m.text } : {}) }; })();
     if (!text) return;
-    const [status, , booking] = n.kind === "booking" ? (n.body ?? "").split("|") : [];
+    const b = n.kind === "booking" ? readBody(n.body) : null;
     const result = await sendPush(n.devices, { ...text, id, thread: n.thread_id ?? n.kind,
-      data: { kind: n.kind, ...(n.thread_id ? { threadId: n.thread_id } : {}), ...(booking ? { bookingId: booking, status } : {}) } });
+      data: { kind: n.kind, ...(n.thread_id ? { threadId: n.thread_id } : {}), ...(b ? { event: b.event, appointmentId: b.id } : {}) } });
     if (result.gone.length) await db().rpc("server_forget_push_devices", { p_secret: SECRET, p_tokens: result.gone });
   } catch (e) { Sentry.captureException(e, { tags: { area: "push" } }); }
 }
@@ -49,7 +50,7 @@ async function email(id: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `notification-${id}` },
-    body: JSON.stringify({ from, to: [n.to], subject: mail.subject, text: `${mail.text}\n\n${mail.link}`, html: notificationHtml(n.name, mail.text, mail.link) }),
+    body: JSON.stringify({ from, to: [n.to], subject: mail.subject, text: `${mail.text}\n\n${mail.link}`, html: notificationHtml(n.name, mail.text, mail.link, isLang(n.lang) ? n.lang : "en") }),
   });
   if (!res.ok) {
     Sentry.captureMessage("Notification email failed", { level: "warning", extra: { status: res.status, kind: n.kind } });

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, BadgeCheck, CloseX } from "@/components/hi";
+import { t } from "@/lib/i18n";
+import { ChevronLeft, ChevronRight, CloseX } from "@/components/hi";
 
 /* ───────── Avatars ───────── */
 // Fallback when there's no photo: a colorful two-hue gradient, unique per id.
@@ -42,7 +43,6 @@ export function Portrait({ person, className, initialsClass }: { person: Who; cl
   const [a, b, ink] = toneOf(person.id);
   const initials = person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").replace(".", "").toUpperCase();
   if (person.avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={person.avatarUrl} alt={person.name} className={clsx("object-cover", className)} />;
   }
   return (
@@ -87,7 +87,7 @@ export function NavBar({
     <button type="button"
       onClick={() => (back === true ? router.back() : router.push(back))}
       className="glass pressable grid h-11 w-11 place-items-center rounded-full"
-      aria-label="Back"
+      aria-label={t("Back")}
     >
       <ChevronLeft className="h-6 w-6" />
     </button>
@@ -193,10 +193,6 @@ export function Button({ children, variant = "filled", small, className, ...p }:
 /** The same looks for links. */
 export const linkButton = { filled: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-ink px-5 text-body text-paper", tinted: "pressable inline-flex min-h-[50px] items-center justify-center rounded-full bg-chip px-5 text-body text-ink" };
 
-export function Verified({ className }: { className?: string }) {
-  return <BadgeCheck className={clsx(className ?? "h-6 w-6 text-ink")} aria-label="Verified partner" />;
-}
-
 /* ───────── Bottom sheet ───────── */
 // Shared locks preserve the original page styles while nested dialogs are open.
 let openSheets = 0;
@@ -278,7 +274,7 @@ export function Sheet({ open, onClose, children, title, hideTitle, detent = "lar
           onPointerMove={(e) => { if (start.current !== null) setDrag(Math.max(0, e.clientY - start.current)); }}
           onPointerUp={() => { const d = drag; start.current = null; setDrag(0); if (d > 110) onClose(); }}
         >
-          <button type="button" onClick={onClose} aria-label="Close" className="glass pressable absolute left-4 top-[14px] grid h-11 w-11 place-items-center rounded-full"><CloseX className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label={t("Close")} className="glass pressable absolute left-4 top-[14px] grid h-11 w-11 place-items-center rounded-full"><CloseX className="h-5 w-5" /></button>
           {title && !hideTitle && <h2 className="truncate text-headline">{title}</h2>}
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto pb-[calc(20px+var(--safe-bottom))]">{children}</div>
@@ -316,7 +312,7 @@ export function LoadError({ text, onRetry }: { text: string; onRetry: () => void
   return (
     <div className="card mx-4 mt-6 p-4" role="alert">
       <p className="text-body">{text}</p>
-      <Button variant="tinted" className="mt-3" onClick={onRetry}>Try again</Button>
+      <Button variant="tinted" className="mt-3" onClick={onRetry}>{t("Try again")}</Button>
     </div>
   );
 }

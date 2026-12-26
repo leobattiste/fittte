@@ -1,3 +1,6 @@
+import type { BarberStatus } from "./barbers";
+import type { Lang } from "./i18n";
+
 /** Stripe's connected-account balance. */
 export interface PayoutSummary {
   platformManaged?: boolean;
@@ -15,54 +18,23 @@ export interface PayoutSummary {
   bank?: { bankName: string; last4: string };
 }
 
-/** Anyone shown on the platform: a partner, a client, someone you message. */
-export interface Person {
-  id: string;
-  name: string;
-  username: string | null;
-  avatarUrl: string | null;
-  /** Listed partner (paid the application fee) */
-  verified: boolean;
-}
+/** Anyone shown here: a barber, a client, someone you message. */
+export interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
+export interface SocialLinks { instagram?: string; website?: string }
 
-/** Profile links. linkedin and portfolio are legacy keys and are no longer shown. */
-export interface SocialLinks { instagram?: string; strava?: string; website?: string; linkedin?: string; portfolio?: string }
-/** Profile details a person fills in on Edit profile (all optional). */
-export interface ProfileDetails {
-  city: string | null;
-  state: string | null;
-  /** Fitness goals (stored in the career column). */
-  career: string | null;
-  interests: string[];
-  languages: string[];
-  links: SocialLinks;
+export interface Me extends Person {
+  email: string; bio: string; city: string | null; state: string | null; languages: string[]; links: SocialLinks;
+  /** Null until they start a barber application. */
+  barber: BarberStatus | null;
+  /** Their Stripe account can take deposits. */
+  payouts: boolean;
+  allowRequests: boolean; isAdmin: boolean; lang: Lang; prefs: NotificationPrefs; unreadNotifications: number;
 }
-
-export interface Me extends ProfileDetails {
-  id: string;
-  email: string;
-  name: string;
-  username: string | null;
-  bio: string;
-  avatarUrl: string | null;
-  /** Listed partner (paid the application fee). */
-  partner: boolean;
-  allowRequests: boolean;
-  /** Only people you've messaged or booked with see your details, links and gallery. */
-  isPrivate: boolean;
-  isAdmin: boolean;
-  payouts: { connected: boolean; enabled: boolean } | null;
-  /** Partner application: optional ID check, the application fee, and whether a draft was started or submitted. */
-  application: { identity: "none" | "pending" | "verified" | "failed"; identityError: string | null; feePaid: boolean; started: boolean; submitted: boolean } | null;
-  prefs: NotificationPrefs;
-  unreadNotifications: number;
-}
-
-export interface NotificationPrefs { requests: boolean; follows: boolean; messages: boolean; email: boolean }
+export interface NotificationPrefs { requests: boolean; messages: boolean; email: boolean }
 
 export interface AppNotification {
   id: string;
-  kind: "request" | "message" | "follow" | "booking" | "review" | "report";
+  kind: "request" | "message" | "booking" | "review" | "report";
   createdAt: string;
   read: boolean;
   amountCents: number | null;
@@ -97,13 +69,4 @@ export interface Thread {
   loaded: boolean;
 }
 
-export interface PublicProfile extends Person, ProfileDetails {
-  bio: string;
-  joined: string;
-  allowRequests: boolean;
-  /** Private profile, and you can't see the private parts. */
-  limited: boolean;
-  followers: number;
-  following: number;
-  iFollow: boolean;
-}
+export interface PublicProfile extends Person { bio: string; city: string | null; state: string | null; languages: string[]; allowRequests: boolean }

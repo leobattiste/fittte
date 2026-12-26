@@ -41,7 +41,7 @@ test("Stripe retry parameters remain stable across repeated requests", () => {
   const one = stripeIntegrationIdentifier("a77cc9c2-c927-41bc-a300-42245b3ccdf8");
   const retry = stripeIntegrationIdentifier("a77cc9c2-c927-41bc-a300-42245b3ccdf8");
   assert.equal(one, retry);
-  assert.match(one, /^fittte-checkout-[a-z]{8}$/);
+  assert.match(one, /^hb-checkout-[a-z]{8}$/);
   assert.notEqual(one, stripeIntegrationIdentifier("5e7c643e-d66e-4e99-9f0d-a5637fffc9a4"));
 });
 

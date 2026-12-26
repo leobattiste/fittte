@@ -2,13 +2,13 @@ import * as Sentry from "@sentry/nextjs";
 import { db, paymentMode, SECRET, serverKeyMode, stripe } from "@/lib/server";
 import { syncKnownPayoutAccount } from "@/lib/stripe-connect";
 import { createPaymentWebhook, dispatchPaymentEvent, dispatchThinEvent, isThinPayload, type Incoming } from "@/lib/payment-webhook";
-import { handleBookingEvent } from "@/lib/booking-payments";
-import { handlePartnerEvent } from "@/lib/partner-application";
+import { handleFeeEvent } from "@/lib/barber-fee";
+import { handleDepositEvent } from "@/lib/deposits";
 
 /*
  * One endpoint for three Stripe event destinations, each with its own signing secret:
- * - STRIPE_WEBHOOK_SECRET: platform snapshot events (ID checks, the partner fee)
- * - STRIPE_CONNECT_WEBHOOK_SECRET: connected-account snapshot events (bookings, refunds, disputes, payouts)
+ * - STRIPE_WEBHOOK_SECRET: platform snapshot events (the application fee)
+ * - STRIPE_CONNECT_WEBHOOK_SECRET: connected-account snapshot events (deposits, refunds, disputes, payouts)
  * - STRIPE_THIN_WEBHOOK_SECRET: v2 thin events for connected accounts
  * With `stripe listen`, one CLI secret covers all three; set it as STRIPE_WEBHOOK_SECRET.
  */
@@ -52,7 +52,7 @@ export const POST = createPaymentWebhook({
     const livemode = paymentMode().livemode;
     if (incoming.kind === "thin") return dispatchThinEvent(incoming, livemode, { account: syncKnownPayoutAccount });
     const event = incoming.event;
-    if (await handlePartnerEvent(event) || await handleBookingEvent(event)) return;
+    if (await handleFeeEvent(event) || await handleDepositEvent(event)) return;
     return dispatchPaymentEvent(event, livemode, { account: syncKnownPayoutAccount });
   },
 });

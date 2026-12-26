@@ -1,61 +1,59 @@
-/** Turns an in-app notification into a short email. Plain words, one link back to the app. */
-export interface EmailNotice { kind: string; body: string | null; amount_cents: number | null; thread_id: string | null; name: string | null; actor: string | null }
+/** Turns an in-app notification into a short email or phone alert, in the member's language. One link back. */
+import { exactWhen, isLang, translate, type Lang } from "./i18n";
+import { NAME, SITE } from "./site";
 
-const SITE = "https://www.fittte.com";
-const money = (c: number | null) => (c ? `$${(c / 100).toFixed(2)}` : "");
+export interface EmailNotice { kind: string; body: string | null; amount_cents: number | null; thread_id: string | null; name: string | null; actor: string | null; lang?: string | null }
+export interface Composed { subject: string; text: string; link: string }
 
-export function composeNotificationEmail(n: EmailNotice): { subject: string; text: string; link: string } | null {
-  const who = n.actor || "Someone";
-  if (n.kind === "request") return { subject: `${who} sent you a message request`, text: `${who} wants to message you on fittte.`, link: n.thread_id ? `${SITE}/messages/${n.thread_id}` : `${SITE}/messages` };
-  if (n.kind === "message") return { subject: `New message from ${who}`, text: `${who} sent you a message on fittte.`, link: n.thread_id ? `${SITE}/messages/${n.thread_id}` : `${SITE}/messages` };
-  if (n.kind === "review") {
-    const [stars] = (n.body ?? "").split("|");
-    return { subject: `${who} left you a review`, text: `${who} left you a ${stars || "new"}-star review.`, link: `${SITE}/dashboard?tab=reviews` };
-  }
-  if (n.kind === "report") {
-    const [reason, about] = (n.body ?? "").split("|");
-    return { subject: `New report: ${reason || "no reason given"}`, text: `Someone reported ${about || "a member"} on fittte (${reason || "no reason given"}). Read it and decide what to do in Admin.`, link: `${SITE}/admin` };
-  }
-  if (n.kind === "booking") {
-    const [status, activity, id] = (n.body ?? "").split("|");
-    const what = activity || "a session";
-    const link = id ? `${SITE}/bookings?b=${id}` : `${SITE}/bookings`;
-    const lines: Record<string, [string, string]> = {
-      requested: [`New booking request from ${who}`, `${who} wants to book you for ${what}. Accept or decline it in your Dashboard.`],
-      accepted: [`${who} accepted your booking`, `${who} accepted your request for ${what}. Pay in the app to confirm it.`],
-      declined: [`${who} declined your booking`, `${who} can't make ${what}. Try another time or another partner.`],
-      paid: [`${who} paid for ${what}`, `${who} paid ${money(n.amount_cents)} for ${what}. It's on its way to your Stripe balance.`],
-      completed: [`${what} is complete`, `Your session for ${what} is marked complete.`],
-      cancelled: [`${what} was cancelled`, `Your booking for ${what} was cancelled.`],
-      refunded: [`${what} was refunded`, `${who} refunded ${money(n.amount_cents)} for ${what}.`],
-      cancelled_refunded: [`${what} was cancelled and refunded`, `Your booking for ${what} was cancelled and ${money(n.amount_cents) || "your payment"} is on its way back to your card.`],
-      refund_sent: [`${what} was refunded`, `The payment for ${what} was refunded to your client.`],
-      expired: [`${what} wasn't confirmed in time`, `Your booking for ${what} wasn't confirmed before it started, so it was cancelled.`],
-      disputed: [`${who} disputed a payment`, `${who} disputed the payment for ${what} with their bank. Respond in Payouts before the deadline.`],
-      dispute_won: [`Dispute settled in your favor`, `The payment dispute for ${what} closed in your favor.`],
-      dispute_lost: [`Dispute closed for ${what}`, `The payment dispute for ${what} went to your client, so the payment was refunded.`],
-      payment_returned: [`Your payment for ${what} is being returned`, `${what} was no longer open when you paid, so ${money(n.amount_cents) || "your payment"} is on its way back to your card.`],
-      partner_unavailable: [`Your session for ${what} can't go ahead`, `Your partner's account on fittte was closed, so ${what} can't go ahead. Cancel it in Bookings and you'll get a full refund.`],
-      client_unavailable: [`Your session for ${what} can't go ahead`, `Your client's account on fittte was closed, so ${what} can't go ahead. Refund it from the booking in your Dashboard.`],
-      charge_failed: [`Your card wasn't charged for ${what}`, `We couldn't charge your saved card for ${what}. Pay in the app to keep the session.`],
-    };
-    const l = lines[status];
-    if (!l) return null;
-    // An amount can be missing; don't leave a gap where it would be.
-    return { subject: l[0], text: l[1].replace(/ {2,}/g, " "), link: status === "requested" ? `${SITE}/dashboard` : link };
-  }
-  return null;
+/** What happened, who did it, and where it leads. {who} {what} {when} {amount} are filled in. Also used for the Notifications page. */
+export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "apply" | "admin" }> = {
+  requested: { title: "{who} wants to book you", text: "{what}, {when}. Accept or decline it in your Dashboard.", to: "today" },
+  booked: { title: "{who} booked you", text: "{what}, {when}. It's in your calendar.", to: "today" },
+  confirmed: { title: "Your appointment is confirmed", text: "{what} with {who}, {when}. Your {amount} deposit is paid.", to: "appointment" },
+  accepted: { title: "{who} accepted your appointment", text: "{what}, {when}. See you there.", to: "appointment" },
+  accepted_deposit: { title: "{who} accepted. Pay your deposit", text: "{what}, {when}. Pay the {amount} deposit to keep this time.", to: "appointment" },
+  declined: { title: "{who} can't take your appointment", text: "{what}, {when}. Pick another time or another barber.", to: "appointment" },
+  cancelled: { title: "{who} cancelled an appointment", text: "{what}, {when}.", to: "appointment" },
+  moved: { title: "{who} moved an appointment", text: "{what} is now {when}.", to: "appointment" },
+  completed: { title: "How was your cut?", text: "{what} with {who} is done. Leave a review to help others find a good barber.", to: "appointment" },
+  no_show: { title: "You missed an appointment", text: "{who} marked {what}, {when}, as missed.", to: "appointment" },
+  refunded: { title: "Your deposit was refunded", text: "{amount} for {what} is on its way back to your card. Banks take 5 to 10 days.", to: "appointment" },
+  unavailable: { title: "An appointment was cancelled", text: "{what}, {when}, can't go ahead because the other account was closed. A deposit you paid is refunded in full.", to: "appointment" },
+  reminder: { title: "Your appointment is coming up", text: "{what} with {who}, {when}.", to: "appointment" },
+  application: { title: "New barber application", text: "{who} applied. Check the license and photos in Admin.", to: "admin" },
+  approved: { title: "You're approved", text: "Pay the one-time $50 fee and your page goes live right away.", to: "apply" },
+  changes: { title: "Your application needs a change", text: "Read our note, fix it and send it again.", to: "apply" },
+  live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
+};
+export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
+const PATH = { appointment: "/appointments", today: "/dashboard", apply: "/apply", admin: "/admin" };
+export const pathFor = (event: string, id: string) => { const to = EVENTS[event]?.to ?? "appointment"; return to === "appointment" || to === "today" ? `${PATH[to]}${id ? `?a=${id}` : ""}` : PATH[to]; };
+const money = (c: number | null) => (c ? `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` : "");
+
+export function composeNotificationEmail(n: EmailNotice): Composed | null {
+  const l: Lang = isLang(n.lang) ? n.lang : "en", t = (s: string, v?: Record<string, string>) => translate(l, s, v);
+  const who = n.actor || t("Someone");
+  if (n.kind === "request" || n.kind === "message") return { subject: t(n.kind === "request" ? "{who} wants to message you" : "New message from {who}", { who }), text: t("{who} sent you a message.", { who }), link: `${SITE}/messages${n.thread_id ? `/${n.thread_id}` : ""}` };
+  if (n.kind === "review") return { subject: t("{who} left you a review", { who }), text: t("{who} gave you {n} out of 5 stars.", { who, n: (n.body ?? "").split("|")[0] || "5" }), link: `${SITE}/dashboard?tab=setup` };
+  if (n.kind === "report") { const [reason, about] = (n.body ?? "").split("|"); return { subject: `New report: ${reason || "no reason given"}`, text: `Someone reported ${about || "a member"} (${reason || "no reason given"}). Read it and decide what to do in Admin.`, link: `${SITE}/admin` }; }
+  if (n.kind !== "booking") return null;
+  const b = readBody(n.body), e = EVENTS[b.event];
+  if (!e) return null;
+  const v = { who, what: b.what || t("Your appointment"), when: b.when ? exactWhen(b.when, b.tz, l) : "", amount: money(n.amount_cents) };
+  let text = t(e.text, v);
+  if (b.event === "cancelled" && n.amount_cents) text += ` ${t("The {amount} deposit follows the cancellation rule. See the appointment.", v)}`;
+  return { subject: t(e.title, v), text, link: SITE + pathFor(b.event, b.id) };
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-
-export function notificationHtml(name: string | null, text: string, link: string) {
-  return `<!doctype html><html><body style="margin:0;background:#fff;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#161616">
+export function notificationHtml(name: string | null, text: string, link: string, l: Lang = "en") {
+  const t = (s: string, v?: Record<string, string>) => translate(l, s, v);
+  return `<!doctype html><html lang="${l}"><body style="margin:0;background:#fff;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#161616">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
-<p style="font-size:20px;font-weight:600;margin:0 0 24px">fittte</p>
-<p style="font-size:16px;line-height:1.5;margin:0 0 8px">Hi${name ? ` ${esc(name)}` : ""},</p>
+<p style="font-size:20px;font-weight:600;margin:0 0 24px">${NAME}</p>
+<p style="font-size:16px;line-height:1.5;margin:0 0 8px">${esc(name ? t("Hi {name},", { name }) : t("Hi,"))}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 24px">${esc(text)}</p>
-<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">Open fittte</a>
-<p style="font-size:13px;line-height:1.5;color:rgba(26,26,26,.6);margin:32px 0 0">You're getting this because of activity on your fittte account. Turn off emails in Settings › Notifications.</p>
+<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(t("Open Haitian Barbers"))}</a>
+<p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(t("You're getting this because of activity on your account. Turn off emails in Settings, Notifications."))}</p>
 </div></body></html>`;
 }

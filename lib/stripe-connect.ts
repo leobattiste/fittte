@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "@/lib/site";
 import type Stripe from "stripe";
 import { randomUUID } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
@@ -17,10 +18,10 @@ interface Mapping { account: string | null; enabled?: boolean; legacy?: boolean 
 
 /** New accounts only. Stripe locks responsibilities at creation. */
 /*
- * New partner accounts are Stripe-managed Express accounts: Stripe verifies identity and covers negative
- * balances (losses_collector: stripe), while fittte sets pricing (fees_collector: application) and passes
+ * New barber accounts are Stripe-managed Express accounts: Stripe verifies identity and covers negative
+ * balances (losses_collector: stripe), while we set pricing (fees_collector: application) and passes
  * Stripe's card fee on as the application fee. Business fields are prefilled so onboarding asks only
- * for the partner's personal details and bank.
+ * for the barber's personal details and bank.
  */
 export const ACCOUNT_CONFIG = {
   dashboard: "express" as const,
@@ -39,7 +40,7 @@ interface Dependencies {
   /** Error monitoring for problems a person can't fix by retrying. */
   report?: (error: Error, extra: Record<string, unknown>) => void;
 }
-interface Context { user: { id: string; email?: string }; config: Configuration & { livemode: boolean }; database: Database; client: Stripe }
+interface Context { user: { id: string; email?: string }; config: Configuration & { livemode: boolean }; database: Database; personal: Personal; client: Stripe }
 export interface ChargeReadiness {
   accountId: string;
   livemode: boolean;
@@ -47,16 +48,16 @@ export interface ChargeReadiness {
   payoutsEnabled: boolean;
   requirementsDue: boolean;
   status: "restricted" | "pending" | "ready";
-  /** Stripe bills its processing fees to fittte (fees_collector: application) rather than to the partner. */
+  /** Stripe bills its processing fees to us (fees_collector: application) rather than to the barber. */
   platformPaysFees: boolean;
 }
 interface Snapshot extends ChargeReadiness { excludedFields: string[]; closed: boolean; platformManaged: boolean; account: Stripe.Account }
 
-/** fittte's public support line, shown to clients on partner accounts. */
+/** Our public support line, shown to clients on barber accounts. */
 export const SUPPORT_PHONE = "+13212362250";
 
 type Personal = { fullName?: string | null; birthdate?: string | null; phone?: string | null; city?: string | null; state?: string | null };
-/** Turns the partner application's personal details into Stripe identity fields; anything malformed is left for Stripe to ask. */
+/** Turns the barber application's personal details into Stripe identity fields; anything malformed is left for Stripe to ask. */
 export function prefillIndividual(p: Personal | null | undefined, email?: string) {
   const out: Record<string, unknown> = {};
   if (email) out.email = email;
@@ -75,7 +76,7 @@ export function prefillIndividual(p: Personal | null | undefined, email?: string
   return out;
 }
 
-const SERVICE_DESCRIPTION = "In-person fitness companionship and workout accountability booked through Fittte";
+const SERVICE_DESCRIPTION = "Haircuts and barber services by a licensed barber, booked online through Haitian Barbers";
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
 const availableBank = (account: Stripe.Account) => account.external_accounts?.data.find((item): item is Stripe.BankAccount =>
@@ -105,16 +106,12 @@ export function createConnectService(deps: Dependencies) {
     if (!user) throw new ConnectError("Sign in first", 401);
     const config = configured();
     const database = deps.database();
-    // Approved partners (is_student is the legacy name) and people with a partner application in progress
-    // can set up payouts (partners normally do it from Dashboard → Earnings after submitting).
-    const { data: partner, error } = await database.rpc("is_student", { uid: user.id });
-    if (error) throw new ConnectError("We couldn't check your partner status. Try again.");
-    if (!partner) {
-      const { data: app, error: appError } = await database.rpc("server_partner_application", { p_secret: deps.secret(), p_user: user.id });
-      if (appError) throw new ConnectError("We couldn't check your partner application. Try again.");
-      if (!(app as { started_at?: string | null } | null)?.started_at) throw new ConnectError("Start your partner application first", 403);
-    }
-    return { user, config, database, client: deps.client() };
+    // Anyone with a barber page or an application in progress can set up payouts, unless their page was taken down.
+    const { data: barber, error } = await database.rpc("server_barber_personal", { p_secret: deps.secret(), p_user: user.id });
+    if (error) throw new ConnectError("We couldn't check your barber page. Try again.");
+    const personal = barber as (Personal & { status: string }) | null;
+    if (!personal || personal.status === "removed") throw new ConnectError("Start your barber application first", 403);
+    return { user, config, database, personal, client: deps.client() };
   };
   const snapshot = async (accountId: string, client: Stripe, expectedMode: boolean): Promise<Snapshot> => {
     // Readiness comes only from Accounts v2: the merchant card_payments capability must be active.
@@ -135,7 +132,7 @@ export function createConnectService(deps: Dependencies) {
       return entry.description !== "configuration.customer.shipping.address.country" ||
         !impacts?.length || impacts.some(item => item.configuration !== "customer" || item.capability !== "automatic_indirect_tax");
     }) : deadline === "currently_due" || deadline === "past_due";
-    // Hide only verified prefilled values. If Stripe asks for a correction, let the partner edit it.
+    // Hide only verified prefilled values. If Stripe asks for a correction, let the barber edit it.
     const excludedFields: string[] = [];
     const profile = accountV2.defaults?.profile;
     const prefilled = (field: string, matches: boolean) => {
@@ -144,9 +141,9 @@ export function createConnectService(deps: Dependencies) {
     };
     if (account.business_type === "individual") {
       prefilled("identity.entity_type", true);
-      prefilled("configuration.merchant.mcc", accountV2.configuration?.merchant?.mcc === "7999");
+      prefilled("configuration.merchant.mcc", accountV2.configuration?.merchant?.mcc === "7230");
       prefilled("defaults.profile.product_description", profile?.product_description === SERVICE_DESCRIPTION);
-      prefilled("defaults.profile.business_url", /^https:\/\/(?:www\.)?fittte\.com\/@[a-z0-9_-]+$/i.test(profile?.business_url ?? ""));
+      prefilled("defaults.profile.business_url", /^https:\/\/[a-z0-9.-]+\/@[a-z0-9_-]+$/i.test(profile?.business_url ?? ""));
     }
     const payoutsEnabled = !accountV2.closed && account.payouts_enabled && Boolean(availableBank(account));
     const restricted = cardStatus === "restricted" || Boolean(accountV2.closed);
@@ -218,33 +215,32 @@ export function createConnectService(deps: Dependencies) {
       });
       if (error) throw new ConnectError("We couldn't update payout account readiness. Try again.");
     },
-    /** Payout step of the partner application: connected, and Stripe has everything it currently needs. */
+    /** Payout step of the barber application: connected, and Stripe has everything it currently needs. */
     async applicationPayoutStatus(req: Request): Promise<{ connected: boolean; complete: boolean; platformManaged: boolean; platformPaysFees: boolean; chargesEnabled: boolean }> {
       const ctx = await context(req);
       const account = await ownedAccount(ctx);
       if (!account) return { connected: false, platformManaged: false, platformPaysFees: ACCOUNT_CONFIG.responsibilities.fees_collector === "application", complete: false, chargesEnabled: false };
       return { connected: true, platformManaged: account.platformManaged, platformPaysFees: account.platformPaysFees, complete: Boolean(availableBank(account.account)) && !account.requirementsDue && account.status !== "restricted", chargesEnabled: account.chargesEnabled };
     },
-    /** Create the partner's connected account if needed. Onboarding itself happens in the embedded component. */
+    /** Create the barber's connected account if needed. Onboarding itself happens in the embedded component. */
     async onboarding(req: Request) {
       const ctx = await context(req);
       const existing = await ownedAccount(ctx);
       if (existing) {
         return { connected: true, enabled: existing.chargesEnabled };
       }
-      // Details the partner already gave in their application, so Stripe's form asks for less. Best effort.
-      const { data: personal } = await ctx.database.rpc("server_partner_personal", { p_secret: deps.secret(), p_user: ctx.user.id });
-      const individual = prefillIndividual(personal as Personal | null, ctx.user.email);
+      // Details they already gave in their application, so Stripe's form asks for less.
+      const individual = prefillIndividual(ctx.personal, ctx.user.email);
       const account = await ctx.client.v2.core.accounts.create({
         contact_email: ctx.user.email,
         dashboard: ACCOUNT_CONFIG.dashboard,
         identity: { country: "US", entity_type: "individual", individual },
         configuration: {
           merchant: {
-            mcc: "7999", capabilities: { card_payments: { requested: true } },
-            // Prefilled so onboarding doesn't ask for them: clients see fittte on statements and contact fittte support.
-            statement_descriptor: { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" },
-            support: { email: "support@fittte.com", phone: SUPPORT_PHONE, url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
+            mcc: "7230", capabilities: { card_payments: { requested: true } },
+            // Prefilled so onboarding doesn't ask for them: clients see Haitian Barbers on statements and contact our support.
+            statement_descriptor: { descriptor: "HAITIAN BARBERS", prefix: "HTBARBERS" },
+            support: { email: SUPPORT_EMAIL, phone: SUPPORT_PHONE, url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
           },
           customer: {},
         },
@@ -254,8 +250,8 @@ export function createConnectService(deps: Dependencies) {
           responsibilities: ACCOUNT_CONFIG.responsibilities,
           profile: { product_description: SERVICE_DESCRIPTION, business_url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
         },
-        metadata: { fittte_user: ctx.user.id },
-      }, { idempotencyKey: `fittte-connect-v2-express-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` }).catch((error: unknown) => {
+        metadata: { member: ctx.user.id },
+      }, { idempotencyKey: `hb-connect-${ctx.config.livemode ? "live" : "sandbox"}-${ctx.user.id}` }).catch((error: unknown) => {
         const e = error as {type?:string; requestId?:string; code?:string; message?:string; raw?:{code?:string;type?:string;param?:string}};
         if (e.type !== "StripeInvalidRequestError") throw error;
         const safe = (s?:string) => s && /^[a-zA-Z0-9_.[\]-]{1,100}$/.test(s) ? s : undefined;
@@ -327,7 +323,7 @@ export function createConnectService(deps: Dependencies) {
           payments: paymentForm,
           payouts: payoutForm,
         }),
-      }, { idempotencyKey: `fittte-account-session-${randomUUID()}` }).catch((error: unknown) => {
+      }, { idempotencyKey: `hb-account-session-${randomUUID()}` }).catch((error: unknown) => {
         const e = error as { type?: string; requestId?: string; param?: string; message?: string };
         if (e?.type !== "StripeInvalidRequestError") throw error;
         const ref = /^req_[A-Za-z0-9]+$/.test(e.requestId ?? "") ? e.requestId : undefined;

@@ -4,6 +4,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "@/components/hi";
+import { t } from "@/lib/i18n";
+import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
 import { Button } from "@/components/ui";
@@ -24,7 +26,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   const router = useRouter();
   const params = useSearchParams();
   const next = nextOverride ?? params.get("next");
-  const { showToast, mode: appMode, finishOnboarding } = useApp();
+  const { showToast } = useApp();
   const [mode, setMode] = useState<"up" | "in">(modeOverride ?? (params.get("mode") === "up" ? "up" : "in"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,14 +45,14 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   const sendEmailCode = async () => {
     if (busy || sendingCode.current || codeCooldown || !emailOk) return;
     const sb = getSupabase();
-    if (!sb) return setError("Email sign-in codes are available on the live site.");
+    if (!sb) return;
     sendingCode.current = true; setBusy(true); setError(null);
     try {
       const { error: failure } = await requestEmailCode(sb.auth, email);
-      const result = { sent: !failure || ["user_not_found", "otp_disabled", "signup_disabled"].includes(failure.code ?? ""), limited: failure?.status === 429, message: failure?.status === 429 ? "Too many requests. Wait a few minutes and try again." : "We couldn’t send your code. Try again shortly." };
+      const result = { sent: !failure || ["user_not_found", "otp_disabled", "signup_disabled"].includes(failure.code ?? ""), limited: failure?.status === 429, message: failure?.status === 429 ? t("Too many requests. Wait a few minutes and try again.") : t("We couldn’t send your code. Try again shortly.") };
       if (!result.sent) { setError(result.message); if (result.limited) setCodeCooldown(60); return; }
       setCode(""); setCodeCooldown(60); setSent("signin");
-    } catch { setError("We couldn't send your sign-in code. Check your connection and try again."); }
+    } catch { setError(t("We couldn't send your sign-in code. Check your connection and try again.")); }
     finally { sendingCode.current = false; setBusy(false); }
   };
 
@@ -59,9 +61,8 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
 
   const switchTo = (m: "up" | "in") => { setMode(m); setError(null); setPassword(""); };
 
-  /** New accounts go to profile setup; existing ones to Partners unless their profile is incomplete. */
+  /** New accounts go to profile setup; existing ones to Barbers unless their profile is incomplete. */
   const routeAfter = async (userId: string | undefined, isNew: boolean) => {
-    finishOnboarding();
     const target = safePath(next);
     if (isNew) return router.replace(setupPath(target));
     if (target) return router.replace(target);
@@ -70,17 +71,14 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
       const { data } = await sb.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
       if (!data?.username || !data.display_name) return router.replace("/profile/account?setup=1");
     }
-    router.replace("/partners");
+    router.replace("/barbers");
   };
 
   const submit = async () => {
     if (!valid || busy) return;
     setError(null);
     const sb = getSupabase();
-    if (!sb) {
-      showToast(mode === "up" ? "Account created" : "Signed in");
-      return routeAfter(undefined, mode === "up");
-    }
+    if (!sb) return;
     setBusy(true);
     try {
       const e = email.trim().toLowerCase();
@@ -89,28 +87,28 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
           email: e, password,
           options: { emailRedirectTo: `${location.origin}${setupPath(safePath(next))}` },
         });
-        if (res.error) return setError(res.error.message);
+        if (res.error) return setError(t(res.error.message));
         // Supabase answers like this, and sends nothing, when the address already has a confirmed account.
-        if (res.data.user && !res.data.session && !res.data.user.identities?.length) { setMode("in"); return setError("You may already have an account with this email. Sign in, or tap Forgot password."); }
+        if (res.data.user && !res.data.session && !res.data.user.identities?.length) { setMode("in"); return setError(t("You may already have an account with this email. Sign in, or tap Forgot password.")); }
         if (!res.data.session) { setCodeCooldown(60); setCode(""); return setSent("confirm"); }
-        showToast("Welcome to fittte");
+        showToast(t("Welcome"));
         return routeAfter(res.data.user?.id, true);
       }
       const res = await sb.auth.signInWithPassword({ email: e, password });
       if (res.error?.code === "email_not_confirmed") {
         const confirmation = await sb.auth.resend({ type: "signup", email: e });
-        if (confirmation.error) return setError("We couldn’t send your confirmation code. Try again shortly.");
+        if (confirmation.error) return setError(t("We couldn’t send your confirmation code. Try again shortly."));
         setCode(""); setCodeCooldown(60); setSent("confirm"); return;
       }
-      if (res.error) return setError(res.error.message === "Invalid login credentials" ? "That email and password don't match. Try again, or tap Forgot password." : res.error.code === "user_banned" ? "This account is suspended. Email support@fittte.com." : res.error.message);
+      if (res.error) return setError(res.error.message === "Invalid login credentials" ? t("That email and password don't match. Try again, or tap Forgot password.") : res.error.code === "user_banned" ? t("This account is suspended. Email {email}.", { email: SUPPORT_EMAIL }) : res.error.message);
       showToast("Signed in");
       routeAfter(res.data.user?.id, false);
-    } catch { setError("Check your connection and try again."); }
+    } catch { setError(t("Check your connection and try again.")); }
     finally { setBusy(false); }
   };
 
   const recoverAccount = async () => {
-    if (!emailOk) return setError("Enter your email address to get a sign-in code. You can change your password in Settings after signing in.");
+    if (!emailOk) return setError(t("Enter your email address to get a sign-in code. You can change your password in Settings after signing in."));
     await sendEmailCode();
   };
   const confirmAuthCode = async (event: React.FormEvent) => {
@@ -121,7 +119,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
       const result = await verifyEmailCode(sb.auth, email, code);
       if (result.error || !result.user) { setError(result.error); return; }
       setCode(""); await routeAfter(result.user.id, sent === "confirm");
-    } catch { setError("Check your connection and try again."); }
+    } catch { setError(t("Check your connection and try again.")); }
     finally { setBusy(false); }
   };
   const resendAuthCode = async () => {
@@ -130,71 +128,70 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
     setBusy(true); setError(null);
     try {
       const result = sent === "confirm" ? await sb.auth.resend({ type: "signup", email: email.trim().toLowerCase() }) : await requestEmailCode(sb.auth, email);
-      if (result.error) { setError(result.error.status === 429 ? "Too many requests. Wait a few minutes and try again." : "We couldn’t send a new code. Try again shortly."); return; }
+      if (result.error) { setError(result.error.status === 429 ? t("Too many requests. Wait a few minutes and try again.") : t("We couldn’t send a new code. Try again shortly.")); return; }
       setCode(""); setCodeCooldown(60);
-    } catch { setError("Check your connection and try again."); }
+    } catch { setError(t("Check your connection and try again.")); }
     finally { setBusy(false); }
   };
 
   if (sent) return (
     <div className="px-4 pt-0.5">
-      <h1 className="text-largetitle font-semibold">Enter your email code</h1>
-      <p className="mt-2 text-body text-muted">{sent === "confirm" ? `Check ${email.trim().toLowerCase()} for your confirmation code.` : `If an account exists for ${email.trim().toLowerCase()}, you’ll receive a sign-in code.`} Enter the latest 6-digit code below. You can use it on this device, even if you requested it elsewhere.</p>
+      <h1 className="text-largetitle font-semibold">{t("Enter your email code")}</h1>
+      <p className="mt-2 text-body text-muted">{t(sent === "confirm" ? t("We sent a 6-digit code to {email}.") : t("If {email} has an account, a 6-digit code is on its way."), { email: email.trim().toLowerCase() })}</p>
       <form onSubmit={confirmAuthCode} className="mt-5">
-        <label className="block text-subhead text-muted">Email code<input autoFocus aria-label="Email code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className="field mt-2 tracking-[.3em]" /></label>
-        {error && <p role="alert" className="mt-3 text-subhead text-danger">{error}</p>}
-        <Button type="submit" disabled={busy || code.length !== 6} className="mt-4 w-full">{busy ? "Checking…" : "Verify code"}</Button>
+        <label className="block text-subhead text-muted">{t("Email code")}<input autoFocus aria-label={t("Email code")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} className="field mt-2 tracking-[.3em]" /></label>
+        {error && <p role="alert" className="mt-3 text-subhead text-danger">{t(error)}</p>}
+        <Button type="submit" disabled={busy || code.length !== 6} className="mt-4 w-full">{busy ? t("Checking…") : t("Verify code")}</Button>
       </form>
-      <Button variant="tinted" onClick={resendAuthCode} disabled={busy || codeCooldown > 0} className="mt-3 w-full">{codeCooldown ? `Resend code in ${codeCooldown}s` : "Resend code"}</Button>
-      <button disabled={busy} onClick={() => { setSent(null); setCode(""); setError(null); }} className="mt-4 min-h-[46px] text-body underline underline-offset-4">Use a different email</button>
+      <Button variant="tinted" onClick={resendAuthCode} disabled={busy || codeCooldown > 0} className="mt-3 w-full">{codeCooldown ? t("Resend code in {n}s", { n: codeCooldown }) : t("Resend code")}</Button>
+      <button disabled={busy} onClick={() => { setSent(null); setCode(""); setError(null); }} className="mt-4 min-h-[46px] text-body underline underline-offset-4">{t("Use a different email")}</button>
     </div>
   );
 
   return (
     <div className="px-4">
-      <h1 className="pt-0.5 text-largetitle font-bold">{mode === "in" ? "Welcome back" : "Create an account"}</h1>
-      {mode === "in" && <p className="mt-1 text-body text-muted">Sign in to your account to continue.</p>}
+      <h1 className="pt-0.5 text-largetitle font-bold">{mode === "in" ? t("Welcome back") : t("Create an account")}</h1>
+      {mode === "in" && <p className="mt-1 text-body text-muted">{t("Sign in to your account to continue.")}</p>}
 
       <form className="mt-6 flex flex-col gap-5" onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
         <label className="block">
-          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "in" ? "Email address" : "Enter your email"}</span>
+          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "in" ? t("Email address") : t("Enter your email")}</span>
           <input disabled={busy} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)}
-            placeholder={mode === "in" ? "Enter your email address" : "you@example.com"}
+            placeholder={mode === "in" ? t("Enter your email address") : "you@example.com"}
             className="field" />
         </label>
 
         <label className="block">
-          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "up" ? "Create a password" : "Password"}</span>
+          <span className="mb-2 block px-4 text-subhead text-muted">{mode === "up" ? t("Create a password") : t("Password")}</span>
           <span className="relative block">
             <input disabled={busy} type={show ? "text" : "password"} autoComplete={mode === "up" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === "up" ? "At least 8 characters" : "Enter your password"}
+              placeholder={mode === "up" ? t("At least 8 characters") : t("Enter your password")}
               className="field pr-[52px]" />
-            <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-1 top-0 grid h-[50px] w-[46px] place-items-center text-muted">
+            <button type="button" onClick={() => setShow((x) => !x)} aria-label={show ? t("Hide password") : t("Show password")} className="absolute right-1 top-0 grid h-[50px] w-[46px] place-items-center text-muted">
               {show ? <EyeOff className="h-6 w-6" /> : <Eye className="h-6 w-6" />}
             </button>
           </span>
         </label>
 
         {mode === "in" && (
-          <button type="button" onClick={recoverAccount} disabled={busy || codeCooldown > 0} className="-my-3 min-h-[44px] self-end text-body text-ink">{codeCooldown ? `Forgot password? Try again in ${codeCooldown}s` : "Forgot password?"}</button>
+          <button type="button" onClick={recoverAccount} disabled={busy || codeCooldown > 0} className="-my-3 min-h-[44px] self-end text-body text-ink">{codeCooldown ? t("Try again in {n}s", { n: codeCooldown }) : t("Forgot password?")}</button>
         )}
-        {error && <p className="text-footnote text-danger" role="alert">{error}</p>}
+        {error && <p className="text-footnote text-danger" role="alert">{t(error)}</p>}
 
-        <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "One moment…" : mode === "up" ? "Sign up" : "Sign in"}</Button>
+        <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? t("One moment…") : mode === "up" ? t("Sign up") : t("Sign in")}</Button>
       </form>
 
       {mode === "up" && (
         <p className="mt-4 text-center text-footnote text-muted">
-          By signing up, you confirm you&apos;re 18 or older and agree to our{" "}
-          <Link href="/legal/terms" className="underline underline-offset-2">Terms of Service</Link> and{" "}
-          <Link href="/legal/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
+          {t("By signing up you agree to these:")}{" "}
+          <Link href="/legal/terms" className="underline underline-offset-2">{t("Terms of service")}</Link>,{" "}
+          <Link href="/legal/privacy" className="underline underline-offset-2">{t("Privacy policy")}</Link>.
         </p>
       )}
       <p className="mt-5 text-center text-body text-muted">
-        {mode === "in" ? "Don't have an account? " : "Already have an account? "}
-        <button disabled={busy} onClick={() => switchTo(mode === "in" ? "up" : "in")} className="min-h-[44px] text-ink underline underline-offset-4">{mode === "in" ? "Sign up" : "Sign in"}</button>
+        {mode === "in" ? t("New here?") : t("Already have an account?")}{" "}
+        <button disabled={busy} onClick={() => switchTo(mode === "in" ? "up" : "in")} className="min-h-[44px] text-ink underline underline-offset-4">{mode === "in" ? t("Sign up") : t("Sign in")}</button>
       </p>
-      {appMode === "preview" && <p className="pt-4 text-center text-caption text-muted">Preview mode: accounts are stored on this device.</p>}
     </div>
   );
 }

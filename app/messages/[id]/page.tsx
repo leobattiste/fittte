@@ -8,19 +8,15 @@ import { getSupabase } from "@/lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useApp, REACTIONS } from "@/lib/store";
 import { screenMessage } from "@/lib/format";
+import { dateIn, dayLabel as dayWords, t as say, timeOf as clockAt } from "@/lib/i18n";
 import type { Message, Person } from "@/lib/types";
 import { Avatar, Button, LoadError, Sheet, Group, Row, Skeleton } from "@/components/ui";
 import { ReportSheet } from "@/components/report-sheet";
 
-const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤗","🙏","👏","🙌","💪","👍","❤️","💛","💚","💙","🔥","✨","🎉","🎓","📚","☕","🍕","😮","😢","😅","🤞","✅","💯","👋","🤝"];
-const timeOf = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-function dayLabel(at: string) {
-  const d = new Date(at), today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = Math.round((today.getTime() - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return d.toLocaleDateString(undefined, days < 7 ? { weekday: "long" } : { weekday: "short", month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) });
-}
+const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤗","🙏","👏","🙌","💪","👍","❤️","💛","💚","💙","🔥","✨","🎉","💈","✂️","☕","🍕","😮","😢","😅","🤞","✅","💯","👋","🤝"];
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const timeOf = (at: string) => clockAt(at, ZONE);
+const dayLabel = (at: string) => { const d = dateIn(at, ZONE); return d === dateIn(Date.now() - 864e5, ZONE) ? say("Yesterday") : dayWords(d, ZONE); };
 
 export default function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -34,7 +30,7 @@ function Chat({ id }: { id: string }) {
   const toId = search.get("to");
   const toName = search.get("name");
   const thread = id === "new" ? threads.find((t) => t.peer.id === toId) : threads.find((t) => t.id === id);
-  const peer: Person | undefined = thread?.peer ?? (toId ? { id: toId, name: toName || "Member", username: null, avatarUrl: null, verified: false } : undefined);
+  const peer: Person | undefined = thread?.peer ?? (toId ? { id: toId, name: toName || say("Member"), username: null, avatarUrl: null } : undefined);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState<null | "menu" | "report">(null);
@@ -87,10 +83,10 @@ function Chat({ id }: { id: string }) {
   useEffect(() => { if (ready && !signedIn) router.replace(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`); }, [ready, signedIn, router, id]);
 
   if (!ready) return (
-    <div className="px-4" aria-busy="true" aria-label="Loading conversation"><Skeleton className="h-[70px] w-full rounded-card" /><Skeleton className="mt-3 h-[320px] w-full rounded-card" /></div>
+    <div className="px-4" aria-busy="true" aria-label={say("Loading")}><Skeleton className="h-[70px] w-full rounded-card" /><Skeleton className="mt-3 h-[320px] w-full rounded-card" /></div>
   );
   if (!peer) return (
-    <div className="px-8 pt-24 text-center text-subhead text-muted">This conversation isn&apos;t available. <Link className="text-ink underline" href="/messages">Back to messages</Link></div>
+    <div className="px-8 pt-24 text-center text-subhead text-muted">{say("This conversation isn't available.")} <Link className="text-ink underline" href="/messages">{say("Back to messages")}</Link></div>
   );
   const first = peer.name.split(" ")[0];
   const incomingRequest = thread?.status === "request" && !thread.requestedByMe;
@@ -124,27 +120,27 @@ function Chat({ id }: { id: string }) {
           <span className="min-w-0">
             <span className="block truncate text-headline font-semibold">{peer.name}</span>
             <span className={clsx("block truncate text-footnote", peerTyping || peerHere ? "text-money" : "text-muted")} aria-live="polite">
-              {peerTyping ? "typing…" : peerHere ? "In this chat now" : peer.username ? `@${peer.username}` : "View profile"}
+              {peerTyping ? say("typing…") : peerHere ? say("In this chat now") : peer.username ? `@${peer.username}` : say("See profile")}
             </span>
           </span>
         </Link>
-        <button onClick={() => setSheet("menu")} aria-label="Conversation options" className="pressable grid h-11 w-11 place-items-center rounded-full bg-chip"><MoreHorizontal className="h-6 w-6" /></button>
+        <button onClick={() => setSheet("menu")} aria-label={say("More")} className="pressable grid h-11 w-11 place-items-center rounded-full bg-chip"><MoreHorizontal className="h-6 w-6" /></button>
       </div>
 
 
       <div className="mx-4 mb-2 mt-2 flex-1 space-y-1 pb-4 pt-3">
-        {thread && !thread.loaded && failed && <LoadError text="We couldn't load this conversation. Check your connection and try again." onRetry={() => void load(thread.id)} />}
+        {thread && !thread.loaded && failed && <LoadError text={say("We couldn't load this. Check your connection and try again.")} onRetry={() => void load(thread.id)} />}
         {thread && !thread.loaded && !failed && (
-          <div aria-busy="true" aria-label="Loading messages" className="flex animate-pulse flex-col gap-2 pt-4">
+          <div aria-busy="true" aria-label={say("Loading")} className="flex animate-pulse flex-col gap-2 pt-4">
             {[["self-start", "w-2/3"], ["self-end", "w-1/2"], ["self-start", "w-1/2"], ["self-end", "w-3/5"]].map(([side, w], i) => <div key={i} className={`h-10 rounded-bubble bg-card ${side} ${w}`} />)}
           </div>
         )}
         {(!thread || (thread.loaded && !thread.messages.length)) && (
           <div className="pt-6">
-            <h2 className="text-title3 font-semibold">Message {first}</h2>
-            <p className="mt-1 max-w-[460px] text-subhead text-muted">Your first message arrives as a request. {first} can accept, ignore or decline it, and never has to reply.</p>
+            <h2 className="text-title3 font-semibold">{say("Message {name}", { name: first })}</h2>
+            <p className="mt-1 max-w-[460px] text-subhead text-muted">{say("Your first message arrives as a request.")}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {["Hi! Are you free to work out this week?", "Where do you usually train?", "I'm new to this. Is that okay?"].map((t) => (
+              {[say("Hi! Do you have time this week?"), say("Do you do this style?"), say("Do you cut kids' hair?")].map((t) => (
                 <button key={t} onClick={() => setText(t)} className="pick pressable text-subhead">{t}</button>
               ))}
             </div>
@@ -162,7 +158,7 @@ function Chat({ id }: { id: string }) {
           const mine = (m.reactions ?? []).find((r) => r.userId === me.id)?.emoji ?? null;
           const counts = Object.entries((m.reactions ?? []).reduce<Record<string, number>>((a, r) => ({ ...a, [r.emoji]: (a[r.emoji] ?? 0) + 1 }), {}));
           const receipt = m.id === lastMineId
-            ? pending ? "Sending…" : m.readAt ? `Seen ${timeOf(m.readAt)}` : `Delivered ${timeOf(m.at)}`
+            ? pending ? say("Sending…") : m.readAt ? `${say("Seen")} ${timeOf(m.readAt)}` : `${say("Sent")} ${timeOf(m.at)}`
             : tail ? timeOf(m.at) : null;
           return (
             <div key={m.id}>
@@ -171,7 +167,7 @@ function Chat({ id }: { id: string }) {
                 <div className={clsx("flex max-w-[82%] items-center gap-1.5 lg:max-w-[520px]", m.fromMe && "flex-row-reverse")}>
                   <button type="button" disabled={pending}
                     onDoubleClick={() => !pending && reactMessage(thread.id, m.id, mine === "❤️" ? null : "❤️")}
-                    aria-label={`${m.fromMe ? "You" : first}: ${m.text}`}
+                    aria-label={`${m.fromMe ? say("You") : first}: ${m.text}`}
                     className={clsx("min-w-0 select-text whitespace-pre-wrap break-words px-3.5 py-2 text-left text-body [-webkit-touch-callout:none]",
                       m.fromMe ? "bg-ink text-paper" : "bg-card",
                       pending && "opacity-60",
@@ -179,7 +175,7 @@ function Chat({ id }: { id: string }) {
                     {m.text}
                   </button>
                   {!pending && (
-                    <button type="button" onClick={() => setPicked(m)} aria-label="Message options"
+                    <button type="button" onClick={() => setPicked(m)} aria-label={say("More")}
                       className="pressable grid h-8 w-6 shrink-0 place-items-center text-muted">
                       <MoreVertical className="h-5 w-5" />
                     </button>
@@ -198,36 +194,36 @@ function Chat({ id }: { id: string }) {
                 )}
                 {receipt && <p className="mt-1 px-1 text-caption text-muted">{receipt}</p>}
                 {m.flagged && !m.fromMe && (
-                  <p className="mt-1 flex max-w-[76%] items-center gap-1 text-caption text-muted"><AlertTriangle className="h-4 w-4 shrink-0" />Be careful: this message mentions outside payments or contact info.</p>
+                  <p className="mt-1 flex max-w-[76%] items-center gap-1 text-caption text-muted"><AlertTriangle className="h-4 w-4 shrink-0" />{say("Be careful: this mentions paying or talking outside the app.")}</p>
                 )}
               </div>
             </div>
           );
         })}
         {peerTyping && (
-          <div className="mt-2 flex items-start animate-fade" aria-label={`${first} is typing`}>
+          <div className="mt-2 flex items-start animate-fade" aria-label={say("typing…")}>
             <div className="flex h-[38px] items-center gap-1 rounded-bubble bg-card px-4">
               <span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" /><span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" /><span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" />
             </div>
           </div>
         )}
-        {isBlocked && <p className="py-4 text-center text-footnote text-muted">You blocked {first}. They can&apos;t message you.</p>}
+        {isBlocked && <p className="py-4 text-center text-footnote text-muted">{say("You blocked {name}.", { name: first })}</p>}
         <div ref={endRef} />
       </div>
 
       <div className="footer-fade sticky bottom-0 z-30 px-4 pb-[calc(10px+var(--safe-bottom))] pt-6">
         {incomingRequest && !isBlocked ? (
           <div className="pb-1">
-            <p className="mb-2.5 text-center text-subhead text-muted">{first} wants to message you. You don&apos;t have to reply.</p>
+            <p className="mb-2.5 text-center text-subhead text-muted">{say("{who} wants to message you", { who: first })}</p>
             <div className="flex gap-2">
-              <Button variant="tinted" className="flex-1" onClick={() => { respondThread(thread!.id, false); router.push("/messages"); }}>Decline</Button>
-              <Button className="flex-1" onClick={() => respondThread(thread!.id, true)}>Accept</Button>
+              <Button variant="tinted" className="flex-1" onClick={() => { respondThread(thread!.id, false); router.push("/messages"); }}>{say("Decline")}</Button>
+              <Button className="flex-1" onClick={() => respondThread(thread!.id, true)}>{say("Accept")}</Button>
             </div>
           </div>
         ) : declined ? (
-          <p className="py-3 text-center text-subhead text-muted">{first} isn&apos;t accepting messages from you.</p>
+          <p className="py-3 text-center text-subhead text-muted">{say("{name} isn't accepting messages.", { name: first })}</p>
         ) : isBlocked ? (
-          <button onClick={async () => { if (await setBlocked(peer.id, false)) showToast("Unblocked"); }} className="w-full py-3 text-body text-ink">Unblock {first}</button>
+          <button onClick={async () => { if (await setBlocked(peer.id, false)) showToast(say("Unblocked")); }} className="w-full py-3 text-body text-ink">{say("Unblock")}</button>
         ) : (
           <>
             {warning && (
@@ -237,7 +233,7 @@ function Chat({ id }: { id: string }) {
             )}
             <form className="glass rounded-[27px]" onSubmit={(e) => { e.preventDefault(); send(); }}>
               {emojiOpen && (
-                <div className="grid grid-cols-8 gap-1 border-b border-[var(--chip)] p-2" role="listbox" aria-label="Emoji">
+                <div className="grid grid-cols-8 gap-1 border-b border-[var(--chip)] p-2" role="listbox" aria-label={say("Emoji")}>
                   {EMOJI.map((e) => (
                     <button key={e} type="button" role="option" aria-selected={false} aria-label={e}
                       onClick={() => {
@@ -251,16 +247,16 @@ function Chat({ id }: { id: string }) {
                 </div>
               )}
               <div className="flex items-end gap-1 p-1">
-                <button type="button" onClick={() => setEmojiOpen((x) => !x)} aria-label={emojiOpen ? "Close emoji" : "Add emoji"} aria-expanded={emojiOpen}
+                <button type="button" onClick={() => setEmojiOpen((x) => !x)} aria-label={say("Emoji")} aria-expanded={emojiOpen}
                   className={clsx("grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full", emojiOpen ? "text-ink" : "text-muted")}>
                   <Smile className="h-6 w-6" />
                 </button>
-                <textarea ref={box} value={text} rows={1} placeholder="Message" maxLength={4000}
+                <textarea ref={box} value={text} rows={1} placeholder={say("Message")} maxLength={4000}
                   onChange={(e) => { setText(e.target.value); sendTyping(Boolean(e.target.value.trim())); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`; }}
                   onBlur={() => sendTyping(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-                  className="max-h-32 min-h-[46px] flex-1 resize-none bg-transparent py-3 text-body focus:outline-none" aria-label="Message" />
-                <button type="submit" disabled={!text.trim() || sending} aria-label="Send"
+                  className="max-h-32 min-h-[46px] flex-1 resize-none bg-transparent py-3 text-body focus:outline-none" aria-label={say("Message")} />
+                <button type="submit" disabled={!text.trim() || sending} aria-label={say("Send")}
                   className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors duration-200 disabled:bg-chip disabled:text-muted">
                   <ArrowUp className="h-5 w-5" />
                 </button>
@@ -272,19 +268,19 @@ function Chat({ id }: { id: string }) {
 
       <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={first} detent="auto">
         <Group className="!pt-0">
-          <Row icon={<UserRound className="h-6 w-6" />} label="View profile" href={profileHref} />
-          <Row icon={<Flag className="h-6 w-6" />} label={`Report ${first}`} onClick={() => setSheet("report")} />
-          <Row icon={<Ban className="h-6 w-6" />} label={isBlocked ? `Unblock ${first}` : `Block ${first}`}
-            onClick={async () => { setSheet(null); if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? "Unblocked" : `${first} blocked`); }} />
+          <Row icon={<UserRound className="h-6 w-6" />} label={say("See profile")} href={profileHref} />
+          <Row icon={<Flag className="h-6 w-6" />} label={say("Report")} onClick={() => setSheet("report")} />
+          <Row icon={<Ban className="h-6 w-6" />} label={isBlocked ? say("Unblock") : say("Block")}
+            onClick={async () => { setSheet(null); if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? say("Unblocked") : say("Blocked")); }} />
         </Group>
       </Sheet>
-      <Sheet open={picked !== null} onClose={() => setPicked(null)} title="Message" hideTitle detent="auto">
+      <Sheet open={picked !== null} onClose={() => setPicked(null)} title={say("Message")} hideTitle detent="auto">
         {picked && thread && (() => {
           const mineR = (picked.reactions ?? []).find((r) => r.userId === me.id)?.emoji ?? null;
           return (
             <div className="px-4 pb-[calc(16px+var(--safe-bottom))] pt-2">
               <p className="line-clamp-3 rounded-bubble bg-card px-4 py-3 text-subhead">{picked.text}</p>
-              <div className="mt-3 grid grid-cols-8 gap-1" aria-label="Reactions">
+              <div className="mt-3 grid grid-cols-8 gap-1" aria-label={say("Reactions")}>
                 {REACTIONS.map((e) => (
                   <button key={e} type="button" aria-label={mineR === e ? `Remove ${e}` : `React ${e}`} aria-pressed={mineR === e}
                     onClick={() => { reactMessage(thread.id, picked.id, mineR === e ? null : e); setPicked(null); }}
@@ -292,8 +288,8 @@ function Chat({ id }: { id: string }) {
                 ))}
               </div>
               <div className="group-list mt-4">
-                <Row icon={<Copy className="h-6 w-6" />} label="Copy" onClick={async () => { try { await navigator.clipboard.writeText(picked.text); showToast("Copied"); } catch {} setPicked(null); }} />
-                {picked.fromMe && <Row destructive icon={<Trash className="h-6 w-6" />} label="Unsend for everyone" onClick={() => { unsendMessage(thread.id, picked.id); setPicked(null); showToast("Message unsent"); }} />}
+                <Row icon={<Copy className="h-6 w-6" />} label={say("Copy")} onClick={async () => { try { await navigator.clipboard.writeText(picked.text); showToast(say("Copied")); } catch {} setPicked(null); }} />
+                {picked.fromMe && <Row destructive icon={<Trash className="h-6 w-6" />} label={say("Unsend for everyone")} onClick={() => { unsendMessage(thread.id, picked.id); setPicked(null); showToast(say("Message unsent")); }} />}
               </div>
             </div>
           );

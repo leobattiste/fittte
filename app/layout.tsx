@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { AppProvider } from "@/lib/store";
+import { AppProvider, Words } from "@/lib/store";
+import { NAME, SITE } from "@/lib/site";
 import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {
-  title: "fittte",
-  description: "Book a fitness partner.",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "fittte" },
+  metadataBase: new URL(SITE),
+  title: { default: NAME, template: `%s | ${NAME}` },
+  description: "Find and book Haitian barbers.",
+  openGraph: { siteName: NAME, type: "website", images: ["/og.png"] },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "HB" },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
@@ -21,16 +24,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* App Router root layout: these fonts load on every page. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vampiro+One&display=swap" />
-      </head>
+      <head><link rel="preload" href="/fonts/vampiro-one.woff2" as="font" type="font/woff2" crossOrigin="" /></head>
       <body>
         <AppProvider>
-          <Shell>{children}</Shell>
+          <Words><Shell>{children}</Shell></Words>
         </AppProvider>
       </body>
     </html>

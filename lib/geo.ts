@@ -1,5 +1,5 @@
 /** Shared location helpers (client and server safe). */
-export interface Place { label: string; city: string | null; state: string | null; lat: number; lng: number }
+export interface Place { label: string; street?: string | null; city: string | null; state: string | null; lat: number; lng: number }
 
 /** Rounds to 2 decimals (~0.7 mi) so a partner's exact address is never stored or shown. */
 export const fuzz = (n: number) => Math.round(n * 100) / 100;

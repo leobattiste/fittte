@@ -11,14 +11,13 @@ import { billingConfiguration, db, json, SECRET, serverKeyMode, stripe } from "@
  */
 const API_VERSION = "2026-11-18.endive";
 const DESTINATIONS: { name: string; payload: "snapshot" | "thin"; from: string[]; events: string[] }[] = [
-  { name: "fittte platform", payload: "snapshot", from: ["@self"], events: [
-    "identity.verification_session.verified", "identity.verification_session.requires_input", "identity.verification_session.canceled",
+  { name: "Haitian Barbers platform", payload: "snapshot", from: ["@self"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
     "charge.refunded", "charge.dispute.closed"] },
-  { name: "fittte connected accounts", payload: "snapshot", from: ["@accounts"], events: [
-    "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded", "payment_intent.payment_failed",
+  { name: "Haitian Barbers connected accounts", payload: "snapshot", from: ["@accounts"], events: [
+    "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded",
     "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "payout.failed", "account.updated"] },
-  { name: "fittte accounts v2", payload: "thin", from: ["@accounts"], events: [
+  { name: "Haitian Barbers accounts v2", payload: "thin", from: ["@accounts"], events: [
     "v2.core.account.updated", "v2.core.account[requirements].updated",
     "v2.core.account[configuration.merchant].capability_status_updated", "v2.core.account[configuration.customer].capability_status_updated"] },
 ];
@@ -57,7 +56,7 @@ export async function GET(req: Request) {
         ...(d.payload === "snapshot" ? { snapshot_api_version: API_VERSION } : {}),
         webhook_endpoint: { url }, include: ["webhook_endpoint.signing_secret"],
         description: `${livemode ? "Live" : "Sandbox"} ${host}`,
-      } as Stripe.V2.Core.EventDestinationCreateParams, { idempotencyKey: `fittte-dest-${livemode ? "live" : "test"}-${host}-${d.name}` });
+      } as Stripe.V2.Core.EventDestinationCreateParams, { idempotencyKey: `hb-dest-${livemode ? "live" : "test"}-${host}-${d.name}` });
       const signing = created.webhook_endpoint?.signing_secret;
       if (!signing) return json({ error: `Stripe didn't return a signing secret for ${d.name}.` }, 502);
       const save = await db().rpc("server_save_webhook_secret", { p_secret: SECRET, p_destination: created.id, p_name: d.name, p_host: host, p_signing_secret: signing, p_livemode: livemode });

@@ -1,23 +1,14 @@
 "use client";
-import { useApp } from "@/lib/store";
 import { Group, Row, Switch } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { useApp } from "@/lib/store";
 import type { NotificationPrefs } from "@/lib/types";
 
 export default function NotificationSettings() {
   const { me, updatePrefs } = useApp();
-  const t = (k: keyof NotificationPrefs, label: string, sub: string) => (
-    <Row label={label} sub={sub} right={<Switch label={label} checked={me.prefs[k]} onChange={(v) => updatePrefs({ [k]: v })} />} />
-  );
-  return (
-    <>
-      <Group footer="These control what appears on your Notifications page. Bookings and reviews always show up there.">
-        {t("requests", "Message requests", "When someone new messages you")}
-        {t("messages", "New messages", "When someone replies in a conversation")}
-        {t("follows", "New followers", "When someone follows you")}
-      </Group>
-      <Group footer="We email bookings, payments, message requests, new messages and reviews. Followers are never emailed.">
-        {t("email", "Email me", "Send important updates to the email on your account")}
-      </Group>
-    </>
-  );
+  const row = (k: keyof NotificationPrefs, label: string, sub: string) => <Row label={label} sub={sub} right={<Switch label={label} checked={me.prefs[k] !== false} onChange={(v) => void updatePrefs({ [k]: v })} />} />;
+  return <>
+    <Group footer={t("Appointments, reminders and payments always show in Notifications.")}>{row("messages", t("Messages"), t("When someone writes to you"))}{row("requests", t("Message requests"), t("When someone new writes to you"))}</Group>
+    <Group footer={t("Appointment reminders come the day before.")}>{row("email", t("Email me"), t("Appointments, reminders, deposits and messages"))}</Group>
+  </>;
 }

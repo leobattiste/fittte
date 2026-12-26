@@ -1,0 +1,174 @@
+import { dateIn, t, type Day } from "./i18n";
+import { errText, getSupabase } from "./supabase";
+
+/*
+ * Barbers, their services and appointments, for the site and the iPhone app (expo/lib/barbers.ts is the same file).
+ * The database decides everything that matters: prices, open times, who can do what, and that nobody gets a taken slot.
+ */
+
+export const CATEGORIES = [
+  ["haircuts", "Haircuts"], ["beard", "Beard grooming"], ["lineups", "Lineups"], ["designs", "Designs"],
+  ["kids", "Kids' haircuts"], ["locs", "Loc maintenance"], ["color", "Hair coloring"], ["other", "Other hair services"],
+] as const;
+export type Category = (typeof CATEGORIES)[number][0];
+export const categoryName = (c: string) => t(CATEGORIES.find(([k]) => k === c)?.[1] ?? "Other hair services");
+export const LANGUAGES = ["Haitian Creole", "English", "French", "Spanish"] as const;
+/** What a new barber usually offers; one tap adds it, prices can be changed. */
+export const STARTERS: { name: string; category: Category; priceCents: number; minutes: number }[] = [
+  { name: "Haircut", category: "haircuts", priceCents: 3500, minutes: 45 }, { name: "Haircut and beard", category: "haircuts", priceCents: 4500, minutes: 60 },
+  { name: "Beard trim", category: "beard", priceCents: 1500, minutes: 20 }, { name: "Lineup", category: "lineups", priceCents: 1500, minutes: 20 },
+  { name: "Kids' haircut", category: "kids", priceCents: 2500, minutes: 30 }, { name: "Loc retwist", category: "locs", priceCents: 9000, minutes: 90 },
+];
+export const FEE = "$50";
+
+export interface Service { id: string; name: string; description: string; category: Category; priceCents: number; minutes: number; depositCents: number; active?: boolean }
+export interface Photo { id: string; url: string; caption: string }
+export interface DayHours { from: string; to: string; breaks: { from: string; to: string }[] }
+export type Hours = Partial<Record<Day, DayHours>>;
+export type BarberStatus = "draft" | "submitted" | "changes" | "approved" | "live" | "paused" | "removed";
+export interface Barber {
+  id: string; name: string; username: string | null; avatarUrl: string | null; coverUrl: string | null; status: BarberStatus;
+  shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
+  years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];
+  rating: number | null; reviews: number; miles: number | null; next: string | null; saved: boolean;
+}
+export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
+export interface BarberDetail extends Barber { bio: string; links: { instagram?: string; website?: string }; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[] }
+
+export type AppointmentStatus = "requested" | "held" | "confirmed" | "completed" | "no_show" | "cancelled" | "declined";
+export type Deposit = "none" | "due" | "paid" | "refund_due" | "refunded" | "kept";
+export interface Appointment {
+  id: string; side: "barber" | "client"; barberId: string | null; clientId: string | null; walkIn: boolean; startsAt: string; endsAt: string; timezone: string;
+  services: { id: string; name: string; priceCents: number; minutes: number }[]; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null;
+  status: AppointmentStatus; holdUntil: string | null; shop: string; note: string; photoUrl: string | null; cancelHours: number; cancelReason: string | null; cancelledByMe: boolean | null;
+  createdAt: string; reviewed: boolean; visits: number | null; refund?: boolean;
+  peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
+}
+export interface TimeOff { id: string; startsAt: string; endsAt: string; note: string }
+export interface MyBarber {
+  userId: string; status: BarberStatus; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
+  years: number | null; coverUrl: string | null; hours: Hours; instant: boolean; noticeMin: number; advanceDays: number; bufferMin: number; cancelHours: number;
+  fullName: string | null; birthdate: string | null; phone: string | null; works: "own" | "chair" | "employee" | null; licenseNumber: string | null; licenseState: string | null;
+  submittedAt: string | null; reviewNote: string | null; feePaid: boolean; feeWaived: boolean; missing: string[]; payouts: boolean;
+  services: (Service & { active: boolean })[]; photos: Photo[]; timeOff: TimeOff[];
+}
+export interface AdminBarber {
+  id: string; name: string; username: string | null; avatarUrl: string | null; email: string; status: BarberStatus; fullName: string | null; birthdate: string | null; phone: string | null; works: string | null; shop: string;
+  licenseNumber: string | null; licenseState: string | null; submittedAt: string | null; reviewNote: string | null; feePaid: boolean; feeLive: boolean | null; feeWaived: boolean; missing: number; payouts: boolean; photos: string[];
+}
+export interface AdminAppointment { id: string; barber: string; client: string; startsAt: string; status: AppointmentStatus; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null; paymentIntent: string | null; live: boolean | null; services: string }
+
+/** Database rows come as snake_case; the code reads camelCase. */
+export function camel(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(camel);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()), camel(x)]));
+  return v;
+}
+export async function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await getSupabase()!.rpc(name, args);
+  if (error) throw new Error(/fetch|network/i.test(error.message) ? t("Check your connection and try again.") : t(errText(error)));
+  return camel(data) as T;
+}
+
+/* ───────── Reading ───────── */
+export const browseBarbers = (near?: { lat: number; lng: number } | null) => call<Barber[]>("browse_barbers", { p_lat: near?.lat ?? null, p_lng: near?.lng ?? null });
+export const getBarber = (who: string) => call<BarberDetail | null>("barber_detail", { p_who: who });
+export const savedBarbers = () => call<Barber[]>("saved_barber_list");
+export const openTimes = (barber: string, minutes: number, from: string, days = 7, moving?: string) =>
+  call<string[]>("open_times", { p_barber: barber, p_minutes: minutes, p_from: from, p_days: days, p_except: moving ?? null });
+export const myAppointments = () => call<Appointment[]>("my_appointments");
+export const myBarber = () => call<MyBarber | null>("my_barber");
+
+/* ───────── Booking ───────── */
+export const bookBarber = (barber: string, services: string[], starts: string, note: string, photo: string | null) =>
+  call<Appointment>("book_barber", { p_barber: barber, p_services: services, p_starts: starts, p_note: note, p_photo: photo });
+export const moveAppointment = (id: string, starts: string) => call<Appointment>("move_appointment", { p_id: id, p_starts: starts });
+export const respond = (id: string, action: "accept" | "decline" | "cancel" | "complete" | "no_show", reason = "") => call<Appointment>("respond_appointment", { p_id: id, p_action: action, p_reason: reason });
+export const reviewBarber = (id: string, rating: number, body: string, photo: string | null) => call<void>("review_barber", { p_id: id, p_rating: rating, p_body: body, p_photo: photo });
+export const saveMark = (barber: string, on: boolean) => call<void>("save_barber_mark", { p_barber: barber, p_on: on });
+export const addWalkIn = (name: string, services: string[], starts: string) => call<Appointment>("add_walk_in", { p_name: name, p_services: services, p_starts: starts });
+
+/* ───────── The barber's page ───────── */
+const snake = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), v]));
+export type BarberPatch = Partial<Pick<MyBarber, "fullName" | "birthdate" | "phone" | "works" | "licenseNumber" | "licenseState" | "shopName" | "address" | "city" | "state" | "lat" | "lng" | "timezone" | "coverUrl" | "hours" | "instant" | "noticeMin" | "advanceDays" | "bufferMin" | "cancelHours">> & { years?: number | "" | null };
+export const saveBarber = (p: BarberPatch) => call<MyBarber>("save_barber", { p: snake(p) });
+export const saveService = (s: Omit<Service, "id"> & { id?: string }) => call<string>("save_barber_service", { p: snake(s) });
+export const removeService = (id: string) => call<void>("remove_barber_service", { p_id: id });
+export const addPhoto = (url: string, caption = "") => call<string>("add_barber_photo", { p_url: url, p_caption: caption });
+export const removePhoto = (id: string) => call<void>("remove_barber_photo", { p_id: id });
+export const addTimeOff = (from: string, to: string, note: string) => call<string>("add_time_off", { p_from: from, p_to: to, p_note: note });
+export const removeTimeOff = (id: string) => call<void>("remove_time_off", { p_id: id });
+export const submitBarber = () => call<{ sent: boolean; missing: string[] }>("submit_barber");
+export const pauseBarber = (paused: boolean) => call<void>("pause_barber", { p_paused: paused });
+
+/* ───────── Admin ───────── */
+export const adminBarbers = () => call<AdminBarber[]>("admin_barbers");
+export const adminAppointments = () => call<AdminAppointment[]>("admin_appointments");
+export const reviewApplication = (id: string, action: "approve" | "changes" | "waive" | "unlist" | "relist", note = "") => call<BarberStatus>("admin_review_barber", { p_user: id, p_action: action, p_note: note });
+
+/* ───────── What the pages say about an appointment ───────── */
+export const minutesOf = (a: Pick<Appointment, "startsAt" | "endsAt">) => Math.round((Date.parse(a.endsAt) - Date.parse(a.startsAt)) / 6e4);
+export const serviceNames = (a: Pick<Appointment, "services">) => a.services.map((s) => s.name).join(", ");
+/** Still ahead or happening: it belongs in Upcoming. */
+export const isUpcoming = (a: Appointment, now = Date.now()) => ["requested", "held", "confirmed"].includes(a.status) && Date.parse(a.endsAt) > now;
+/** Until this moment the client can cancel for free or move. */
+export const freeUntil = (a: Pick<Appointment, "startsAt" | "cancelHours">) => new Date(Date.parse(a.startsAt) - a.cancelHours * 36e5).toISOString();
+export const canChange = (a: Appointment, now = Date.now()) => a.side === "barber" ? Date.parse(a.startsAt) > now : Date.parse(freeUntil(a)) > now;
+
+export function statusText(a: Appointment, now = Date.now()): string {
+  if (a.status === "requested") return a.side === "barber" ? t("Wants to book") : t("Waiting for your barber");
+  if (a.status === "held") return a.side === "barber" ? t("Waiting for the deposit") : t("Pay the deposit to confirm");
+  if (a.status === "confirmed") return Date.parse(a.endsAt) < now ? t("Finished") : Date.parse(a.startsAt) <= now ? t("Now") : t("Confirmed");
+  return t({ completed: "Completed", no_show: "Missed", cancelled: "Cancelled", declined: "Declined" }[a.status]);
+}
+export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "priceCents" | "status">, money: (c: number) => string): string | null {
+  const v = { amount: money(a.depositCents), rest: money(a.priceCents - a.depositCents) };
+  switch (a.deposit) {
+    case "due": return t("{amount} deposit due", v);
+    case "paid": return a.priceCents === a.depositCents ? t("{amount} paid", v) : t("{amount} deposit paid, {rest} at the shop", v);
+    case "refund_due": return t("{amount} deposit is being refunded", v);
+    case "refunded": return t("{amount} deposit refunded", v);
+    case "kept": return t("{amount} deposit kept by the barber", v);
+    default: return ["cancelled", "declined", "no_show"].includes(a.status) ? null : t("{amount} at the shop", { amount: money(a.priceCents) });
+  }
+}
+
+/* ───────── Finding a barber ───────── */
+export interface Filters { q: string; category: Category | ""; today: boolean; language: string; maxCents: number | null; sort: "soon" | "near" | "price" | "rating" }
+export const NO_FILTERS: Filters = { q: "", category: "", today: false, language: "", maxCents: null, sort: "soon" };
+export const filterCount = (f: Filters) => Number(Boolean(f.category)) + Number(f.today) + Number(Boolean(f.language)) + Number(f.maxCents != null);
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
+  const words = plain(f.q).split(/[\s,]+/).filter(Boolean);
+  const out = list.filter((b) => {
+    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
+    return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.language || b.languages.includes(f.language))
+      && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!f.today || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
+  });
+  const far = Number.MAX_SAFE_INTEGER, soon = (b: Barber) => (b.next ? Date.parse(b.next) : far);
+  return out.sort((a, b) => (f.sort === "near" ? (a.miles ?? far) - (b.miles ?? far) : f.sort === "price" ? (a.fromCents ?? far) - (b.fromCents ?? far)
+    : f.sort === "rating" ? Number(b.rating ?? 0) - Number(a.rating ?? 0) || b.reviews - a.reviews : 0) || soon(a) - soon(b));
+}
+
+/* ───────── Application ───────── */
+export const APPLY_STEPS: { key: "you" | "shop" | "services" | "photos"; title: string; needs: string[] }[] = [
+  { key: "you", title: "About you", needs: ["full_name", "birthdate", "phone", "avatar", "username", "bio", "languages"] },
+  { key: "shop", title: "Shop and license", needs: ["works", "shop_name", "address", "license"] },
+  { key: "services", title: "Services and hours", needs: ["services", "hours"] },
+  { key: "photos", title: "Photos of your cuts", needs: ["photos"] },
+];
+export const MISSING: Record<string, string> = {
+  full_name: "Your full legal name", birthdate: "Your birth date (18 or older)", phone: "Your phone number", avatar: "A profile photo", username: "A username", bio: "A few words about you (20 letters or more)",
+  languages: "The languages you speak", works: "How you work", shop_name: "Your shop's name", address: "Your shop's address", license: "Your barber license", services: "At least one service", hours: "Your opening hours", photos: "At least 3 photos of your cuts",
+};
+export const DEFAULT_HOURS: Hours = Object.fromEntries((["tue", "wed", "thu", "fri", "sat"] as Day[]).map((d) => [d, { from: "09:00", to: "18:00", breaks: [] }]));
+/** Half hours from midnight to midnight. */
+export const HALF_HOURS = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+export const mapsLink = (place: string) => `https://maps.apple.com/?q=${encodeURIComponent(place)}`;
+/** A calendar file for "Add to calendar". */
+export function calendarFile(a: Appointment, site: string) {
+  const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, ""), esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Haitian Barbers//EN", "BEGIN:VEVENT", `UID:${a.id}@haitianbarbers.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
+    `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}

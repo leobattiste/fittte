@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import { NavBar } from "@/components/ui";
 import { StripePayouts } from "@/components/stripe-payouts";
@@ -10,17 +11,17 @@ const titles = { notification_banner: "Notifications", account_management: "Bank
 export default function EarningsSection() {
   const { section } = useParams<{section: string}>();
   const router = useRouter();
-  const { hydrated, loading, signedIn, session, me, mode } = useApp();
+  const { ready, signedIn, session, me } = useApp();
   const valid = Object.prototype.hasOwnProperty.call(titles, section);
   useEffect(() => {
     if (!valid) router.replace("/dashboard/payouts");
-    else if (hydrated && !loading && !signedIn) router.replace("/sign-in?next=" + encodeURIComponent("/dashboard/payouts/" + section));
-  }, [section, valid, hydrated, loading, signedIn, router]);
-  if (!valid || !hydrated || loading || !signedIn || !session?.access_token) return <NavBar title="Payouts" />;
-  if (!me.partner || mode === "preview") return <><NavBar title="Earnings" /><div className="px-4"><p className="text-body text-muted">These tools are available to partners on their live account.</p><Link className="mt-3 inline-block underline" href="/dashboard">Go to dashboard</Link></div></>;
+    else if (ready && !signedIn) router.replace("/sign-in?next=" + encodeURIComponent("/dashboard/payouts/" + section));
+  }, [section, valid, ready, signedIn, router]);
+  if (!valid || !ready || !signedIn || !session?.access_token) return <NavBar title={t("Payouts")} />;
+  if (!me.barber) return <><NavBar title={t("Payouts")} /><div className="px-4"><Link className="underline" href="/apply">{t("Become a barber")}</Link></div></>;
   const destination = section as keyof typeof titles;
-  return <><NavBar title={titles[destination]} /><div className="mx-auto max-w-3xl px-4 pb-10">
-    <Link href="/dashboard/payouts" className="mt-2 inline-block text-body underline underline-offset-4">All earnings</Link>
+  return <><NavBar title={t(titles[destination])} /><div className="mx-auto max-w-3xl px-4 pb-10">
+    <Link href="/dashboard/payouts" className="mt-2 inline-block text-body underline underline-offset-4">{t("All payouts")}</Link>
     <StripePayouts key={section} destination={destination} userId={session.user.id} onboarding={false} onExit={() => router.push("/dashboard/payouts")} />
   </div></>;
 }

@@ -127,12 +127,12 @@ export function paymentMode(): { livemode: boolean; mode: "sandbox" | "live" } {
 }
 
 const integrationSuffix = Array.from(randomBytes(8), (n) => String.fromCharCode(97 + n % 26)).join("");
-const integrationIdentifier = process.env.STRIPE_INTEGRATION_IDENTIFIER ?? `fittte-checkout-${integrationSuffix}`;
+const integrationIdentifier = process.env.STRIPE_INTEGRATION_IDENTIFIER ?? `hb-checkout-${integrationSuffix}`;
 export function stripeIntegrationIdentifier(requestId?: string) {
   // A retry on another server instance must produce identical Stripe parameters.
   if (requestId && !process.env.STRIPE_INTEGRATION_IDENTIFIER) {
     const suffix = Array.from(createHash("sha256").update(requestId).digest().subarray(0, 8), (n) => String.fromCharCode(97 + n % 26)).join("");
-    return `fittte-checkout-${suffix}`;
+    return `hb-checkout-${suffix}`;
   }
   return integrationIdentifier;
 }

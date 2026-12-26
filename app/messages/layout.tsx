@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
+import { t } from "@/lib/i18n";
 import Messages from "./page";
 
 /** Desktop: inbox on the left, the open conversation on the right. Phones: one page at a time. */
@@ -15,9 +16,9 @@ export default function MessagesLayout({ children }: { children: React.ReactNode
       {root && (
         <div className="hidden min-h-[420px] place-items-center card p-8 text-center lg:grid">
           <div>
-            <p className="text-title3 font-semibold">Select a conversation</p>
-            <p className="mt-1 text-subhead text-muted">Choose a message on the left to read and reply. To start a new one, open a profile and choose Message.</p>
-            <Link href="/partners" className="mt-4 pressable inline-flex h-[50px] items-center rounded-full bg-chip px-5 text-body">Find a partner</Link>
+            <p className="text-title3 font-semibold">{t("Select a conversation")}</p>
+            <p className="mt-1 text-subhead text-muted">{t("Choose one on the left. To start a new one, open a barber's page and tap Message.")}</p>
+            <Link href="/barbers" className="mt-4 pressable inline-flex h-[50px] items-center rounded-full bg-chip px-5 text-body">{t("Find a barber")}</Link>
           </div>
         </div>
       )}

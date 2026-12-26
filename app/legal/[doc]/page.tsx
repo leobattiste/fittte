@@ -1,85 +1,68 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { NavBar } from "@/components/ui";
 
-// DRAFT for legal review. fittte is a marketplace; have a lawyer review before launch.
+// DRAFT. Have a Florida lawyer review these before launch. English only, so there is one version that counts.
 const DOCS: Record<string, { title: string; body: [string, string][] }> = {
-  about: {
-    title: "About fittte",
-    body: [
-      ["What we do", "fittte is a marketplace for fitness partners. People book partners to train or play sports with them, always in person, and partners earn money on their own schedule."],
-      ["Who are partners", "Anyone 18 or older who completes the partner application, pays a one-time $39 application fee and connects a payout account with Stripe. The fee isn't refundable once your profile is listed; if it is refunded or charged back, your profile is taken off Partners. Partners can also pass an optional ID check run by Stripe (government ID and a matching selfie) to show an \"ID verified\" badge. Partners choose their workouts and sports from our list, how they meet, their hourly rates and their availability. Partners are training buddies, not personal trainers, coaches or medical professionals."],
-      ["How booking works", "A client requests an activity, one time or weekly. When the partner accepts, the client pays through Stripe, straight to the partner. Weekly bookings charge the saved card 1 to 2 days before each session."],
-      ["What we check", "Partners can pass an optional ID check run by Stripe; those who do show an \"ID verified\" badge on their profile. Stripe also verifies every partner's identity before paying them out. We review reports from partners and clients. Activities that can happen in a private home or carry extra risk show a safety note before booking. We don't run background checks unless we say so."],
-      ["Contact", "Questions or concerns: use Report in the app or the FAQs page."],
-    ],
-  },
-  guidelines: {
-    title: "Community guidelines",
-    body: [
-      ["Strictly platonic", "Every booking is platonic and legal where it happens. No romantic, sexual or intimate activity. Offering, requesting or hinting at it gets the account removed."],
-      ["Training safely", "Exercise within your limits, warm up, use protective gear and life jackets where needed, and stop if anything hurts. Partners don't give medical, injury or diet advice or present themselves as certified trainers. You're responsible for your own health and for checking with a doctor before starting a new program."],
-      ["No coaching claims", "Partners don't present themselves as certified trainers, coaches, dietitians or medical professionals, and don't give medical, injury or diet advice."],
-      ["Pay in the app", "Book and pay through fittte. Payments arranged outside the app aren't protected, and asking for them breaks these rules."],
-      ["Respect and safety", "No harassment, discrimination, threats or pressure. Share only what's needed for the job. If anything feels wrong, leave, then report it."],
-      ["Reviews", "Reviews must be honest and about the booking. Don't offer anything in exchange for a review."],
-      ["Enforcement", "We may hide profiles, cancel bookings, hold payments during a review or remove accounts that break these guidelines."],
-    ],
-  },
-  terms: {
-    title: "Terms of service",
-    body: [
-      ["Agreement", "By using fittte you agree to these terms and our community guidelines. You must be 18 or older."],
-      ["Our role", "We provide the marketplace. Partners are independent and are not our employees or agents. Each booking is an agreement between the client and the partner."],
-      ["Partners", "Partners must be 18 or older, describe themselves and their activities accurately, set their own prices and availability, show up as agreed and follow the guidelines. Partners are the seller for their sessions and are responsible for their own taxes."],
-      ["Clients", "Clients must describe the booking accurately, keep the partner safe, and pay through the app."],
-      ["Payments and fees", "Clients pay when the partner accepts a request, and the payment goes straight to the partner's Stripe account. The partner is the seller for each session. Weekly bookings charge the saved card 1 to 2 days before each session. fittte takes no booking fee; Stripe's processing fee comes out of each payment. Partners pay a one-time application fee when they apply. Stripe processes all payments."],
-      ["Cancellations and refunds", "Either side can cancel before the session starts. If the booking was paid, the client is refunded in full from the partner's balance. Once a session has started, clients can't cancel for a refund; if a session wasn't done as agreed, report it from the booking within 48 hours of the end time and we'll review it. Paid sessions are marked complete 48 hours after they end unless a problem was reported. Partners can refund a client at any time."],
-      ["Disputes", "Card disputes are handled by Stripe and come out of the partner's balance. We review reports using booking details and messages and may ask a partner to refund a client. This doesn't limit any rights you have by law."],
-      ["Content", "You own what you post and give us permission to display it to run the service. Don't post anything you don't have the right to share."],
-      ["Liability", "We don't guarantee any partner, client or job. To the extent the law allows, we're not liable for injury, loss or damage arising from a booking, and our total liability is limited to the application fee you paid us, if any."],
-      ["Ending your account", "You can delete your account at any time in Settings. We may suspend or remove accounts that break these terms."],
-      ["Changes", "If we make significant changes, we'll tell you in the app or by email before they take effect."],
-    ],
-  },
-  privacy: {
-    title: "Privacy policy",
-    body: [
-      ["What we collect", "Your account details, the result of your ID check if you take one (Stripe keeps the ID images, not us), profile, partner profile, bookings, messages, reviews and reports, plus basic device and usage information."],
-      ["What others see", "Your name, username, photo, bio, activities, rates and reviews are public. Your details, links and photos are public too, unless you make your profile private in Privacy; then only people you've talked or booked with see them. Booking details are shared only with the other person on the booking. Your email address, phone number and exact location are never shown."],
-      ["Location", "The iPhone app uses your location only when you tap \"Near me\" or \"Use my location\". It's rounded to about a mile before it leaves your phone and used to find partners near you. Places you search for a session, and the forecast for one, come from Apple."],
-      ["Apple Health and Calendar", "If you ask it to, the iPhone app saves a finished session to Apple Health as a workout, or adds a session to your calendar. It never reads your health data or your calendar, and neither is sent to us."],
-      ["Payments", "Stripe processes payments and payouts. We never see full card or bank numbers."],
-      ["How we use it", "To run the marketplace, verify partners, process bookings and payments, keep people safe, send notifications you've chosen and improve the service. We don't sell your information."],
-      ["Who we share it with", "Service providers that help us run the app (hosting, email, payments, error tracking), and authorities when the law requires it or someone's safety is at risk."],
-      ["Your choices", "You can edit your profile, change notification settings, block people and delete your account in Settings."],
-      ["Age", "fittte is for people 18 and older. We don't knowingly collect information from anyone younger."],
-      ["Changes", "If we make significant changes, we'll tell you in the app or by email before they take effect."],
-    ],
-  },
-  safety: {
-    title: "Trust & safety",
-    body: [
-      ["ID-verified partners", "Partners can pass an optional ID check run by Stripe: a government ID and a live selfie that must match. Partners who pass show an \"ID verified\" badge, so look for it if it matters to you. Every partner must be 18 or older, and Stripe verifies each partner's identity before paying them out."],
-      ["Partners aren't trainers", "Partners exercise with you. They don't coach, give instruction, do rehab or give medical or diet advice. Check with a doctor before starting something new, and go at your own pace."],
-      ["Before a booking", "Read the partner's profile and reviews. Agree on the details in Messages, so there's a record."],
-      ["Meeting in person", "Every session is in person. Meet at a gym, studio, park or other public place, and tell a friend where you'll be. Gym, class, court and rental fees are each person's own."],
-      ["During the session", "Warm up, use protective gear and life jackets where needed, and stop if anything hurts. Anyone can leave if they feel unsafe. In an emergency, call 911 first."],
-      ["Strictly platonic", "fittte is for exercising together. Romantic or sexual requests, and anything that makes someone uncomfortable, break the community guidelines and can get an account removed."],
-      ["Money", "Only pay through the app. Never send money by Zelle, Venmo, Cash App or gift cards for a booking."],
-      ["Reporting", "Report a profile, post or booking from its ··· menu. Blocking someone hides you from each other everywhere. If a session went wrong, report it from the booking within 48 hours and we'll review it."],
-    ],
-  },
-  contact: {
-    title: "Contact us",
-    body: [
-      ["Email", "Write to support@fittte.com. We usually reply within 1–2 business days."],
-      ["Something unsafe", "If you're in danger, call 911 first. Then report the person or booking in the app from its ··· menu, so we can review it quickly."],
-      ["Bookings and payments", "Include the booking date and the other person's username. Never share your card number or password, by email or anywhere else."],
-      ["Partners", "Questions about the partner application, the ID check, the $39 fee or payouts? Email us from the address on your account."],
-    ],
-  },
-
+  about: { title: "About us", body: [
+    ["What we do", "Haitian Barbers helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
+    ["Who the barbers are", "Independent, licensed barbers who work in licensed shops. They set their own prices, hours and rules. Every licensed barber who serves the community is welcome to apply, whatever their background."],
+    ["What we check", "Before a page goes live we check the barber's license number with the state and look at their photos. We don't inspect shops or run background checks."],
+    ["How we make money", "Barbers pay a one-time $50 application fee after they're approved. We take no commission on appointments. Clients pay nothing to book."],
+  ] },
+  guidelines: { title: "Community rules", body: [
+    ["Be on time", "Clients: cancel or move early if you can't come. Barbers: honor the times and prices you post."],
+    ["Licensed work only", "Barbers cut in a licensed shop, under their own license, and post only photos of their own work. Ask before posting someone's face, and get a parent's OK for a child."],
+    ["Respect everyone", "No harassment, threats, hate or sexual messages. Nobody is turned away because of race, color, religion, sex, national origin, disability, sexual orientation or gender identity."],
+    ["Honest reviews", "Only people who had an appointment can review it. Tell the truth, and don't offer or ask for anything in exchange."],
+    ["Money", "Pay deposits here, so the cancelling rules protect you. Pay the rest at the shop."],
+    ["If someone breaks these rules", "We may remove a review or photo, take down a page, cancel appointments or close an account."],
+  ] },
+  terms: { title: "Terms of service", body: [
+    ["Agreement", "By using Haitian Barbers you agree to these terms and the community rules. You must be 18 or older to have an account. You can book for a child you're responsible for."],
+    ["Our role", "We provide the booking service. Barbers are independent businesses, not our employees or agents. The haircut is an agreement between you and the barber, and the barber is responsible for it, for their license, their shop and their taxes."],
+    ["Barbers", "You must hold a current barber license, work in a licensed shop, and keep your page accurate: services, prices, length, hours and photos. Tell us within 5 days if your license is suspended or expires; your page comes down until it's valid again."],
+    ["Application fee", "The one-time $50 fee is due only after we approve your application. It isn't refundable once your page is live. If it's refunded or charged back, your page is taken down. We take no commission. If we ever add a paid plan, we'll tell you at least 30 days before, and it will be your choice."],
+    ["Bookings", "Some barbers confirm right away and others approve each request. A time is yours when the appointment says Confirmed."],
+    ["Deposits", "A barber may ask for a deposit. It's paid by card through Stripe straight to the barber, and it comes off your price. We never hold it."],
+    ["Cancelling", "Clients can cancel or move for free until the limit shown on the appointment, 24 hours before the start unless the barber chose another. After that, or if you don't come, the barber keeps the deposit. If the barber cancels, you get the deposit back in full. Refunds go to the card you used, usually in 5 to 10 days."],
+    ["Paying the rest", "You pay the rest at the shop. We aren't part of that payment and can't refund it."],
+    ["Problems with a visit", "Talk to the barber first. If that doesn't settle it, report it from the appointment. We may ask the barber to refund a deposit, but we can't force a refund of money paid at the shop. This doesn't limit any rights you have by law."],
+    ["Your content", "You own what you post. You let us show it to run and promote the service. Post only what you have the right to share."],
+    ["Liability", "The service is provided as is. To the extent the law allows, we aren't liable for injury, loss or damage from an appointment, and our total liability is limited to what you paid us in the last 12 months."],
+    ["Ending your account", "You can delete your account in Settings. We may suspend or close accounts that break these terms."],
+    ["Law and changes", "Florida law applies. If we change these terms in a way that matters, we'll tell you by email or in the app before it takes effect."],
+  ] },
+  privacy: { title: "Privacy policy", body: [
+    ["What we collect", "Your name, email, photo and language. Appointments, messages, reviews and reports. For barbers: legal name, birth date, phone, license number, shop, services, hours and photos. Basic device and error information."],
+    ["What others see", "A barber's page is public: name, photo, shop address, services, prices, hours, cuts and reviews. Their legal name, birth date, phone and license number are seen only by our review team. A client's name, photo, note and past visits are seen by the barbers they book. Reviews show a first name."],
+    ["Location", "We use your location only when you ask for barbers near you. It isn't saved."],
+    ["Payments", "Stripe handles cards, deposits, refunds and payouts. We never see full card or bank numbers."],
+    ["How we use it", "To run bookings, check licenses, send reminders and messages, keep people safe and fix problems. We don't sell your information or use it for ads."],
+    ["Who we share it with", "Companies that run parts of the service for us (hosting, database, email, payments, error tracking, maps), the state when we check a license, and authorities when the law requires it."],
+    ["Calendar and alerts", "The iPhone app adds an appointment to your calendar only when you tap the button, and never reads your calendar."],
+    ["How long we keep it", "As long as you have an account. If you delete it, your page, photos and messages are removed. Past appointments stay with the other person, with your name and what was booked."],
+    ["Your choices", "Change or delete your information in Settings, turn off emails and alerts, or write to support@haitianbarbers.com to get a copy of what we have."],
+    ["Children", "Accounts are for people 18 and older. If a photo of your child is here without your OK, write to us and we'll remove it."],
+    ["Changes", "If we change this in a way that matters, we'll tell you by email or in the app before it takes effect."],
+  ] },
+  safety: { title: "Trust and safety", body: [
+    ["Licenses are checked", "Every barber's license is checked with the state before their page goes live. If you think someone isn't licensed, report them."],
+    ["Appointments are at the shop", "Barbers here work in licensed shops. We don't offer house calls."],
+    ["Reviews are real", "Only someone who completed an appointment can review it."],
+    ["Deposits stay protected here", "A deposit paid here follows the cancelling rule you saw. Money sent another way before the appointment doesn't."],
+    ["If something goes wrong", "In an emergency, call 911. Then report it from the appointment. For a health or cleanliness problem at a Florida shop, you can also tell the Department of Business and Professional Regulation."],
+    ["Blocking", "Block someone from the menu on their page. You won't see each other or be able to message or book."],
+  ] },
+  contact: { title: "Contact us", body: [
+    ["Email", "Write to support@haitianbarbers.com. We answer within 1 to 2 business days."],
+    ["Phone", "(321) 236-2250."],
+    ["About an appointment", "Include the date and the reference on the receipt. Never send a card number or password."],
+    ["Barbers", "For your application, license, fee or payouts, write from the email on your account."],
+  ] },
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> { return { title: DOCS[(await params).doc]?.title }; }
 
 export default async function Legal({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;

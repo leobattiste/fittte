@@ -1,32 +1,21 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { DEMO_THREADS } from "./demo-data";
-import { browseCompanions } from "./companions";
-import { downscale, errText, getSupabase, supabaseConfigured } from "./supabase";
-import type { AppNotification, Me, Message, NotificationPrefs, Reaction, Person, PublicProfile, Thread, ProfileDetails, SocialLinks } from "./types";
+import { isLang, setLang, t as say, type Lang } from "./i18n";
+import { downscale, errText, getSupabase } from "./supabase";
+import type { AppNotification, Me, Message, NotificationPrefs, Reaction, Person, PublicProfile, Thread, SocialLinks } from "./types";
 
-/*
- * One store, two backends.
- *  - live: Supabase is configured. Reads come from RPCs, writes go to the database and server routes.
- *  - preview: no keys. Fictional sample data that persists in localStorage.
- */
-export const LIVE = supabaseConfigured;
+/* The signed-in member, their messages and notifications. Reads come from the database, writes go to it or to our server routes. */
 
-/** Supabase Storage bucket for every member photo (avatars, posts, applications). */
+/** Supabase Storage bucket for every member photo (profile, cuts, reviews). */
 export const PHOTO_BUCKET = "photos";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const NO_DETAILS: ProfileDetails = { city: null, state: null, career: null, interests: [], languages: [], links: {} };
-const toDetails = (r: Row): ProfileDetails => ({
-  city: (r.city as string) ?? null, state: (r.state as string) ?? null,
-  career: (r.career as string) ?? null, interests: (r.interests as string[]) ?? [], languages: (r.languages as string[]) ?? [], links: (r.links as SocialLinks) ?? {},
-});
 /** Keeps only http(s) links, adding https:// when missing. */
 export function cleanLinks(l: SocialLinks): SocialLinks {
   const out: SocialLinks = {};
-  for (const k of ["instagram", "strava", "website", "linkedin", "portfolio"] as const) {
+  for (const k of ["instagram", "website"] as const) {
     let v = (l[k] ?? "").trim();
     if (!v) continue;
     if (!/^https?:\/\//i.test(v)) v = "https://" + v;
@@ -35,44 +24,31 @@ export function cleanLinks(l: SocialLinks): SocialLinks {
   return out;
 }
 const GUEST: Me = {
-  ...NO_DETAILS,
-  id: "", email: "", name: "", username: null, bio: "", avatarUrl: null,
-  partner: false, allowRequests: true, isPrivate: false, isAdmin: false, payouts: null, application: null,
-  prefs: { requests: true, follows: true, messages: true, email: true }, unreadNotifications: 0,
+  id: "", email: "", name: "", username: null, bio: "", avatarUrl: null, city: null, state: null, languages: [], links: {},
+  barber: null, payouts: false, allowRequests: true, isAdmin: false, lang: "en", prefs: { requests: true, messages: true, email: true }, unreadNotifications: 0,
 };
 
 interface Data {
   me: Me;
   blocked: string[];
   threads: Thread[];
-  following: string[];
   notifications: AppNotification[];
 }
 
-const demoData = (): Data => ({
-  me: { ...GUEST, id: "me", email: "you@example.com", name: "Leo Battiste", username: "leo", bio: "Orlando. Lifting most mornings, always up for a training partner.", unreadNotifications: 2 },
-  blocked: [],
-  threads: DEMO_THREADS,
-  following: [],
-  notifications: [
-    { id: "n1", kind: "booking", createdAt: new Date(Date.now() - 864e5).toISOString(), read: false, amountCents: 5000, body: "accepted|Dorm and apartment moving help|", threadId: null, actor: { id: "u-nancy", name: "Nancy Jose", username: "nancy10", avatarUrl: null, verified: true } },
-    { id: "n2", kind: "request", createdAt: new Date(Date.now() - 6 * 36e5).toISOString(), read: false, amountCents: null, body: null, threadId: "t-sam", actor: { id: "u-sam", name: "Sam Reyes", username: "samreyes", avatarUrl: null, verified: false } },
-  ],
-});
-const emptyData = (): Data => ({ me: GUEST, blocked: [], threads: [], following: [], notifications: [] });
+const emptyData = (): Data => ({ me: GUEST, blocked: [], threads: [], notifications: [] });
 
 /* ───────── Row mappers (live) ───────── */
 type Row = Record<string, unknown>;
 const toPerson = (r: Row): Person => ({
   id: String(r.id), name: (r.name as string) || "Member", username: (r.username as string) ?? null,
-  avatarUrl: (r.avatar_url as string) ?? null, verified: Boolean(r.verified),
+  avatarUrl: (r.avatar_url as string) ?? null,
 });
-interface ThreadRow { id: string; peer_id: string; peer_name: string; peer_username: string | null; peer_avatar: string | null; peer_student: boolean /* approved partner; legacy column name */; status: Thread["status"]; requested_by_me: boolean; unread: number; last_at: string; last_body: string | null; last_from_me: boolean | null }
+interface ThreadRow { id: string; peer_id: string; peer_name: string; peer_username: string | null; peer_avatar: string | null; status: Thread["status"]; requested_by_me: boolean; unread: number; last_at: string; last_body: string | null; last_from_me: boolean | null }
 interface MsgRow { id: string; thread_id: string; sender_id: string | null; body: string; flagged: boolean; created_at: string; read_at?: string | null }
 interface ReactionRow { message_id: string; user_id: string; thread_id: string; emoji: string }
 export const REACTIONS = ["❤️", "👍", "😂", "🙏", "😮", "😢", "🎉", "🔥"] as const;
 const toThread = (r: ThreadRow, prev?: Thread): Thread => ({
-  id: r.id, peer: { id: r.peer_id, name: r.peer_name || "Member", username: r.peer_username, avatarUrl: r.peer_avatar, verified: r.peer_student },
+  id: r.id, peer: { id: r.peer_id, name: r.peer_name || "Member", username: r.peer_username, avatarUrl: r.peer_avatar },
   status: r.status, requestedByMe: r.requested_by_me, unread: r.unread, lastAt: r.last_at, lastText: r.last_body ?? undefined,
   lastFromMe: r.last_from_me ?? undefined, messages: prev?.messages ?? [], loaded: prev?.loaded ?? false,
 });
@@ -96,18 +72,16 @@ interface Store extends Data {
   /** Loads the list and returns how many are unread. Throws when it can't load. */
   loadNotifications: () => Promise<number>;
   markNotificationsRead: () => Promise<void>;
-  setFollow: (userId: string, on: boolean) => Promise<boolean>;
   updatePrefs: (p: Partial<NotificationPrefs>) => Promise<void>;
   loadBlocked: () => Promise<Person[]>;
   deleteAccount: () => Promise<boolean>;
-  mode: "preview" | "live";
+  /** Page language, kept on this device and, when signed in, on the account (emails use it). */
+  lang: Lang;
+  changeLang: (l: Lang) => void;
   session: Session | null;
   signedIn: boolean;
-  hydrated: boolean;
-  loading: boolean;
-  /** Session and account are both known, so pages can tell a guest, a client and a partner apart. */
+  /** Session and account are both known, so pages can tell a guest, a client and a barber apart. */
   ready: boolean;
-  onboarded: boolean;
   toast: string | null;
   unread: number;
   showToast: (t: string) => void;
@@ -116,9 +90,7 @@ interface Store extends Data {
   refresh: () => Promise<void>;
   loadProfile: (username: string) => Promise<PublicProfile | null>;
   uploadPhoto: (file: File) => Promise<string | null>;
-  /** The partner application now has a saved draft: switch "Become a partner" to "Continue partner application" right away. */
-  markApplicationStarted: () => void;
-  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "allowRequests" | "isPrivate"> & ProfileDetails>) => Promise<boolean>;
+  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "allowRequests" | "city" | "state" | "languages" | "links">>) => Promise<boolean>;
   sendMessage: (peerId: string, text: string) => Promise<string | null>;
   /** Loads the conversation. Returns false when it can't. */
   openThread: (id: string) => Promise<boolean>;
@@ -126,21 +98,17 @@ interface Store extends Data {
   unsendMessage: (threadId: string, msgId: string) => Promise<void>;
   respondThread: (id: string, accept: boolean) => Promise<void>;
   setBlocked: (peerId: string, blocked: boolean) => Promise<boolean>;
-  report: (r: { subjectId: string; reason: string; details?: string; bookingId?: string }) => Promise<void>;
-  finishOnboarding: () => void;
+  report: (r: { subjectId: string; reason: string; details?: string; appointmentId?: string }) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
-const DEMO_KEY = "fittte:demo:v1"; // preview mode only
-const ONBOARD_KEY = "fittte:onboarded";
-const OLD_ONBOARD_KEY = "fellowsheap:onboarded";
+const LANG_KEY = "hb:lang";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<Data>(LIVE ? emptyData : demoData);
-  const [hydrated, setHydrated] = useState(false);
-  const [loading, setLoading] = useState(LIVE);
-  const [onboarded, setOnboarded] = useState(true);
+  const [data, setData] = useState<Data>(emptyData);
+  const [loading, setLoading] = useState(true);
+  const [language, setLanguage] = useState<Lang>("en");
   const [session, setSession] = useState<Session | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -152,71 +120,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }, []);
-  const fail = useCallback((e: unknown) => { showToast(errText(e)); }, [showToast]);
+  const fail = useCallback((e: unknown) => { showToast(say(errText(e))); }, [showToast]);
 
-  /* ───────── Preview persistence ───────── */
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(OLD_ONBOARD_KEY) === "1") { localStorage.setItem(ONBOARD_KEY, "1"); localStorage.removeItem(OLD_ONBOARD_KEY); }
-      setOnboarded(localStorage.getItem(ONBOARD_KEY) === "1");
-      if (!LIVE) {
-        const raw = localStorage.getItem(DEMO_KEY);
-        if (raw) setData({ ...demoData(), ...JSON.parse(raw) });
-      }
-    } catch {}
-    setHydrated(true);
+  /* ───────── Language: this device's choice, or the browser's, or the account's ───────── */
+  const applyLang = useCallback((l: Lang) => {
+    setLang(l); setLanguage(l); document.documentElement.lang = l;
+    try { localStorage.setItem(LANG_KEY, l); } catch {}
   }, []);
   useEffect(() => {
-    if (!hydrated || LIVE) return;
-    try {
-      localStorage.setItem(DEMO_KEY, JSON.stringify(data));
-    } catch {}
-  }, [data, hydrated]);
+    let l: string | null = null;
+    try { l = localStorage.getItem(LANG_KEY); } catch {}
+    const guess = l ?? navigator.languages?.map((x) => x.slice(0, 2)).find(isLang);
+    if (isLang(guess) && guess !== "en") applyLang(guess);
+  }, [applyLang]);
+
   /* ───────── Live loading ───────── */
   const loadAccount = useCallback(async (s: Session | null) => {
     const sb = getSupabase();
     if (!sb) return;
     if (!s) { setData(emptyData()); return; }
-    let [acct, th] = await Promise.all([sb.rpc("my_account"), sb.rpc("my_threads")]);
+    let [acct, th] = await Promise.all([sb.rpc("hb_account"), sb.rpc("my_threads")]);
     // A dropped connection must not make a partner look like a guest: retry, then keep whatever was loaded before.
     for (let i = 0; i < 3 && acct.error; i++) {
       await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-      [acct, th] = await Promise.all([sb.rpc("my_account"), sb.rpc("my_threads")]);
+      [acct, th] = await Promise.all([sb.rpc("hb_account"), sb.rpc("my_threads")]);
     }
-    if (acct.error) { showToast("We couldn't load your account. Check your connection and reload."); return; }
+    if (acct.error) { showToast(say("We couldn't load your account. Check your connection and reload.")); return; }
     const a = acct.data as Row | null;
     if (!a) { setData({ ...emptyData(), me: { ...GUEST, id: s.user.id, email: s.user.email ?? "" } }); return; }
     setData((prev) => ({
       me: {
-        ...toDetails(a),
         id: String(a.id), email: s.user.email ?? "", name: (a.name as string) || (s.user.email ?? "").split("@")[0],
         username: (a.username as string) ?? null, bio: String(a.bio ?? ""), avatarUrl: (a.avatar_url as string) ?? null,
-        partner: Boolean(a.partner ?? a.student),
-        allowRequests: a.allow_requests !== false, isPrivate: Boolean(a.is_private), isAdmin: Boolean(a.is_admin),
-        payouts: (a.payouts as Me["payouts"]) ?? null,
-        application: a.application ? {
-          identity: ((a.application as Row).identity as NonNullable<Me["application"]>["identity"]) ?? "none", identityError: ((a.application as Row).identity_error as string) ?? null,
-          feePaid: Boolean((a.application as Row).fee_paid), started: Boolean((a.application as Row).started), submitted: Boolean((a.application as Row).submitted),
-        } : null,
+        city: (a.city as string) ?? null, state: (a.state as string) ?? null, languages: (a.languages as string[]) ?? [], links: (a.links as SocialLinks) ?? {},
+        barber: (a.barber as Me["barber"]) ?? null, payouts: Boolean((a.payouts as Row | null)?.enabled),
+        allowRequests: a.allow_requests !== false, isAdmin: Boolean(a.is_admin), lang: isLang(a.lang) ? a.lang : "en",
         prefs: { ...GUEST.prefs, ...((a.notification_prefs as Partial<NotificationPrefs>) ?? {}) },
         unreadNotifications: Number(a.unread_notifications ?? 0),
       },
-      following: (a.following_ids as string[]) ?? [],
       notifications: prev.notifications,
       blocked: (a.blocked as string[]) ?? [],
       threads: th.error ? prev.threads : ((th.data ?? []) as ThreadRow[]).map((r) => toThread(r, prev.threads.find((t) => t.id === r.id))),
     }));
   }, [showToast]);
   const refresh = useCallback(async () => {
-    if (!LIVE) return;
     const sb = getSupabase()!;
     const { data: s } = await sb.auth.getSession();
     await loadAccount(s.session);
   }, [loadAccount]);
 
   useEffect(() => {
-    if (!LIVE) return;
-    const sb = getSupabase()!;
+    const sb = getSupabase();
+    if (!sb) { setLoading(false); return; }
     let first = true;
     sb.auth.getSession().then(async ({ data: s }) => {
       setSession(s.session);
@@ -234,7 +189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Realtime: new messages in any of my threads
   const userId = session?.user.id;
   useEffect(() => {
-    if (!LIVE || !userId) return;
+    if (!userId) return;
     const sb = getSupabase()!;
     const ch = sb.channel(`dm:${userId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "thread_messages" }, (payload) => {
@@ -276,7 +231,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [userId, session, loadAccount]);
 
   /* ───────── Helpers ───────── */
-  const signedIn = LIVE ? Boolean(session) : true;
+  const signedIn = Boolean(session);
   const requireAccount = useCallback(() => {
     if (signedIn) return true;
     window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }));
@@ -284,63 +239,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [signedIn]);
   const sb = getSupabase();
   const set = setData;
-  const ready = LIVE ? !loading && (!session || Boolean(data.me.id)) : hydrated;
+  const ready = !loading && (!session || Boolean(data.me.id));
   const unread = data.threads.reduce((n, t) => n + (t.status === "declined" || t.lastFromMe ? 0 : t.unread), 0);
 
   /* ───────── Actions ───────── */
   const store: Store = useMemo(() => ({
-    ...data, mode: LIVE ? "live" : "preview", session, signedIn, hydrated, loading, ready, onboarded, toast, unread,
+    ...data, session, signedIn, ready, toast, unread, lang: language,
     showToast, requireAccount, refresh,
+    changeLang: (l) => { applyLang(l); if (signedIn) void sb!.rpc("set_language", { p_lang: l }); },
 
     loadProfile: async (username) => {
-      if (!LIVE) {
-        const me = data.me;
-        if (username === me.username || username === me.id) {
-          return { ...NO_DETAILS, city: me.city, state: me.state, career: me.career, interests: me.interests, languages: me.languages, links: me.links, id: me.id, name: me.name, username: me.username, avatarUrl: me.avatarUrl, verified: me.partner, bio: me.bio, joined: new Date().toISOString(), allowRequests: me.allowRequests, limited: false, followers: 3, following: data.following.length, iFollow: false };
-        }
-        const p = data.threads.find((t) => t.peer.username === username || t.peer.id === username)?.peer
-          ?? (await browseCompanions().then((l) => l.map((x) => x.person).find((x) => x && (x.username === username || x.id === username)))
-            .then((x) => (x ? { id: x.id, name: x.name, username: x.username, avatarUrl: x.avatarUrl, verified: true } : undefined)));
-        if (!p) return null;
-        return { ...p, ...NO_DETAILS, bio: "", joined: new Date(Date.now() - 90 * 864e5).toISOString(), allowRequests: true, limited: false, followers: 12 + (data.following.includes(p.id) ? 1 : 0), following: 4, iFollow: data.following.includes(p.id) };
-      }
       const { data: row, error } = await sb!.rpc("public_profile", { p_username: username });
-      if (error) throw new Error("We couldn't load this profile. Check your connection and try again.");
+      if (error) throw new Error(say("We couldn't load this profile. Check your connection and try again."));
       if (!row) return null;
       const r = row as Row;
-      return { ...toPerson(r), ...toDetails(r), bio: String(r.bio ?? ""), joined: String(r.joined), allowRequests: r.allow_requests !== false, limited: Boolean(r.limited),
-        followers: Number(r.followers ?? 0), following: Number(r.following ?? 0), iFollow: Boolean(r.i_follow) };
+      return { ...toPerson(r), bio: String(r.bio ?? ""), city: (r.city as string) ?? null, state: (r.state as string) ?? null, languages: (r.languages as string[]) ?? [], allowRequests: r.allow_requests !== false };
     },
 
     uploadPhoto: async (file) => {
       if (!requireAccount()) return null;
-      if (!file.type.startsWith("image/")) { showToast("Choose a photo (JPEG, PNG, WebP or HEIC)"); return null; }
-      if (LIVE) {
-        try {
-          const blob = await downscale(file);
-          const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() ?? "jpg").toLowerCase();
-          const path = `${data.me.id}/${Date.now()}-${uid()}.${ext}`;
-          // The only upload bucket (public, images up to 10 MB, own folder only). Don't rename or remove it without changing this.
-          const { error } = await sb!.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type || file.type, cacheControl: "31536000" });
-          if (error) throw error;
-          return sb!.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
-        } catch {
-          showToast(navigator.onLine ? `Couldn't upload ${file.name}. Try a different photo.` : "You're offline. Reconnect and try the upload again.");
-          return null;
-        }
+      if (!file.type.startsWith("image/")) { showToast(say("Choose a photo (JPEG, PNG, WebP or HEIC)")); return null; }
+      try {
+        const blob = await downscale(file);
+        const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() ?? "jpg").toLowerCase();
+        const path = `${data.me.id}/${Date.now()}-${uid()}.${ext}`;
+        // The only upload bucket (public, images up to 10 MB, own folder only). Don't rename or remove it without changing this.
+        const { error } = await sb!.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type || file.type, cacheControl: "31536000" });
+        if (error) throw error;
+        return sb!.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+      } catch {
+        showToast(say(navigator.onLine ? "Couldn't upload that photo. Try a different one." : "You're offline. Reconnect and try again."));
+        return null;
       }
-      const blob = await downscale(file, 720, 0.8);
-      return await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob); });
     },
-
-    markApplicationStarted: () => set((d) => d.me.application?.started ? d : ({
-      ...d, me: { ...d.me, application: { identity: "none", identityError: null, feePaid: false, submitted: false, ...d.me.application, started: true } },
-    })),
 
     updateProfile: async (patch) => {
       if (!requireAccount()) return false;
-      if (LIVE) {
-        const upd: Record<string, unknown> = {};
+      const upd: Record<string, unknown> = {};
         if (patch.name !== undefined) {
           const name = patch.name.trim().slice(0, 60);
           const [first, ...rest] = name.split(/\s+/);
@@ -350,31 +285,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (patch.bio !== undefined) upd.bio = patch.bio.slice(0, 600);
         if (patch.avatarUrl !== undefined) upd.avatar_url = patch.avatarUrl;
         if (patch.allowRequests !== undefined) upd.allow_requests = patch.allowRequests;
-        if (patch.isPrivate !== undefined) upd.is_private = patch.isPrivate;
         const txt = (v: string | null | undefined, n: number) => (v ?? "").trim().slice(0, n) || null;
         if (patch.city !== undefined) upd.city = txt(patch.city, 60);
         if (patch.state !== undefined) upd.state = txt(patch.state, 40);
-        if (patch.career !== undefined) upd.career = txt(patch.career, 200);
-        if (patch.interests !== undefined) upd.interests = patch.interests.map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 25);
         if (patch.links !== undefined) upd.links = cleanLinks(patch.links);
         if (patch.languages !== undefined) upd.languages = patch.languages.map((x) => x.trim().slice(0, 30)).filter(Boolean).slice(0, 10);
         const { error } = await sb!.from("profiles").update(upd).eq("id", data.me.id);
         if (error) {
-          showToast(error.message.includes("profiles_username_key") ? "That username is taken" : error.message.includes("username_not_reserved") ? "That username isn't available" : error.message.includes("username_format") ? "Usernames are 3 to 20 letters, numbers or _" : errText(error));
+          showToast(say(error.message.includes("profiles_username_key") ? "That username is taken" : error.message.includes("username_not_reserved") ? "That username isn't available" : error.message.includes("username_format") ? "Usernames are 3 to 20 letters, numbers or _" : errText(error)));
           return false;
         }
         await loadAccount(session);
         return true;
-      }
-      set((d) => ({ ...d, me: { ...d.me, ...patch, ...(patch.links ? { links: cleanLinks(patch.links) } : {}) } }));
-      return true;
     },
 
     sendMessage: async (peerId, text) => {
       if (!requireAccount()) return null;
       const existing = data.threads.find((t) => t.peer.id === peerId);
       const now = new Date().toISOString();
-      if (LIVE) {
+      {
         const tmp: Message = { id: `tmp-${uid()}`, fromMe: true, text, at: now, flagged: false };
         if (existing) set((d) => ({ ...d, threads: d.threads.map((t) => t.id === existing.id ? { ...t, messages: [...t.messages, tmp], lastAt: now, lastText: text, lastFromMe: true } : t) }));
         const { data: threadId, error } = await sb!.rpc("send_dm", { p_peer: peerId, p_body: text });
@@ -386,23 +315,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!existing) await loadAccount(session);
         return threadId as string;
       }
-      const msg: Message = { id: uid(), fromMe: true, text, at: now, flagged: /venmo|cash ?app|zelle|paypal|\d{3}[\s.-]?\d{3}[\s.-]?\d{4}/i.test(text) };
-      if (existing) {
-        set((d) => ({ ...d, threads: d.threads.map((t) => t.id === existing.id ? { ...t, status: t.status === "request" && !t.requestedByMe ? "accepted" : t.status, messages: [...t.messages, msg], lastAt: now, lastText: text, lastFromMe: true } : t) }));
-        // Preview: pretend the other person reads it a moment later
-        setTimeout(() => set((d) => ({ ...d, threads: patchMsg(d.threads, existing.id, msg.id, (m) => ({ ...m, readAt: new Date().toISOString() })) })), 2500);
-        return existing.id;
-      }
-      const peer = data.threads.find((t) => t.peer.id === peerId)?.peer ?? { id: peerId, name: "Member", username: null, avatarUrl: null, verified: false };
-      const id = uid();
-      set((d) => ({ ...d, threads: [{ id, peer, status: "request", requestedByMe: true, unread: 0, loaded: true, messages: [msg], lastAt: now, lastText: text, lastFromMe: true }, ...d.threads] }));
-      return id;
     },
 
     openThread: async (id) => {
       const t = data.threads.find((x) => x.id === id);
       if (!t) return true;
-      if (!LIVE) { if (t.unread) set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, unread: 0 } : x) })); return true; }
       // Already loaded (a new message arrived while the thread is open): just mark it read
       if (t.loaded) {
         set((d) => ({ ...d, threads: d.threads.map((x) => x.id === id ? { ...x, unread: 0 } : x) }));
@@ -426,7 +343,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const me = data.me.id;
       const before = data.threads.find((t) => t.id === threadId)?.messages.find((m) => m.id === msgId)?.reactions?.find((r) => r.userId === me)?.emoji ?? null;
       set((d) => ({ ...d, threads: patchMsg(d.threads, threadId, msgId, (m) => withReaction(m, me, emoji)) }));
-      if (!LIVE) return;
       const { error } = await sb!.rpc("react_message", { p_message: msgId, p_emoji: emoji });
       if (error) { fail(error); set((d) => ({ ...d, threads: patchMsg(d.threads, threadId, msgId, (m) => withReaction(m, me, before)) })); }
     },
@@ -436,42 +352,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const msg = t?.messages.find((m) => m.id === msgId);
       if (!t || !msg) return;
       set((d) => ({ ...d, threads: patchMsg(d.threads, threadId, msgId, () => null) }));
-      if (!LIVE) return;
       const { error } = await sb!.rpc("unsend_message", { p_message: msgId });
       if (error) { fail(error); set((d) => ({ ...d, threads: d.threads.map((x) => x.id === threadId ? { ...x, messages: [...x.messages, msg].sort((a, b) => +new Date(a.at) - +new Date(b.at)) } : x) })); }
     },
 
     respondThread: async (id, accept) => {
-      if (LIVE) { const { error } = await sb!.rpc("respond_thread", { p_thread: id, p_accept: accept }); if (error) return fail(error); }
+      const { error } = await sb!.rpc("respond_thread", { p_thread: id, p_accept: accept });
+      if (error) return fail(error);
       set((d) => ({ ...d, threads: accept ? d.threads.map((t) => t.id === id ? { ...t, status: "accepted" } : t) : d.threads.filter((t) => t.id !== id) }));
-      showToast(accept ? "Request accepted" : "Request declined");
+      showToast(say(accept ? "Request accepted" : "Request declined"));
     },
 
     setBlocked: async (peerId, blocked) => {
       if (!requireAccount()) return false;
-      if (LIVE) {
-        const { error } = blocked
-          ? await sb!.from("blocks").insert({ blocker_id: data.me.id, blocked_id: peerId })
-          : await sb!.from("blocks").delete().match({ blocker_id: data.me.id, blocked_id: peerId });
-        if (error) { fail(error); return false; }
-      }
+      const { error } = blocked
+        ? await sb!.from("blocks").insert({ blocker_id: data.me.id, blocked_id: peerId })
+        : await sb!.from("blocks").delete().match({ blocker_id: data.me.id, blocked_id: peerId });
+      if (error) { fail(error); return false; }
       set((d) => ({ ...d, blocked: blocked ? [...d.blocked.filter((x) => x !== peerId), peerId] : d.blocked.filter((x) => x !== peerId) }));
       return true;
     },
 
-    report: async ({ subjectId, reason, details, bookingId }) => {
-      if (!requireAccount()) return;
-      if (LIVE) {
-        const { error } = await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null, ...(bookingId ? { booking_id: bookingId } : {}) });
-        if (error) return fail(error);
-      }
-      showToast("Report sent. Our team will review it.");
+    report: async ({ subjectId, reason, details, appointmentId }) => {
+      if (!requireAccount()) return false;
+      const { error } = await sb!.from("reports").insert({ reporter_id: data.me.id, subject_id: subjectId, reason, details: details?.trim() || null, ...(appointmentId ? { appointment_id: appointmentId } : {}) });
+      if (error) { fail(error); return false; }
+      showToast(say("Report sent. Our team will review it."));
+      return true;
     },
 
     loadNotifications: async () => {
-      if (!LIVE || !session) return data.notifications.filter((n) => !n.read).length;
+      if (!session) return data.notifications.filter((n) => !n.read).length;
       const { data: rows, error } = await sb!.rpc("my_notifications");
-      if (error) throw new Error("We couldn't load your notifications. Check your connection and try again.");
+      if (error) throw new Error(say("We couldn't load this. Check your connection and try again."));
       const list: AppNotification[] = ((rows ?? []) as Row[]).map((r) => ({
         id: String(r.id), kind: r.kind as AppNotification["kind"], createdAt: String(r.created_at), read: Boolean(r.read),
         amountCents: (r.amount_cents as number) ?? null, body: (r.body as string) ?? null, threadId: (r.thread_id as string) ?? null,
@@ -483,38 +396,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     markNotificationsRead: async () => {
       set((d) => ({ ...d, me: { ...d.me, unreadNotifications: 0 }, notifications: d.notifications.map((n) => ({ ...n, read: true })) }));
-      if (LIVE && session) await sb!.rpc("mark_notifications_read");
-    },
-
-    setFollow: async (userId, on) => {
-      if (!requireAccount()) return false;
-      set((d) => ({ ...d, following: on ? [...d.following, userId] : d.following.filter((x) => x !== userId) }));
-      if (LIVE) {
-        const { error } = await sb!.rpc("set_follow", { p_user: userId, p_on: on });
-        if (error) { fail(error); set((d) => ({ ...d, following: on ? d.following.filter((x) => x !== userId) : [...d.following, userId] })); return false; }
-      }
-      showToast(on ? "Following" : "Unfollowed");
-      return true;
+      if (session) await sb!.rpc("mark_notifications_read");
     },
 
     updatePrefs: async (p) => {
       const next = { ...data.me.prefs, ...p };
       set((d) => ({ ...d, me: { ...d.me, prefs: next } }));
-      if (LIVE) {
-        const { error } = await sb!.from("profiles").update({ notification_prefs: next }).eq("id", data.me.id);
-        if (error) { fail(error); set((d) => ({ ...d, me: { ...d.me, prefs: data.me.prefs } })); }
-      }
+      const { error } = await sb!.from("profiles").update({ notification_prefs: next }).eq("id", data.me.id);
+      if (error) { fail(error); set((d) => ({ ...d, me: { ...d.me, prefs: data.me.prefs } })); }
     },
 
     loadBlocked: async () => {
-      if (!LIVE) return data.threads.map((t) => t.peer).filter((p) => data.blocked.includes(p.id));
       const { data: rows, error } = await sb!.rpc("my_blocked");
-      if (error) throw new Error("We couldn't load your blocked list. Try again.");
-      return ((rows ?? []) as Row[]).map((r) => toPerson({ ...r, verified: false }));
+      if (error) throw new Error(say("We couldn't load this. Check your connection and try again."));
+      return ((rows ?? []) as Row[]).map((r) => toPerson(r));
     },
 
     deleteAccount: async () => {
-      if (!LIVE) { showToast("Preview: nothing to delete"); return false; }
       const folder = data.me.id;
       const { data: files } = await sb!.storage.from(PHOTO_BUCKET).list(folder, { limit: 1000 });
       const { error } = await sb!.rpc("delete_my_account");
@@ -523,13 +421,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (files?.length) await sb!.storage.from(PHOTO_BUCKET).remove(files.map((f) => `${folder}/${f.name}`)).catch(() => null);
       await sb!.auth.signOut();
       setSession(null); setData(emptyData());
-      showToast("Your account was deleted");
+      showToast(say("Your account was deleted"));
       return true;
     },
 
-    finishOnboarding: () => { try { localStorage.setItem(ONBOARD_KEY, "1"); } catch {} setOnboarded(true); },
     signOut: async () => { await sb?.auth.signOut(); setSession(null); setData(emptyData()); },
-  }), [data, session, signedIn, hydrated, loading, ready, onboarded, toast, unread, showToast, requireAccount, refresh, sb, set, fail, loadAccount]);
+  }), [data, session, signedIn, ready, toast, unread, language, applyLang, showToast, requireAccount, refresh, sb, set, fail, loadAccount]);
 
   // Actions keep one identity for the whole session (they always run the latest version), so pages that load data in
   // effects don't fetch again every time something unrelated in the store changes.
@@ -546,4 +443,10 @@ export function useApp() {
   const c = useContext(Ctx);
   if (!c) throw new Error("useApp outside AppProvider");
   return c;
+}
+
+/** Draws the pages again when the language changes, so every t() reads the new one. */
+export function Words({ children }: { children: React.ReactNode }) {
+  const { lang } = useApp();
+  return <Fragment key={lang}>{children}</Fragment>;
 }

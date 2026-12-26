@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type Stripe from "stripe";
 import { ConnectError, createConnectService, prefillIndividual } from "../lib/stripe-connect";
 
-const request = () => new Request("https://fittte.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
+const request = () => new Request("https://hb.example/api/stripe/payouts", { method: "POST", body: JSON.stringify({ account: "acct_someone_else" }) });
 function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boolean; bankStatus?: string; managed?: boolean; liveMode?: boolean; dueFields?: string[]; user?: boolean; partner?: boolean; applicant?: boolean; configured?: boolean; liveAccount?: boolean; cardStatus?: string; payoutsEnabled?: boolean; bank?: boolean; lookupError?: boolean; persistError?: boolean; legacy?: boolean; v2Missing?: boolean; noAccount?: boolean; owner?: boolean; syncError?: boolean; personal?: Record<string, string> } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const call = (name: string, ...args: unknown[]) => calls.push({ name, args });
@@ -12,7 +12,7 @@ function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boole
     charges_enabled: true, country: "US", details_submitted: !options.fresh, requirements: { currently_due: [], past_due: [], pending_verification: [] },
     external_accounts: { data: options.bank === false ? [] : [{ object: "bank_account", currency: "usd", status: options.bankStatus ?? "verified", bank_name: "Example Bank", last4: "6789" }] },
   };
-  const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "In-person fitness companionship and workout accountability booked through Fittte", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7999" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
+  const accountV2 = { closed: options.closed ?? false, defaults: { profile: options.prefilled ? { product_description: "Haircuts and barber services by a licensed barber, booked online through Haitian Barbers", business_url: "https://www.fittte.com/@partner_id" } : undefined, responsibilities: { requirements_collector: options.managed ? "application" : "stripe" } }, id: "acct_owned", livemode: options.liveAccount ?? false, configuration: { merchant: { mcc: options.prefilled ? "7230" : undefined, capabilities: { card_payments: { status: options.cardStatus ?? "active" } } } }, requirements: options.dueFields ? {
     summary: { minimum_deadline: { status: "past_due" } },
     entries: options.dueFields.map(description => ({ description, minimum_deadline: { status: "past_due" },
       impact: { restricts_capabilities: [{ configuration: "customer", capability: "automatic_indirect_tax" }] } })),
@@ -36,19 +36,17 @@ function fixture(options: { fresh?: boolean; prefilled?: boolean; closed?: boole
   } as unknown as Stripe;
   const database = { rpc: async (name: string, args: Record<string, unknown>) => {
     call(name, args);
-    if (name === "is_student") return { data: options.partner ?? true, error: null };
-    if (name === "server_partner_application") return { data: options.applicant ? { started_at: "2026-12-19T00:00:00Z" } : null, error: null };
+    if (name === "server_barber_personal") return { data: (options.partner ?? true) || options.applicant ? { status: options.partner === false ? "draft" : "live", ...(options.personal as object ?? {}) } : null, error: null };
     if (name === "server_payout_account") return { data: options.persistError || options.noAccount ? null : { account: "acct_owned", legacy: options.legacy ?? false }, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_payout_owner") return { data: options.owner ? { user_id: "partner_id" } : null, error: options.lookupError ? { message: "private error" } : null };
     if (name === "server_update_account_status") return { data: null, error: options.syncError ? { message: "retry this event" } : null };
-    if (name === "server_partner_personal") return { data: options.personal ?? null, error: null };
     if (name === "server_set_payout_account") return { data: null, error: options.persistError ? { message: "private db error" } : null };
     throw new Error(`Unexpected RPC ${name}`);
   } };
   const service = createConnectService({
     configuration: () => ({ configured: options.configured ?? true, livemode: options.liveMode ?? false, publishableKey: "pk_test_example", error: "internal configuration detail" }),
     database: () => database, client: () => client,
-    user: async () => options.user === false ? null : { id: "partner_id", email: "partner@example.com" }, secret: () => "test_secret", origin: () => "https://fittte.example",
+    user: async () => options.user === false ? null : { id: "partner_id", email: "partner@example.com" }, secret: () => "test_secret", origin: () => "https://hb.example",
   });
   return { service, calls };
 }
@@ -62,7 +60,7 @@ test("authentication rejects before touching account data", async () => {
 test("payout tools need an approved partner or a started partner application", async () => {
   const { service, calls } = fixture({ partner: false });
   await assert.rejects(service.accountSession(request()), (error) => error instanceof ConnectError && error.status === 403);
-  assert.deepEqual(calls.map((c) => c.name), ["is_student", "server_partner_application"]);
+  assert.deepEqual(calls.map((c) => c.name), ["server_barber_personal"]);
 });
 
 test("applicants can connect payouts during their application and see whether the step is complete", async () => {
@@ -119,11 +117,11 @@ test("new account persists ownership before onboarding and is idempotent per use
   const { service, calls } = fixture({ persistError: true });
   await assert.rejects(service.onboarding(request()), ConnectError);
   const create = calls.find((c) => c.name === "v2.create");
-  assert.deepEqual(create?.args[1], { idempotencyKey: "fittte-connect-v2-express-sandbox-partner_id" });
+  assert.deepEqual(create?.args[1], { idempotencyKey: "hb-connect-sandbox-partner_id" });
   assert.equal(calls.some((c) => c.name === "v2.link"), false, "no hosted onboarding links");
 });
 
-test("new sandbox accounts are Stripe-managed Express accounts with fittte pricing and prefilled business fields", async () => {
+test("new sandbox accounts are Stripe-managed Express accounts with our pricing and prefilled business fields", async () => {
   const { service, calls } = fixture({ noAccount: true });
   assert.deepEqual(await service.onboarding(request()), { connected: true, enabled: false });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspecting a deep Stripe request body
@@ -136,12 +134,12 @@ test("new sandbox accounts are Stripe-managed Express accounts with fittte prici
   assert.equal(params.contact_email, "partner@example.com");
   assert.equal(params.identity.country, "US");
   assert.equal(params.identity.entity_type, "individual");
-  assert.equal(params.configuration.merchant.mcc, "7999");
-  assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "WWW.FITTTE.COM", prefix: "FITTTE" });
-  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", phone: "+13212362250", url: "https://fittte.example/@partner_id" });
+  assert.equal(params.configuration.merchant.mcc, "7230");
+  assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "HAITIAN BARBERS", prefix: "HTBARBERS" });
+  assert.deepEqual(params.configuration.merchant.support, { email: "support@haitianbarbers.com", phone: "+13212362250", url: "https://hb.example/@partner_id" });
   assert.deepEqual(params.identity.individual, { email: "partner@example.com" });
-  assert.equal(params.defaults.profile.business_url, "https://fittte.example/@partner_id");
-  assert.match(params.defaults.profile.product_description, /fitness companionship/);
+  assert.equal(params.defaults.profile.business_url, "https://hb.example/@partner_id");
+  assert.match(params.defaults.profile.product_description, /licensed barber/);
   assert.equal("type" in params, false, "never the v1 type parameter");
   const order = calls.map((c) => c.name);
   assert.ok(order.indexOf("server_set_payout_account") > order.indexOf("v2.create"), "ownership saved after create");
@@ -260,7 +258,7 @@ test("managed live accounts require recent verification before skipping Stripe a
     assert.equal(item?.features?.external_account_collection,true);
   }
 });
-test("new live accounts give pricing to fittte and losses to Stripe", async () => {
+test("new live accounts give pricing to us and losses to Stripe", async () => {
   const {service,calls} = fixture({noAccount:true,liveMode:true,liveAccount:true});
   await service.onboarding(request());
   const data = calls.find(c=>c.name==="v2.create")?.args[0] as {defaults:{responsibilities:unknown}};

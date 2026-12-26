@@ -1,223 +1,149 @@
 "use client";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useApp } from "@/lib/store";
-import { getSupabase } from "@/lib/supabase";
-import { Avatar, Group, LoadError, Row, Skeleton } from "@/components/ui";
-import { Tabs, TabPanel } from "@/components/tabs";
-import { BookingList } from "@/components/booking-list";
-import { myBookings, partnerNet, type Booking } from "@/lib/bookings-api";
-import { getCompanion, setCompanionStatus, dollarsPerHour, availabilityLabel, methodsOf, type CompanionDetail, type Review as ServiceReview } from "@/lib/companions";
-import { METHOD_LABEL } from "@/lib/companions-catalog";
-import { profileHref } from "@/lib/links";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { AppointmentCard } from "@/components/appointment";
+import { AboutEditor, HoursEditor, PhotosEditor, RulesEditor, ServicesEditor, ShopEditor, TimeOffEditor } from "@/components/barber-editors";
+import { TimeOffSheet, WalkInSheet } from "@/components/barber-tools";
+import { DayView } from "@/components/day-view";
+import { ChevronLeft, ChevronRight, Copy } from "@/components/hi";
+import { Tabs } from "@/components/tabs";
+import { Button, Empty, Group, LoadError, Row, Segmented, Sheet, Skeleton } from "@/components/ui";
+import { isUpcoming, pauseBarber, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
-import { EditProfileSheet } from "@/components/edit-profile-sheet";
-import dynamic from "next/dynamic";
+import { addDays, count, dateIn, dayLabel, fullDay, monthName, t, timeOf } from "@/lib/i18n";
+import { isBarber, profileHref } from "@/lib/links";
+import { HOST, SITE } from "@/lib/site";
+import { useApp } from "@/lib/store";
+import { useAppointments } from "@/lib/use-appointments";
+import { useMyBarber, type Editor } from "@/lib/use-my-barber";
 
-// Only applicants need the application; partners shouldn't download it.
-const PartnerApplication = dynamic(() => import("@/components/partner-application").then((m) => m.PartnerApplication), { ssr: false, loading: () => <DashboardSkeleton /> });
-
-type Tab = "bookings" | "companion" | "customers" | "reviews" | "profile";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "bookings", label: "Bookings" }, { value: "companion", label: "Partner" }, { value: "customers", label: "Customers" },
-  { value: "reviews", label: "Reviews" }, { value: "profile", label: "Profile" },
-];
-const UPCOMING = new Set(["requested", "accepted", "paid"]);
-const EARNED = new Set(["completed"]);
-
+type Tab = "today" | "calendar" | "setup" | "earnings";
+const TABS: Tab[] = ["today", "calendar", "setup", "earnings"];
 export default function Page() { return <Suspense><Dashboard /></Suspense>; }
 
-/** Partners run their business here: bookings, partner profile, customers, reviews and profile. */
 function Dashboard() {
-  const { me, signedIn, ready, showToast } = useApp();
-  const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((TABS.find((t) => t.value === params.get("tab"))?.value) ?? "bookings");
-  useEffect(() => { const t = TABS.find((x) => x.value === params.get("tab"))?.value; if (t) setTab(t); }, [params]);
-  const [list, setList] = useState<Booking[] | null>(null);
-  const [reviews, setReviews] = useState<{ rating: number | null; count: number; jobs: number; items: ServiceReview[] } | null>(null);
+  const params = useSearchParams(), router = useRouter(), wanted = params.get("a");
+  const { me, ready, signedIn } = useApp();
+  const { b, failed, load, editor } = useMyBarber();
+  const { list, failed: listFailed, load: loadList } = useAppointments("barber");
+  const tab = (TABS as string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "today";
+  const setTab = (x: Tab) => router.replace(x === "today" ? "/dashboard" : `/dashboard?tab=${x}`, { scroll: false });
+  const [walkIn, setWalkIn] = useState<string | null>(null), [block, setBlock] = useState<string | null>(null), [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { if (ready && signedIn && !isBarber(me)) router.replace("/apply"); }, [ready, signedIn, me, router]);
+  useEffect(() => { if (wanted) setOpen(wanted); }, [wanted]);
+  const opened = list?.find((a) => a.id === open), again = () => { void loadList(); void load(); };
 
-  const [bookingsError, setBookingsError] = useState<string | null>(null);
-  const load = useCallback(() => myBookings().then((l) => { setBookingsError(null); setList(l.filter((b) => b.partnerId === me.id)); })
-    .catch(() => { setBookingsError("We couldn't load your bookings. Check your connection and try again."); showToast("Couldn't load your bookings"); }), [me.id, showToast]);
-  useEffect(() => { if (signedIn && me.id && me.partner) void load(); }, [signedIn, me.id, me.partner, load]);
-  const [companion, setCompanion] = useState<CompanionDetail | null | undefined>(undefined);
-  const [companionError, setCompanionError] = useState(false);
-  const loadCompanion = useCallback(() => {
-    if (!me.id || !me.partner) return;
-    getCompanion(me.id).then((d) => {
-      setCompanionError(false); setCompanion(d);
-      setReviews({ rating: d?.rating ?? null, count: d?.reviews ?? 0, jobs: d?.jobs ?? 0, items: d?.reviewList ?? [] });
-    }).catch(() => setCompanionError(true));
-  }, [me.id, me.partner]);
-  useEffect(() => { loadCompanion(); }, [loadCompanion]);
-  // No partner profile yet: start on the Companion tab.
-  useEffect(() => { if (companion === null && !params.get("tab")) setTab("companion"); }, [companion, params]);
-
-  const stats = useMemo(() => {
-    const l = list ?? [];
-    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
-    const earned = l.filter((b) => EARNED.has(b.status)).reduce((n, b) => n + partnerNet(b.amountCents), 0);
-    const thisMonth = l.filter((b) => EARNED.has(b.status) && new Date(b.startsAt) >= month).reduce((n, b) => n + partnerNet(b.amountCents), 0);
-    return { earned, thisMonth, upcoming: l.filter((b) => UPCOMING.has(b.status)).length, requests: l.filter((b) => b.status === "requested").length };
-  }, [list]);
-
-  if (!ready) return <DashboardSkeleton />;
-  if (!signedIn) return <div className="px-4"><h1 className="text-largetitle font-bold">Dashboard</h1><p className="mt-2 text-body text-muted"><button type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-auth", { detail: "in" }))} className="underline underline-offset-4">Sign in</button> to see your dashboard.</p></div>;
-  if (!me.partner) return <PartnerApplication />;
-
+  if (failed) return <LoadError text={t("We couldn't load your Dashboard. Check your connection and try again.")} onRetry={() => void load()} />;
+  if (!b || !editor || !isBarber(me)) return <div className="px-4"><Skeleton className="h-[60px]" /><Skeleton className="mt-4 h-[300px]" /></div>;
+  const waiting = (list ?? []).filter((a) => a.status === "requested" && isUpcoming(a)).length;
   return (
-    <div className="min-w-0 pb-10">
-      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-0.5"><h1 className="text-largetitle font-bold">Dashboard</h1><Link href="/dashboard/payouts" className="pressable inline-flex min-h-[44px] items-center rounded-full bg-chip px-5 text-body">Earnings</Link></div>
-      {!me.payouts?.enabled && getSupabase() && (
-        <div className="note-warn mx-4 mt-2 lg:max-w-[720px]" role="status">
-          <p className="text-headline">You&apos;re hidden from Partners</p>
-          <p className="mt-1 text-body">Clients can&apos;t find or book you until your payout account can take payments.</p>
-          <Link href="/dashboard/payouts" className="mt-3 pressable inline-flex h-11 items-center rounded-full bg-ink px-5 text-body text-paper">{me.payouts?.connected ? "Finish payout setup" : "Set up payouts"}</Link>
-        </div>
-      )}
-      <div className="mt-2 grid grid-cols-3 gap-2 px-4 lg:max-w-[720px]">
-        <Stat label="This month" value={list ? dollars(stats.thisMonth) : "—"} note="After fees" />
-        <Stat label="Upcoming" value={list ? String(stats.upcoming) : "—"} note={stats.requests ? `${stats.requests} to answer` : undefined} />
-        <Stat label="Rating" value={reviews?.rating != null && reviews.count ? `★ ${reviews.rating.toFixed(1)}` : "New"} note={reviews?.count ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : undefined} />
+    <>
+      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Dashboard")}</h1></div>
+      <div className="mx-4 mt-2"><Tabs id="dash" label={t("Dashboard")} value={tab} onChange={setTab} options={[{ value: "today", label: waiting ? `${t("Today")} (${waiting})` : t("Today") }, { value: "calendar", label: t("Calendar") }, { value: "setup", label: t("Setup") }, { value: "earnings", label: t("Earnings") }]} /></div>
+      <div role="tabpanel" id={`dash-panel-${tab}`} aria-labelledby={`dash-tab-${tab}`}>
+        {tab !== "setup" && listFailed ? <LoadError text={t("We couldn't load your appointments. Check your connection and try again.")} onRetry={() => void loadList()} />
+          : tab !== "setup" && !list ? <Skeleton className="mx-4 mt-4 h-[300px]" />
+          : tab === "today" ? <Today b={b} list={list!} again={again} onWalkIn={() => setWalkIn("")} onBlock={() => setBlock("")} e={editor} />
+          : tab === "calendar" ? <Calendar b={b} list={list!} onOpen={(a) => setOpen(a.id)} onWalkIn={setWalkIn} onBlock={setBlock} />
+          : tab === "setup" ? <Setup e={editor} /> : <Earnings b={b} list={list!} />}
       </div>
-
-      <div className="mx-4 mt-5"><Tabs id="dashboard" label="Dashboard" value={tab} onChange={setTab} options={TABS} /></div>
-      <TabPanel id="dashboard" value="bookings" selected={tab}><BookingList side="partner" list={list} load={load} highlight={params.get("b")} error={bookingsError} /></TabPanel>
-      <TabPanel id="dashboard" value="companion" selected={tab}>{companionError && !companion ? <LoadError text="We couldn't load your partner profile." onRetry={loadCompanion} /> : <CompanionSummary c={companion} reload={loadCompanion} />}</TabPanel>
-      <TabPanel id="dashboard" value="customers" selected={tab}>{bookingsError && !list ? <LoadError text={bookingsError} onRetry={() => void load()} /> : <Customers list={list} />}</TabPanel>
-      <TabPanel id="dashboard" value="reviews" selected={tab}>{companionError && !reviews ? <LoadError text="We couldn't load your reviews." onRetry={loadCompanion} /> : <Reviews data={reviews} />}</TabPanel>
-      <TabPanel id="dashboard" value="profile" selected={tab}><ProfileTab earned={stats.earned} jobs={reviews?.jobs ?? 0} /></TabPanel>
-    </div>
+      {walkIn !== null && <WalkInSheet b={b} day={walkIn || undefined} onClose={() => setWalkIn(null)} onDone={again} />}
+      {block !== null && <TimeOffSheet b={b} day={block || undefined} onClose={() => setBlock(null)} onDone={again} />}
+      <Sheet open={Boolean(opened)} onClose={() => { setOpen(null); if (wanted) router.replace("/dashboard", { scroll: false }); }} title={t("Appointment")} detent="auto">{opened && <div className="px-4"><AppointmentCard a={opened} onChange={again} /></div>}</Sheet>
+    </>
   );
 }
 
-function DashboardSkeleton() {
-  return (
-    <div className="px-4" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-[42px] w-[220px]" />
-      <Skeleton className="mt-5 h-[92px] w-full max-w-[720px] rounded-card" />
-      <Skeleton className="mt-5 h-[46px] w-full rounded-full" />
-      <Skeleton className="mt-4 h-[150px] w-full rounded-card" />
-    </div>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="card min-w-0 p-3.5">
-      <p className="truncate text-subhead text-muted">{label}</p>
-      <p className="mt-0.5 truncate text-title3 font-semibold">{value}</p>
-      {note && <p className="text-footnote text-muted">{note}</p>}
-    </div>
-  );
-}
-
-/** Everyone who has booked you, most recent first. */
-function Customers({ list }: { list: Booking[] | null }) {
-  const people = useMemo(() => {
-    const by = new Map<string, { peer: NonNullable<Booking["peer"]>; count: number; spent: number; last: string }>();
-    for (const b of list ?? []) {
-      if (!b.peer) continue;
-      const c = by.get(b.peer.id) ?? { peer: b.peer, count: 0, spent: 0, last: b.startsAt };
-      c.count += 1;
-      if (b.status === "paid" || b.status === "completed") c.spent += b.amountCents;
-      if (b.startsAt > c.last) c.last = b.startsAt;
-      by.set(b.peer.id, c);
-    }
-    return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
-  }, [list]);
-
-  if (list === null) return <div className="mt-4 space-y-2.5 px-4">{[0, 1].map((i) => <div key={i} className="skeleton h-[80px] rounded-card" />)}</div>;
-  if (!people.length) return <p className="mt-6 px-4 text-subhead text-muted">People who book you show up here.</p>;
-  return (
-    <ul className="mt-4 grid gap-2.5 px-4 md:grid-cols-2">
-      {people.map(({ peer, count, spent, last }) => (
-        <li key={peer.id} className="card flex items-center gap-3 p-3.5">
-          <Link href={profileHref({ username: peer.username, id: peer.id })} aria-label={peer.name}><Avatar person={peer} size={52} /></Link>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-headline font-semibold">{peer.name}</p>
-            <p className="truncate text-body">{count} {count === 1 ? "booking" : "bookings"}{spent ? ` · ${dollars(spent)}` : ""}</p>
-            <p className="truncate text-subhead text-muted">Last {new Date(last).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p>
-          </div>
-          <Link href={`/messages/new?to=${peer.id}&name=${encodeURIComponent(peer.name)}`} className="pressable inline-flex h-[40px] shrink-0 items-center rounded-full bg-chip px-4 text-body">Message</Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Reviews({ data }: { data: { rating: number | null; count: number; items: ServiceReview[] } | null }) {
-  if (data === null) return <div className="mt-4 space-y-2.5 px-4">{[0, 1].map((i) => <div key={i} className="skeleton h-[72px] rounded-card" />)}</div>;
-  if (!data.items.length) return <p className="mt-6 px-4 text-subhead text-muted">Clients can review you after a completed booking. Reviews show here and on your profile.</p>;
-  return (
-    <div className="mt-4 px-4">
-      {data.rating != null && <p className="text-headline font-semibold">★ {data.rating.toFixed(1)} <span className="font-normal text-muted">· {data.count} {data.count === 1 ? "review" : "reviews"}</span></p>}
-      <ul className="mt-3 space-y-2.5">{data.items.map((r, i) => (
-        <li key={i} className="card p-4">
-          <p className="text-body"><span className="font-semibold">{r.author}</span> <span className="text-muted">· {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)} · {new Date(r.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></p>
-          {r.body && <p className="mt-1 text-body text-muted">{r.body}</p>}
-        </li>
-      ))}</ul>
-    </div>
-  );
-}
-
-function ProfileTab({ earned, jobs }: { earned: number; jobs: number }) {
-  const { me } = useApp();
-  const [editing, setEditing] = useState(false);
-  return (
-    <div className="mt-4 lg:max-w-[752px]">
-      <div className="panel mx-4 flex items-center gap-4 p-4">
-        <Avatar person={{ id: me.id || "me", name: me.name || "?", avatarUrl: me.avatarUrl }} size={64} />
-        <div className="min-w-0">
-          <p className="truncate text-headline font-semibold">{me.name}</p>
-          {me.username && <p className="truncate text-subhead text-muted">@{me.username}</p>}
-          <p className="truncate text-subhead text-muted">{jobs} {jobs === 1 ? "job" : "jobs"} done · {dollars(earned)} earned</p>
-        </div>
-      </div>
-      <Group>
-        <Row label="View public profile" href={profileHref({ username: me.username, id: me.id })} />
-        <Row label="Edit profile" onClick={() => setEditing(true)} chevron />
-        <Row label="Edit partner profile" href="/dashboard/companion" />
-        <Row label="Earnings" href="/dashboard/payouts" />
-      </Group>
-      <EditProfileSheet open={editing} onClose={() => setEditing(false)} />
-    </div>
-  );
-}
-
-/** Your partner profile at a glance, with Edit and Go live / Pause. */
-function CompanionSummary({ c, reload }: { c: CompanionDetail | null | undefined; reload: () => void }) {
+function Today({ b, list, again, onWalkIn, onBlock, e }: { b: MyBarber; list: Appointment[]; again: () => void; onWalkIn: () => void; onBlock: () => void; e: Editor }) {
   const { me, showToast } = useApp();
-  const [busy, setBusy] = useState(false);
-  if (c === undefined) return <div className="mt-4 px-4"><div className="skeleton h-[140px] rounded-card" /></div>;
-  if (c === null) return (
-    <div className="mt-6 max-w-[560px] px-4">
-      <h2 className="text-title3 font-semibold">Set up your partner profile</h2>
-      <p className="mt-1 text-body text-muted">Pick the workouts and sports you do, your hourly rate, and when you&apos;re free. Clients book you from your profile.</p>
-      <Link href="/dashboard/companion" className="mt-4 inline-flex h-[50px] items-center rounded-full bg-ink px-5 text-body text-paper">Get started</Link>
+  const today = dateIn(new Date(), b.timezone), first = (x: Appointment, y: Appointment) => +new Date(x.startsAt) - +new Date(y.startsAt);
+  const requests = list.filter((a) => a.status === "requested" && isUpcoming(a)).sort(first);
+  const day = list.filter((a) => dateIn(a.startsAt, b.timezone) === today && ["confirmed", "completed", "no_show", "held"].includes(a.status) && (a.status !== "held" || isUpcoming(a))).sort(first);
+  const next = list.filter((a) => ["confirmed", "held"].includes(a.status) && isUpcoming(a) && dateIn(a.startsAt, b.timezone) > today).sort(first).slice(0, 3);
+  const link = `${HOST.replace(/^www\./, "")}/@${me.username ?? me.id}`;
+  return (
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-5">
+      <div>
+        {b.status === "paused" && <div className="note-warn mx-4 mt-4 flex items-center justify-between gap-3"><p className="text-subhead">{t("Your page is paused. Nobody new can book.")}</p><Button small variant="tinted" disabled={e.busy} onClick={() => void e.run(() => pauseBarber(false), t("Your page is live"))}>{t("Go live")}</Button></div>}
+        <div className="flex gap-2 px-4 pt-4"><Button variant="tinted" className="flex-1" onClick={onWalkIn}>{t("Add walk-in")}</Button><Button variant="tinted" className="flex-1" onClick={onBlock}>{t("Block time")}</Button></div>
+        {requests.length > 0 && <Section title={count(requests.length, "{n} request", "{n} requests")}>{requests.map((a) => <AppointmentCard key={a.id} a={a} onChange={again} />)}</Section>}
+        <Section title={dayLabel(today, b.timezone)}>{day.length ? day.map((a) => <AppointmentCard key={a.id} a={a} onChange={again} />) : <p className="panel p-4 text-body text-muted">{t("No appointments today.")}</p>}</Section>
+        {next.length > 0 && <Section title={t("Coming up")}>{next.map((a) => <AppointmentCard key={a.id} a={a} onChange={again} />)}</Section>}
+      </div>
+      <div className="lg:order-none">
+        <Group header={t("Your booking link")} footer={t("Put it in your Instagram bio, or text it to clients.")}><Row label={<span className="break-all">{link}</span>} right={<Copy className="h-5 w-5 text-muted" />} onClick={async () => { const url = `${SITE}/@${me.username ?? me.id}`; if (navigator.share) { await navigator.share({ url }).catch(() => {}); } else await navigator.clipboard.writeText(url).then(() => showToast(t("Link copied"))).catch(() => showToast(url)); }} /><Row label={t("See your page")} href={profileHref(me)} /></Group>
+      </div>
     </div>
   );
-  const flip = async () => {
-    setBusy(true);
-    try { await setCompanionStatus(me.id, c.status === "active" ? "paused" : "active"); showToast(c.status === "active" ? "Paused. You're hidden from Partners." : "You're live"); reload(); }
-    catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
-  };
+}
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="px-4 pt-6"><h2 className="px-4 pb-2 text-subhead text-muted">{title}</h2><div className="flex flex-col gap-3">{children}</div></section>;
+
+function Calendar({ b, list, onOpen, onWalkIn, onBlock }: { b: MyBarber; list: Appointment[]; onOpen: (a: Appointment) => void; onWalkIn: (d: string) => void; onBlock: (d: string) => void }) {
+  const today = dateIn(new Date(), b.timezone);
+  const [view, setView] = useState<"day" | "week">("day"), [day, setDay] = useState(today);
+  const step = view === "day" ? 1 : 7, days = Array.from({ length: 7 }, (_, i) => addDays(day, i));
+  const on = (d: string) => list.filter((a) => dateIn(a.startsAt, b.timezone) === d && (isUpcoming(a) || ["confirmed", "completed", "no_show"].includes(a.status))).sort((x, y) => +new Date(x.startsAt) - +new Date(y.startsAt));
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip";
   return (
-    <div className="mt-4 space-y-4 px-4 lg:max-w-[720px]">
-      <div className="card p-4">
-        <p className="text-subhead text-muted">{c.status === "active" ? "Live. Clients can find and book you." : c.status === "paused" ? "Paused. You're hidden from Partners." : "Draft. Finish and go live to be bookable."}</p>
-        <p className="mt-2 text-headline font-semibold">{c.activities.length} {c.activities.length === 1 ? "activity" : "activities"}</p>
-        <p className="line-clamp-2 text-body">{c.activities.join(", ") || "None picked yet"}</p>
-        <p className="mt-2 text-body">{methodsOf(c.rates).map((m) => `${METHOD_LABEL[m]} ${dollarsPerHour(c.rates[m]!)}`).join(" · ") || "No rate set yet"}</p>
-        <p className="text-subhead text-muted">{availabilityLabel(c.availability)} · {c.recurring ? "Takes weekly bookings" : "One-time only"}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/dashboard/companion" className="pressable inline-flex h-[50px] items-center rounded-full bg-ink px-5 text-body text-paper">Edit</Link>
-          {c.status !== "draft" && <button type="button" disabled={busy} onClick={flip} className="pressable inline-flex h-[50px] items-center rounded-full bg-chip px-5 text-body">{c.status === "active" ? "Pause" : "Go live"}</button>}
-          <Link href={profileHref({ username: me.username, id: me.id })} className="pressable inline-flex h-[50px] items-center rounded-full bg-chip px-5 text-body">View profile</Link>
-        </div>
+    <div className="px-4 pt-4">
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label={t("Earlier")} onClick={() => setDay(addDays(day, -step))} className={round}><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" onClick={() => setDay(today)} className="min-w-0 flex-1 truncate text-headline">{view === "day" ? dayLabel(day, b.timezone) : `${fullDay(day, undefined, true)} – ${fullDay(days[6], undefined, true)}`}</button>
+        <button type="button" aria-label={t("Later")} onClick={() => setDay(addDays(day, step))} className={round}><ChevronRight className="h-5 w-5" /></button>
       </div>
+      <div className="mx-auto mt-3 max-w-[320px]"><Segmented label={t("View")} value={view} onChange={setView} options={[{ value: "day", label: t("Day") }, { value: "week", label: t("Week") }]} /></div>
+      {view === "day" ? <><div className="mt-4"><DayView b={b} list={list} day={day} onOpen={onOpen} /></div>
+        {day >= today && <div className="mt-4 flex gap-2"><Button variant="tinted" className="flex-1" onClick={() => onWalkIn(day)}>{t("Add walk-in")}</Button><Button variant="tinted" className="flex-1" onClick={() => onBlock(day)}>{t("Block time")}</Button></div>}</>
+        : <div className="mt-4 grid gap-3 lg:grid-cols-7 lg:gap-2">{days.map((d) => { const its = on(d); return (
+          <section key={d} className="panel overflow-hidden"><button type="button" onClick={() => { setDay(d); setView("day"); }} className="flex w-full items-baseline justify-between px-4 pb-1 pt-3 text-left lg:px-3"><span className="text-headline">{fullDay(d, undefined, true)}</span><span className="text-subhead text-muted tabular-nums">{its.length || ""}</span></button>
+            {its.length ? <ul className="pb-2">{its.map((a) => <li key={a.id}><button type="button" onClick={() => onOpen(a)} className="flex min-h-[44px] w-full items-baseline gap-3 px-4 py-2 text-left text-subhead lg:flex-col lg:gap-0 lg:px-3"><span className="w-[72px] shrink-0 tabular-nums text-muted lg:w-auto">{timeOf(a.startsAt, b.timezone)}</span><span className="min-w-0 truncate lg:w-full">{a.peer.name}<span className="text-muted lg:hidden"> · {serviceNames(a)}</span></span></button></li>)}</ul> : <p className="px-4 pb-3 text-subhead text-muted lg:px-3">{t("Nothing booked")}</p>}</section>); })}</div>}
+    </div>
+  );
+}
+
+type Part = "page" | "shop" | "services" | "hours" | "off" | "photos" | "rules";
+function Setup({ e }: { e: Editor }) {
+  const [part, setPart] = useState<Part | null>(null), { b, run } = e, router = useRouter();
+  const open = Object.keys(b.hours).length, off = b.timeOff.length;
+  const rows: [Part, string, string][] = [
+    ["page", t("Your page"), t("Photo, name, about you, languages")],
+    ["shop", t("Shop and license"), [b.shopName, b.city].filter(Boolean).join(", ")],
+    ["services", t("Services and prices"), count(b.services.filter((s) => s.active).length, "{n} service", "{n} services")],
+    ["hours", t("Hours"), count(open, "Open {n} day a week", "Open {n} days a week")],
+    ["off", t("Time off"), off ? count(off, "{n} time blocked", "{n} times blocked") : t("None planned")],
+    ["photos", t("Photos of your cuts"), count(b.photos.length, "{n} photo", "{n} photos")],
+    ["rules", t("Booking rules"), `${b.instant ? t("Books instantly") : t("You approve each request")} · ${t("free until {n} h before", { n: b.cancelHours })}`],
+  ];
+  return (
+    <>
+      <Group>{rows.map(([k, l, s]) => <Row key={k} label={l} sub={s} onClick={() => setPart(k)} chevron />)}</Group>
+      <Group footer={b.payouts ? undefined : t("Needed only if you want to take deposits. Without it, clients pay you at the shop.")}><Row label={t("Payouts")} sub={b.payouts ? t("Ready. Deposits go to your bank.") : t("Set up")} href="/dashboard/payouts" /></Group>
+      <Group footer={b.status === "live" ? t("Pausing hides your page. Appointments you already have stay.") : undefined}><Row label={b.status === "live" ? t("Pause my page") : t("Go live again")} onClick={() => void run(() => pauseBarber(b.status === "live"), b.status === "live" ? t("Your page is paused") : t("Your page is live"))} /></Group>
+      <Sheet open={part !== null} onClose={() => { setPart(null); router.refresh(); }} title={rows.find(([k]) => k === part)?.[1] ?? ""}>
+        {part === "page" && <AboutEditor e={e} />}{part === "shop" && <ShopEditor e={e} />}{part === "services" && <ServicesEditor e={e} />}{part === "hours" && <HoursEditor e={e} />}{part === "off" && <TimeOffEditor e={e} />}{part === "photos" && <PhotosEditor e={e} />}{part === "rules" && <RulesEditor e={e} />}
+      </Sheet>
+    </>
+  );
+}
+
+function Earnings({ b, list }: { b: MyBarber; list: Appointment[] }) {
+  const [back, setBack] = useState(0);
+  const [y, m] = useMemo(() => { const [yy, mm] = dateIn(new Date(), b.timezone).split("-").map(Number), n = yy * 12 + mm - 1 - back; return [Math.floor(n / 12), n % 12]; }, [b.timezone, back]);
+  const key = `${y}-${String(m + 1).padStart(2, "0")}`, its = list.filter((a) => dateIn(a.startsAt, b.timezone).startsWith(key));
+  const done = its.filter((a) => a.status === "completed"), sum = (l: Appointment[], f: (a: Appointment) => number) => l.reduce((n, a) => n + f(a), 0);
+  const kept = its.filter((a) => ["paid", "kept"].includes(a.deposit)), returned = its.filter((a) => ["refund_due", "refunded"].includes(a.deposit)), money = its.filter((a) => ["paid", "kept", "refund_due", "refunded"].includes(a.deposit));
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip disabled:text-faint";
+  return (
+    <div>
+      <div className="flex items-center gap-2 px-4 pt-4"><button type="button" aria-label={t("Earlier")} onClick={() => setBack(back + 1)} className={round}><ChevronLeft className="h-5 w-5" /></button><p className="flex-1 text-center text-headline first-letter:uppercase">{monthName(m)} {y}</p><button type="button" aria-label={t("Later")} disabled={!back} onClick={() => setBack(back - 1)} className={round}><ChevronRight className="h-5 w-5" /></button></div>
+      <div className="mx-4 mt-4 card p-4"><p className="text-subhead text-muted">{t("Cuts done")}</p><p className="text-title1 tabular-nums text-money">{dollars(sum(done, (a) => a.priceCents))}</p><p className="text-subhead text-muted">{count(done.length, "{n} appointment, at your listed prices", "{n} appointments, at your listed prices")}</p></div>
+      <Group footer={t("Stripe's card fee, 2.9% + 30¢, comes out of each deposit. We take nothing.")}>
+        <Row label={t("Deposits received")} detail={<span className="tabular-nums">{dollars(sum(kept, (a) => a.depositCents))}</span>} />
+        <Row label={t("Kept from late cancels and missed visits")} detail={<span className="tabular-nums">{dollars(sum(its.filter((a) => a.deposit === "kept"), (a) => a.depositCents))}</span>} />
+        <Row label={t("Refunded")} detail={<span className="tabular-nums">{dollars(sum(returned, (a) => a.depositCents))}</span>} />
+        <Row label={t("Payouts and bank")} href="/dashboard/payouts" />
+      </Group>
+      {money.length ? <Group header={t("Deposits")}>{money.map((a) => <Row key={a.id} label={a.peer.name} sub={`${fullDay(dateIn(a.startsAt, b.timezone), undefined, true)} · ${serviceNames(a)}`} detail={<span className={`tabular-nums ${["refunded", "refund_due"].includes(a.deposit) ? "line-through" : ""}`}>{dollars(a.depositCents)}</span>} />)}</Group> : <Empty title={t("No deposits this month")} text={b.payouts ? t("Add a deposit to a service in Setup, and people are more likely to show up.") : t("Set up payouts to take deposits, so people are more likely to show up.")} />}
     </div>
   );
 }
