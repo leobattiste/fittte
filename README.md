@@ -7,7 +7,7 @@ The iPhone app is in github.com/leobattiste/fittte-app and uses the same account
 ## Where things are
 
 - `lib/barbers.ts`: barbers, services, appointments. `lib/i18n.ts` and `lib/words/`: the three languages. `lib/help.ts`: Help. These files are the same in the iPhone app (`expo/lib`); change both.
-- `supabase/migrations/20261226030000_haitian_barbers.sql`: the tables and rules. The database decides prices, open times and who can do what, and never lets two people have the same time.
+- `supabase/migrations/20261226041*_haitian_barbers_*.sql`: the tables and rules. The database decides prices, open times and who can do what, and never lets two people have the same time.
 - `lib/deposits.ts`, `lib/barber-fee.ts`, `lib/stripe-connect.ts`: money. See [docs/payments.md](docs/payments.md).
 - [DESIGN.md](DESIGN.md): how it looks and reads. [docs/go-live.md](docs/go-live.md): switching the live site over.
 
