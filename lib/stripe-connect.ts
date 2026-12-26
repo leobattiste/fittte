@@ -169,7 +169,7 @@ export function createConnectService(deps: Dependencies) {
       const result = await snapshot(row.account, ctx.client, ctx.config.livemode);
       // Refresh cached readiness after returning from onboarding, even before its webhook.
       await persist(ctx, result.accountId, result.chargesEnabled);
-      if (result.closed) throw new ConnectError("This payout account is closed. Contact Fittte support.", 410);
+      if (result.closed) throw new ConnectError("This payout account is closed. Contact support@haitianbarbers.com.", 410);
       return result;
     } catch (error) {
       // Only the unscoped legacy mapping may legitimately belong to another mode.
@@ -258,7 +258,7 @@ export function createConnectService(deps: Dependencies) {
         const ref = safe(e.requestId);
         const reason = (e.message ?? "").match(/liability|responsibilit(?:y|ies)|acknowledge|identity verification|business_url|product_description|mcc|profile|dashboard|losses_collector|fees_collector|merchant|restricted|not enabled|not supported/gi);
         console.error("Payout account creation rejected", {ref, code:safe(e.code ?? e.raw?.code), type:safe(e.raw?.type), param:safe(e.raw?.param), reason});
-        throw new ConnectError("We couldn’t create your payout account. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".",502);
+        throw new ConnectError("We couldn’t create your payout account. Contact support@haitianbarbers.com" + (ref ? " with reference " + ref : "") + ".",502);
       });
       if (account.livemode !== ctx.config.livemode) throw new ConnectError("Stripe returned an account from a different payment environment.", 409);
       // Ownership is saved before the client can open onboarding for it.
@@ -331,7 +331,7 @@ export function createConnectService(deps: Dependencies) {
         // Record only recognized configuration terms, never raw Stripe messages or session secrets.
         const terms = e.message?.match(/external_account_collection|account_onboarding|account_management|notification_banner|platform profile|platform controls|connect settings|dashboard|authentication|permissions|branding|responsibilities|not enabled|not supported|not allowed|must enable|restricted|live mode|test mode|risk management|losses|requirements|contact support/gi);
         console.error("Stripe account session rejected", { ref, param, terms });
-        throw new ConnectError("Stripe couldn't open the payout form. Contact Fittte support" + (ref ? " with reference " + ref : "") + ".", 502);
+        throw new ConnectError("Stripe couldn't open the payout form. Contact support@haitianbarbers.com" + (ref ? " with reference " + ref : "") + ".", 502);
       });
       return { clientSecret: session.client_secret, publishableKey: ctx.config.publishableKey, onboarding: !direct && setup, excludedFields: !direct && setup ? account.excludedFields : [] };
     },

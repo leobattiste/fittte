@@ -6,7 +6,7 @@ import { profileHref } from "@/lib/links";
 import { Button, LoadError, Sheet, Skeleton } from "@/components/ui";
 
 export interface Target { id: string; name: string }
-interface Member { id: string; name: string; username: string | null; email: string; partner: boolean; admin: boolean; joined: string; suspended_at: string | null; reason: string | null }
+interface Member { id: string; name: string; username: string | null; email: string; admin: boolean; joined: string; suspended_at: string | null; reason: string | null }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
@@ -52,7 +52,7 @@ export function AccountsPanel({ onSuspend }: { onSuspend: (t: Target) => void })
           <li key={m.id} className="p-4">
             <p className="text-headline"><a href={profileHref({ username: m.username ?? "", id: m.id })}>{m.name}</a></p>
             <p className="break-words text-subhead text-muted">{m.username ? `@${m.username} · ` : ""}{m.email}</p>
-            <p className="text-subhead text-muted">{m.admin ? "Admin" : m.partner ? "fittte partner" : "Member"} · joined {day(m.joined)}</p>
+            <p className="text-subhead text-muted">{m.admin ? "Admin" : "Member"} · joined {day(m.joined)}</p>
             {m.suspended_at && <p className="mt-1 text-subhead"><span className="text-danger">Suspended {day(m.suspended_at)}</span>{m.reason ? `: ${m.reason}` : ""}</p>}
             {m.suspended_at ? <Button small variant="tinted" className="mt-3" disabled={busy} onClick={() => void restore(m)}>Restore</Button>
               : !m.admin && m.id !== me.id && <Button small variant="tinted" className="mt-3 !text-danger" onClick={() => onSuspend(m)}>Suspend</Button>}

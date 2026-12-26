@@ -61,6 +61,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         {!barber && a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status) && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
         {barber && started && a.status === "confirmed" && <Button small className="flex-1" disabled={busy} onClick={() => void act("complete", t("Marked complete"))}>{t("Mark complete")}</Button>}
         {!barber && upcoming && a.status === "confirmed" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
+        {!barber && upcoming && a.status === "requested" && a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
         {barber && !started && a.status === "confirmed" && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Move")}</Button>}
         <button type="button" aria-label={t("More")} onClick={() => setSheet("more")} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip"><MoreHorizontal className="h-6 w-6" /></button>
       </div>

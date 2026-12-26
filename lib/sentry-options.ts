@@ -10,7 +10,7 @@ export const sentryBase = {
   enableLogs: true,
   // No IP addresses, cookies or request bodies.
   sendDefaultPii: false,
-  // Noise from browser extensions, not fittte.
+  // Noise from browser extensions, not ours.
   ignoreErrors: [
     "Invalid call to runtime.sendMessage(). Tab not found.",
     /^Object Not Found Matching Id/,

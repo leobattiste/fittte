@@ -35,7 +35,7 @@ if (!report[0].passed) {
       identity: { country: "US", entity_type: "individual" },
       configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
       defaults: { currency: "usd", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
-        profile: { product_description: "Bookable fitness-partner sessions on fittte", business_url: "https://www.fellowsheap.com" } },
+        profile: { product_description: "Barber appointments on Haitian Barbers", business_url: "https://www.haitianbarbers.com" } },
       metadata: { fellowsheap_test: "launch_smoke_20261209" },
     }, { idempotencyKey: "fellowsheap-launch-smoke-20261209-account-v1" });
     assert.equal(account.livemode, false);
@@ -45,7 +45,7 @@ if (!report[0].passed) {
     const account = owned.account;
     await check("hosted_onboarding_link", async () => {
       const link = await stripe.v2.core.accountLinks.create({ account, use_case: { type: "account_onboarding", account_onboarding: {
-        refresh_url: "https://www.fellowsheap.com/fundraise/payouts?payouts=refresh", return_url: "https://www.fellowsheap.com/fundraise/payouts?payouts=done",
+        refresh_url: "https://www.haitianbarbers.com/fundraise/payouts?payouts=refresh", return_url: "https://www.haitianbarbers.com/fundraise/payouts?payouts=done",
       } } });
       assert.equal(new URL(link.url).protocol, "https:");
       return { generated: true };
@@ -69,7 +69,7 @@ if (!report[0].passed) {
     await check("direct_checkout_creation", async () => {
       const session = await stripe.checkout.sessions.create({ mode: "payment", submit_type: "donate",
         line_items: [ { quantity: 1, price_data: { currency: "usd", unit_amount: 1000, product_data: { name: "Sandbox partner session" } } } ],
-        success_url: "https://www.fellowsheap.com/fundraise/payouts", cancel_url: "https://www.fellowsheap.com/fundraise/payouts",
+        success_url: "https://www.haitianbarbers.com/fundraise/payouts", cancel_url: "https://www.haitianbarbers.com/fundraise/payouts",
       }, { stripeAccount: account, idempotencyKey: "fellowsheap-launch-smoke-20261209-checkout-v1" });
       assert.equal(session.livemode, false);
       assert.ok(session.url);
