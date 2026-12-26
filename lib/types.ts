@@ -1,4 +1,4 @@
-import type { BarberStatus } from "./barbers";
+import type { BarberLinks, BarberStatus } from "./barbers";
 import type { Lang } from "./i18n";
 
 /** Stripe's connected-account balance. */
@@ -20,7 +20,7 @@ export interface PayoutSummary {
 
 /** Anyone shown here: a barber, a client, someone you message. */
 export interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
-export interface SocialLinks { instagram?: string; website?: string }
+export type SocialLinks = BarberLinks;
 
 export interface Me extends Person {
   email: string; bio: string; city: string | null; state: string | null; languages: string[]; links: SocialLinks;

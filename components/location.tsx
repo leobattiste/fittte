@@ -33,8 +33,8 @@ export function useMyLocation() {
 }
 
 /** Text field with place suggestions and a "Use my location" button. */
-export function LocationInput({ value, onPick, onClear, placeholder = t("City"), label = t("City"), onError }: {
-  value: string; onPick: (p: Place) => void; onClear?: () => void; placeholder?: string; label?: string; onError?: (msg: string) => void;
+export function LocationInput({ value, onPick, onClear, placeholder = t("City"), label = t("City"), onError, address }: {
+  /** Street addresses as well as cities. */ address?: boolean; value: string; onPick: (p: Place) => void; onClear?: () => void; placeholder?: string; label?: string; onError?: (msg: string) => void;
 }) {
   const [text, setText] = useState(value);
   const [items, setItems] = useState<Place[]>([]);
@@ -48,7 +48,7 @@ export function LocationInput({ value, onPick, onClear, placeholder = t("City"),
     clearTimeout(timer.current);
     if (q.trim().length < 3) { setItems([]); return; }
     timer.current = setTimeout(async () => {
-      try { setItems(await lookup(`q=${encodeURIComponent(q)}`)); setOpen(true); setActive(-1); }
+      try { setItems(await lookup(`q=${encodeURIComponent(q)}${address ? "&kind=address" : ""}`)); setOpen(true); setActive(-1); }
       catch (e) { onError?.((e as Error).message); }
     }, 350);
   };
@@ -68,11 +68,11 @@ export function LocationInput({ value, onPick, onClear, placeholder = t("City"),
             else if (e.key === "Escape") setOpen(false);
           }}
           className="field flex-1" />
-        <button type="button" disabled={busy} aria-label={t("Use my location")} title={t("Use my location")}
+        {!address && <button type="button" disabled={busy} aria-label={t("Use my location")} title={t("Use my location")}
           onClick={() => locate().then(pick).catch((e) => onError?.((e as Error).message))}
           className="pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-chip disabled:opacity-60">
           <MapPin className={clsx("h-5 w-5", busy && "animate-pulse")} />
-        </button>
+        </button>}
       </div>
       {open && items.length > 0 && (
         <ul id="place-list" role="listbox" className="glass absolute inset-x-0 top-[56px] z-50 overflow-hidden rounded-[26px] p-1.5">

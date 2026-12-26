@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
 import { NAME } from "@/lib/site";
 
-/** One-time application fee, in cents. Due only after the license check, so nobody pays to be turned down. */
+/** One-time application fee, in cents. Due at the last step, once everything is filled in, so the page goes live right after. */
 export const BARBER_FEE_CENTS = 5000;
 const KIND = "barber_fee";
 
@@ -14,7 +14,7 @@ export interface FeeDeps {
   rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
   secret: () => string;
 }
-type State = { status: string; paid: boolean; attempt: string; session: string | null; missing: string[] };
+type State = { status: string; ready: boolean; paid: boolean; attempt: string; session: string | null; missing: string[] };
 const fail = (error: string, status = 400) => json({ error }, status);
 
 export function createBarberFee(d: FeeDeps) {
@@ -31,7 +31,7 @@ export function createBarberFee(d: FeeDeps) {
       let s = await state(user.id);
       if (!s) return fail("Start your application first.", 409);
       if (s.paid) return json({ paid: true });
-      if (s.status !== "approved") return fail("The fee is due after we approve your application.", 409);
+      if (!s.ready) return fail("Finish every step first. Then you can pay and publish.", 409);
       const sessions = d.stripe().checkout.sessions;
       if (s.session) {
         const old = await sessions.retrieve(s.session);

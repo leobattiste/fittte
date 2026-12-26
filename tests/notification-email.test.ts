@@ -20,6 +20,6 @@ test("messages never include the message text", () => {
   assert.doesNotMatch(m.text + m.subject, /secret/); assert.match(m.link, /messages\/t1$/);
 });
 test("admin and application events go to their pages; HTML escapes names", () => {
-  assert.equal(pathFor("application", ""), "/admin"); assert.equal(pathFor("approved", ""), "/apply"); assert.equal(pathFor("requested", "x"), "/dashboard?a=x");
+  assert.equal(pathFor("new_barber", ""), "/admin"); assert.equal(pathFor("requested", "x"), "/dashboard?a=x");
   assert.match(notificationHtml("<b>x</b>", "hi", "https://x"), /&lt;b&gt;x&lt;\/b&gt;/);
 });

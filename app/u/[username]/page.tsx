@@ -7,7 +7,7 @@ import { MoreHorizontal, Share } from "@/components/hi";
 import { MemberMenu } from "@/components/report-sheet";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
-import { categoryName, getBarber, mapsLink, type BarberDetail, type Photo } from "@/lib/barbers";
+import { categoryName, getBarber, mapsLink, payNames, placeName, rulesOf, specialtyName, whereText, type BarberDetail, type Photo } from "@/lib/barbers";
 import { dollars, shortDate } from "@/lib/format";
 import { clockText, count, dateIn, DAY_KEYS, dayName, lengthText, t, weekday, whenText } from "@/lib/i18n";
 import { bookHref } from "@/lib/links";
@@ -64,7 +64,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
           <Avatar person={b} size={88} />
           <div className="min-w-0 flex-1 pt-1">
             <h1 className="text-title1 [overflow-wrap:anywhere]">{b.name}</h1>
-            <p className="text-subhead text-muted">{[b.shopName, b.city].filter(Boolean).join(", ")}</p>
+            <p className="text-subhead text-muted">{whereText(b)}</p>
             <p className="mt-1 text-subhead"><Rating b={b} />{b.years ? <span className="text-muted"> · {count(b.years, "{n} year cutting", "{n} years cutting")}</span> : null}</p>
           </div>
         </div>
@@ -77,12 +77,16 @@ function BarberPage({ b }: { b: BarberDetail }) {
         </div>
       </header>
 
+      {b.photos.some((p) => p.featured) && <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto px-4">{b.photos.filter((p) => p.featured).map((p) => <button key={p.id} type="button" onClick={() => setPhoto(p)} className="pressable h-[170px] w-[136px] shrink-0 overflow-hidden rounded-[18px] bg-fill"><img src={p.url} alt={p.caption || t("A cut by {name}", { name: b.name })} className="h-full w-full object-cover" /></button>)}</div>}
+      {b.specialties.length > 0 && <div className="mt-4 flex flex-wrap gap-2 px-4">{b.specialties.map((k) => <span key={k} className="tag">{specialtyName(k)}</span>)}</div>}
+
       <div className="mx-4 mt-6"><Tabs id="barber" label={t("Barber page")} value={tab} onChange={setTab} options={[{ value: "services", label: t("Services") }, { value: "cuts", label: t("Cuts") }, { value: "reviews", label: b.reviews ? `${t("Reviews")} (${b.reviews})` : t("Reviews") }, { value: "about", label: t("About") }]} /></div>
 
       <TabPanel id="barber" value="services" selected={tab} className="px-4 pt-3">
         {!b.services.length ? <p className="text-subhead text-muted">{t("No services yet.")}</p> :
           <ul className="group-list lg:max-w-[760px]">{b.services.map((s) => {
             const on = picked.includes(s.id), body = <>
+              {s.photoUrl && <img src={s.photoUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />}
               <span className="min-w-0 flex-1"><span className="block text-body">{s.name}</span>
                 <span className="block text-subhead text-muted">{[lengthText(s.minutes), categoryName(s.category)].join(" · ")}</span>
                 {s.description && <span className="mt-1 block text-subhead">{s.description}</span>}
@@ -90,7 +94,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
               <span className="shrink-0 text-body tabular-nums">{dollars(s.priceCents)}</span></>;
             return <li key={s.id}>{live && !mine ? <button type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="flex w-full items-start gap-4 p-4 text-left">{body}<Tick on={on} /></button> : <div className="flex items-start gap-4 p-4">{body}</div>}</li>;
           })}</ul>}
-        <p className="px-4 pt-2 text-footnote text-muted">{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel or move until {n} hours before.", { n: b.cancelHours })}</p>
+        <p className="px-4 pt-2 text-footnote text-muted">{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel until {n} hours before.", { n: b.cancelHours })}</p>
       </TabPanel>
 
       <TabPanel id="barber" value="cuts" selected={tab} className="px-4 pt-3">
@@ -113,13 +117,15 @@ function BarberPage({ b }: { b: BarberDetail }) {
           {b.bio && <Group header={t("About")}><p className="whitespace-pre-line p-4 text-body [overflow-wrap:anywhere]">{b.bio}</p></Group>}
           <Group header={t("Good to know")}>
             {b.languages.length > 0 && <Row label={t("Speaks")} detail={b.languages.map((l) => t(l)).join(", ")} />}
-            <Row label={t("License")} detail={t("Checked by us")} />
-            <Row label={t("Cancel or move")} detail={t("Free until {n} hours before", { n: b.cancelHours })} />
-            {(["instagram", "website"] as const).map((k) => { const h = safeHref(b.links?.[k]); return h && <Row key={k} label={k === "instagram" ? "Instagram" : t("Website")} detail={<a href={h} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4">{linkText(h)}</a>} />; })}
+            {b.payMethods.length > 0 && <Row label={t("Takes")} detail={payNames(b.payMethods)} />}
+            {(["instagram", "tiktok", "facebook", "website"] as const).map((k) => { const h = safeHref(b.links?.[k]); return h && <Row key={k} label={{ instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", website: t("Website") }[k]} detail={<a href={h} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4">{linkText(h)}</a>} />; })}
           </Group>
+          <Group header={t("Booking rules")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>
+          <p className="px-8 pt-3 text-footnote text-muted">{t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}</p>
         </div>
         <div>
-          <Group header={t("Shop")}><Row label={b.shopName ?? t("Shop")} sub={[b.address, [b.city, b.state].filter(Boolean).join(", ")].filter(Boolean).join(", ")} /><a href={mapsLink(place)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></Group>
+          {b.place !== "shop" ? <Group header={placeName(b.place)}><Row label={[b.shopName, [b.city, b.state].filter(Boolean).join(", ")].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {n} miles from {city}.", { n: b.travelMiles ?? 0, city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} /></Group>
+          : <Group header={t("Shop")}><Row label={b.shopName ?? t("Shop")} sub={[b.address, [b.city, b.state].filter(Boolean).join(", "), b.directions].filter(Boolean).join(", ")} /><a href={mapsLink(place)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></Group>}
           <Group header={t("Hours")}>{[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => { const h = b.hours[d]; return <Row key={d} label={<span className={d === today ? "font-semibold" : ""}>{dayName(d)}</span>} detail={h ? `${clockText(h.from)} – ${clockText(h.to)}` : t("Closed")} />; })}</Group>
         </div>
       </div></TabPanel>

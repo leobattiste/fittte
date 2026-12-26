@@ -76,7 +76,7 @@ export function prefillIndividual(p: Personal | null | undefined, email?: string
   return out;
 }
 
-const SERVICE_DESCRIPTION = "Haircuts and barber services by a licensed barber, booked online through Haitian Barbers";
+const SERVICE_DESCRIPTION = "Haircuts and barber services, booked online through Haitian Barbers";
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
 const availableBank = (account: Stripe.Account) => account.external_accounts?.data.find((item): item is Stripe.BankAccount =>

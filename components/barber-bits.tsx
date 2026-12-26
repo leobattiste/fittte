@@ -3,7 +3,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useState } from "react";
 import { Bookmark, MapPin, Star } from "@/components/hi";
-import { saveMark, type Barber } from "@/lib/barbers";
+import { saveMark, whereText, type Barber } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { count, t, whenText } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
@@ -39,7 +39,7 @@ export function SaveButton({ barber, saved, className }: { barber: string; saved
 }
 
 export function BarberCard({ b, className }: { b: Barber; className?: string }) {
-  const place = [b.shopName, b.city].filter(Boolean).join(", ");
+  const place = whereText(b);
   return (
     <article className={clsx("card relative overflow-hidden", className)}>
       <Link href={profileHref(b)} className="pressable block">

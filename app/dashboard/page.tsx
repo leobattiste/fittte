@@ -2,13 +2,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AppointmentCard } from "@/components/appointment";
-import { AboutEditor, HoursEditor, PhotosEditor, RulesEditor, ServicesEditor, ShopEditor, TimeOffEditor } from "@/components/barber-editors";
+import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor, TimeOffEditor } from "@/components/barber-editors";
 import { TimeOffSheet, WalkInSheet } from "@/components/barber-tools";
 import { DayView } from "@/components/day-view";
 import { ChevronLeft, ChevronRight, Copy } from "@/components/hi";
 import { Tabs } from "@/components/tabs";
 import { Button, Empty, Group, LoadError, Row, Segmented, Sheet, Skeleton } from "@/components/ui";
-import { isUpcoming, pauseBarber, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
+import { isUpcoming, pauseBarber, payNames, placeName, whereText, serviceNames, type Appointment, type MyBarber } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { addDays, count, dateIn, dayLabel, fullDay, monthName, t, timeOf } from "@/lib/i18n";
 import { isBarber, profileHref } from "@/lib/links";
@@ -101,26 +101,27 @@ function Calendar({ b, list, onOpen, onWalkIn, onBlock }: { b: MyBarber; list: A
   );
 }
 
-type Part = "page" | "shop" | "services" | "hours" | "off" | "photos" | "rules";
+type Part = "page" | "place" | "services" | "hours" | "off" | "photos" | "rules" | "me";
 function Setup({ e }: { e: Editor }) {
   const [part, setPart] = useState<Part | null>(null), { b, run } = e, router = useRouter();
   const open = Object.keys(b.hours).length, off = b.timeOff.length;
   const rows: [Part, string, string][] = [
-    ["page", t("Your page"), t("Photo, name, about you, languages")],
-    ["shop", t("Shop and license"), [b.shopName, b.city].filter(Boolean).join(", ")],
+    ["page", t("Professional profile"), t("Photo, name, biography, specialties, links")],
+    ["place", t("Where you work"), [placeName(b.place), whereText(b)].filter(Boolean).join(" · ")],
     ["services", t("Services and prices"), count(b.services.filter((s) => s.active).length, "{n} service", "{n} services")],
-    ["hours", t("Hours"), count(open, "Open {n} day a week", "Open {n} days a week")],
+    ["hours", t("Availability"), count(open, "Open {n} day a week", "Open {n} days a week")],
     ["off", t("Time off"), off ? count(off, "{n} time blocked", "{n} times blocked") : t("None planned")],
-    ["photos", t("Photos of your cuts"), count(b.photos.length, "{n} photo", "{n} photos")],
-    ["rules", t("Booking rules"), `${b.instant ? t("Books instantly") : t("You approve each request")} · ${t("free until {n} h before", { n: b.cancelHours })}`],
+    ["photos", t("Portfolio"), count(b.photos.length, "{n} photo", "{n} photos")],
+    ["rules", t("Booking preferences"), [b.instant ? t("Books instantly") : t("You approve each request"), payNames(b.payMethods), t("free until {n} h before", { n: b.cancelHours })].filter(Boolean).join(" · ")],
+    ["me", t("Personal information"), t("Only we see this")],
   ];
   return (
     <>
       <Group>{rows.map(([k, l, s]) => <Row key={k} label={l} sub={s} onClick={() => setPart(k)} chevron />)}</Group>
-      <Group footer={b.payouts ? undefined : t("Needed only if you want to take deposits. Without it, clients pay you at the shop.")}><Row label={t("Payouts")} sub={b.payouts ? t("Ready. Deposits go to your bank.") : t("Set up")} href="/dashboard/payouts" /></Group>
+      <Group footer={b.payouts ? undefined : t("Needed only if you want to take deposits. Without it, clients pay you in person.")}><Row label={t("Payouts")} sub={b.payouts ? t("Ready. Deposits go to your bank.") : t("Set up")} href="/dashboard/payouts" /></Group>
       <Group footer={b.status === "live" ? t("Pausing hides your page. Appointments you already have stay.") : undefined}><Row label={b.status === "live" ? t("Pause my page") : t("Go live again")} onClick={() => void run(() => pauseBarber(b.status === "live"), b.status === "live" ? t("Your page is paused") : t("Your page is live"))} /></Group>
       <Sheet open={part !== null} onClose={() => { setPart(null); router.refresh(); }} title={rows.find(([k]) => k === part)?.[1] ?? ""}>
-        {part === "page" && <AboutEditor e={e} />}{part === "shop" && <ShopEditor e={e} />}{part === "services" && <ServicesEditor e={e} />}{part === "hours" && <HoursEditor e={e} />}{part === "off" && <TimeOffEditor e={e} />}{part === "photos" && <PhotosEditor e={e} />}{part === "rules" && <RulesEditor e={e} />}
+        {part === "page" && <ProfileEditor e={e} />}{part === "me" && <PersonalEditor e={e} />}{part === "place" && <PlaceEditor e={e} />}{part === "services" && <ServicesEditor e={e} />}{part === "hours" && <AvailabilityEditor e={e} />}{part === "off" && <TimeOffEditor e={e} />}{part === "photos" && <PhotosEditor e={e} />}{part === "rules" && <BookingEditor e={e} />}
       </Sheet>
     </>
   );

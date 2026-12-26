@@ -3,7 +3,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
-import { canChange, calendarFile, depositText, freeUntil, isUpcoming, mapsLink, minutesOf, myAppointments, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
+import { canCancelFree, canMove, calendarFile, depositText, freeUntil, isUpcoming, lateAt, mapsLink, minutesOf, myAppointments, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
 import { dollars, shortDate } from "@/lib/format";
 import { count, exactWhen, lengthText, t, timeOf, whenText } from "@/lib/i18n";
 import { bookHref, profileHref } from "@/lib/links";
@@ -28,7 +28,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "more" | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
-  const barber = a.side === "barber", now = Date.now(), started = Date.parse(a.startsAt) <= now, upcoming = isUpcoming(a, now), free = canChange(a, now);
+  const barber = a.side === "barber", now = Date.now(), started = Date.parse(a.startsAt) <= now, upcoming = isUpcoming(a, now), free = canCancelFree(a, now), movable = canMove(a, now), waited = now >= lateAt(a);
   const act = async (action: Parameters<typeof respond>[1], done: string, reason = "") => {
     setBusy(true);
     try { const r = await respond(a.id, action, reason); if (r.refund) void sendRefund(a.id).then(onChange); setSheet(null); showToast(done); onChange(); }
@@ -50,6 +50,9 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       <p className="mt-3 text-subhead"><span className={clsx("font-semibold", a.status === "requested" && "text-warn")}>{statusText(a, now)}</span>{depositText(a, dollars) && <span className="text-muted tabular-nums"> · {depositText(a, dollars)}</span>}</p>
       {a.status === "held" && a.holdUntil && Date.parse(a.holdUntil) > now && <p className="mt-1 text-subhead text-muted">{barber ? t("Held for them until {time}.", { time: whenText(a.holdUntil, a.timezone) }) : t("We're holding this time for you until {time}.", { time: whenText(a.holdUntil, a.timezone) })}</p>}
       {barber && a.visits != null && !a.walkIn && upcoming && <p className="mt-1 text-subhead text-muted">{a.visits ? count(a.visits, "{n} visit before", "{n} visits before") : t("First visit")}</p>}
+      {a.place === "mobile" && barber && <p className="mt-1 text-subhead text-muted [overflow-wrap:anywhere]">{[a.shop, a.miles != null ? t("about {n} miles away", { n: a.miles }) : null].filter(Boolean).join(", ")}{!a.exact && upcoming ? `. ${t("You get the address once it's confirmed.")}` : ""}</p>}
+      {!barber && upcoming && a.place === "studio" && !a.exact && <p className="mt-1 text-subhead text-muted">{t("You get the address once your appointment is confirmed.")}</p>}
+      {!barber && upcoming && a.directions && <p className="mt-1 text-subhead text-muted [overflow-wrap:anywhere]">{a.directions}</p>}
       {a.note && <p className="mt-2 whitespace-pre-line rounded-[18px] bg-chip px-3 py-2 text-subhead [overflow-wrap:anywhere]">{a.note}</p>}
       {a.photoUrl && <a href={a.photoUrl} target="_blank" rel="noopener noreferrer"><img src={a.photoUrl} alt={t("Example photo from the client")} loading="lazy" className="mt-2 h-[110px] rounded-[18px] object-cover" /></a>}
       {a.cancelReason && <p className="mt-1 text-subhead text-muted">{t(a.cancelReason)}</p>}
@@ -60,7 +63,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         {!barber && a.status === "completed" && !a.reviewed && a.barberId && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Leave a review")}</Button>}
         {!barber && a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status) && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
         {barber && started && a.status === "confirmed" && <Button small className="flex-1" disabled={busy} onClick={() => void act("complete", t("Marked complete"))}>{t("Mark complete")}</Button>}
-        {!barber && upcoming && a.status === "confirmed" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
+        {!barber && upcoming && a.status === "confirmed" && a.place !== "mobile" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
         {!barber && upcoming && a.status === "requested" && a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
         {barber && !started && a.status === "confirmed" && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Move")}</Button>}
         <button type="button" aria-label={t("More")} onClick={() => setSheet("more")} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip"><MoreHorizontal className="h-6 w-6" /></button>
@@ -69,12 +72,11 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={name} detent="auto">
         <Group className="!pt-1">
           {a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className="block"><Row label={t("Message")} chevron /></Link>}
-          {!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started && (free ? <Row label={t("Move to another time")} href={bookHref(a.peer, `?move=${a.id}`)} /> : <Row label={<span className="text-muted">{t("Move to another time")}</span>} sub={t("It's within {n} hours. Message your barber.", { n: a.cancelHours })} />)}
+          {!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started && (movable ? <Row label={t("Move to another time")} href={bookHref(a.peer, `?move=${a.id}`)} /> : <Row label={<span className="text-muted">{t("Move to another time")}</span>} sub={t("It's within {n} hours. Message your barber.", { n: a.moveHours })} />)}
           {upcoming && ["confirmed", "held"].includes(a.status) && <Row label={t("Add to calendar")} onClick={() => { saveCalendarFile(a); setSheet(null); }} chevron />}
-          {!barber && a.shop && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} sub={a.shop} chevron /></a>}
+          {a.exact && a.shop && (barber ? a.place === "mobile" : a.place !== "mobile") && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} sub={a.shop} chevron /></a>}
           <Row label={t("Receipt")} onClick={() => setSheet("receipt")} chevron />
-          {canFinish && a.status === "completed" && !a.reviewed && <Row label={t("They didn't show up")} onClick={() => setSheet("noshow")} chevron />}
-          {canFinish && a.status === "confirmed" && <Row label={t("They didn't show up")} onClick={() => setSheet("noshow")} chevron />}
+          {canFinish && (a.status === "confirmed" || (a.status === "completed" && !a.reviewed)) && (waited ? <Row label={t("They didn't show up")} onClick={() => setSheet("noshow")} chevron /> : <Row label={<span className="text-muted">{t("They didn't show up")}</span>} sub={t("Your rule is to wait {n} minutes.", { n: a.lateMin })} />)}
           {canFinish && a.status === "no_show" && <Row label={t("They did come: mark complete")} onClick={() => void act("complete", t("Marked complete"))} chevron />}
           {a.peer.id && started && <Row label={t("Report a problem")} onClick={() => setSheet("report")} chevron />}
           {["requested", "held", "confirmed"].includes(a.status) && (!started || barber) && a.status !== "completed" && <Row destructive label={a.status === "requested" && !barber ? t("Cancel request") : t("Cancel appointment")} onClick={() => setSheet("cancel")} />}
@@ -88,7 +90,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
           <CancelForm busy={busy} onSend={(reason) => void act("cancel", t("Cancelled"), reason)} /></div>
       </Sheet>
       <Sheet open={sheet === "noshow"} onClose={() => setSheet(null)} title={t("They didn't show up")} detent="auto">
-        <div className="px-4"><p className="px-4 text-body">{a.deposit === "paid" ? t("You keep the {amount} deposit. We tell {name} the appointment was missed.", { amount: dollars(a.depositCents), name }) : t("We tell {name} the appointment was missed.", { name })}</p><Button className="mt-4 w-full" disabled={busy} onClick={() => void act("no_show", t("Marked as missed"))}>{t("Mark as missed")}</Button></div>
+        <div className="px-4"><p className="px-4 text-body">{a.deposit === "paid" && a.noShow === "refund" ? t("{name} gets the {amount} deposit back, as your rules say.", { name, amount: dollars(a.depositCents) }) : a.deposit === "paid" ? t("You keep the {amount} deposit. We tell {name} the appointment was missed.", { amount: dollars(a.depositCents), name }) : t("We tell {name} the appointment was missed.", { name })}</p><Button className="mt-4 w-full" disabled={busy} onClick={() => void act("no_show", t("Marked as missed"))}>{t("Mark as missed")}</Button></div>
       </Sheet>
       <Sheet open={sheet === "receipt"} onClose={() => setSheet(null)} title={t("Receipt")} detent="auto"><Receipt a={a} /></Sheet>
       {sheet === "move" && <MoveSheet a={a} onClose={() => setSheet(null)} onDone={onChange} />}
@@ -120,9 +122,9 @@ export function Receipt({ a }: { a: Appointment }) {
         {paid && <Line l={`${t("Deposit paid by card")}${a.paidAt ? `, ${shortDate(a.paidAt)}` : ""}`} v={dollars(a.depositCents)} />}
         {a.deposit === "refunded" && <Line l={t("Deposit refunded")} v={`−${dollars(a.depositCents)}`} />}
         {a.deposit === "refund_due" && <Line l={t("Refund on its way")} v={`−${dollars(a.depositCents)}`} />}
-        {["confirmed", "completed", "held", "requested"].includes(a.status) && <Line l={t("At the shop")} v={dollars(a.priceCents - (a.deposit === "paid" ? a.depositCents : 0))} />}
+        {["confirmed", "completed", "held", "requested"].includes(a.status) && <Line l={t("In person")} v={dollars(a.priceCents - (a.deposit === "paid" ? a.depositCents : 0))} />}
       </dl>
-      <p className="mt-3 text-footnote text-muted">{t("Reference")} {a.id.slice(0, 8).toUpperCase()}. {t("What's paid at the shop is between you and the barber.")}</p>
+      <p className="mt-3 text-footnote text-muted">{t("Reference")} {a.id.slice(0, 8).toUpperCase()}. {t("What's paid in person is between you and the barber.")}</p>
       <Button variant="tinted" className="mt-4 w-full print:hidden" onClick={() => window.print()}>{t("Print or save")}</Button>
     </div>
   );
@@ -144,7 +146,7 @@ export function AfterBooking({ first, moved }: { first: Appointment; moved: bool
     <>
       <div className="px-4"><h1 className="text-largetitle font-bold">{title}</h1><p className="mt-1 text-body text-muted" role="status">{text}</p></div>
       <div className="px-4 pt-5"><AppointmentCard a={a} onChange={() => void check()} /></div>
-      {a.status !== "held" && Date.parse(freeUntil(a)) > Date.now() && <p className="px-8 pt-3 text-footnote text-muted">{t("Free to cancel or move until {when}.", { when: exactWhen(freeUntil(a), a.timezone) })}</p>}
+      {a.status !== "held" && Date.parse(freeUntil(a)) > Date.now() && <p className="px-8 pt-3 text-footnote text-muted">{t("Free to cancel until {when}.", { when: exactWhen(freeUntil(a), a.timezone) })}</p>}
       <div className="flex gap-2 px-4 pt-6">{a.status === "confirmed" && <Button variant="tinted" className="flex-1" onClick={() => saveCalendarFile(a)}>{t("Add to calendar")}</Button>}<Link href="/appointments" className={`${linkButton.filled} flex-1`}>{t("Appointments")}</Link></div>
     </>
   );

@@ -4,10 +4,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, X } from "@/components/hi";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { LocationInput } from "@/components/location";
 import { TimePicker } from "@/components/time-picker";
 import { AfterBooking } from "@/components/appointment";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Skeleton } from "@/components/ui";
-import { bookBarber, freeUntil, getBarber, moveAppointment, myAppointments, minutesOf, type Appointment, type BarberDetail } from "@/lib/barbers";
+import { bookBarber, freeUntil, getBarber, milesBetween, payNames, rulesOf, whereText, moveAppointment, myAppointments, minutesOf, type Appointment, type BarberDetail, type Where } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import { exactWhen, lengthText, t, whenText } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
@@ -26,6 +27,7 @@ function Book() {
   const [picked, setPicked] = useState<string[]>(() => (params.get("s") ?? "").split(",").filter(Boolean));
   const [time, setTime] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [spot, setSpot] = useState<Where | null>(null), [unit, setUnit] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -53,11 +55,13 @@ function Book() {
   if (b.id === me.id) return <Empty page title={t("This is your booking page")} text={t("Clients pick a service and a time here. To add someone yourself, use Add walk-in in your Dashboard.")} action={<Link href="/dashboard" className={linkButton.filled}>{t("Dashboard")}</Link>} />;
   if (done) return <AfterBooking first={done} moved={Boolean(moving)} />;
 
+  const mobile = b.place === "mobile", needsSpot = mobile && !moving && !spot;
+  const far = mobile && spot && b.lat != null && b.lng != null && milesBetween({ lat: b.lat, lng: b.lng }, spot) > (b.travelMiles ?? 0);
   const submit = async () => {
     if (!time || !requireAccount()) return;
     setBusy(true);
     try {
-      const a = moving ? await moveAppointment(moving.id, time) : await bookBarber(b.id, picked, time, note, photo);
+      const a = moving ? await moveAppointment(moving.id, time) : await bookBarber(b.id, picked, time, note, photo, mobile && spot ? { ...spot, address: [spot.address, unit.trim()].filter(Boolean).join(", ") } : null);
       if (a.status === "held") { try { const c = await depositCheckout(a.id); pending.current = a; setCheckout(c); return; } catch (e) { showToast((e as Error).message); } }
       setDone(a); window.scrollTo(0, 0);
     } catch (e) { showToast((e as Error).message); setReload((n) => n + 1); }
@@ -68,7 +72,7 @@ function Book() {
 
   return (
     <>
-      <Link href={profileHref(b)} className="mx-4 flex items-center gap-3"><Avatar person={b} size={52} /><div className="min-w-0"><h1 className="truncate text-title2">{moving ? t("Move your appointment") : t("Book {name}", { name: b.name })}</h1><p className="truncate text-subhead text-muted">{[b.shopName, b.city].filter(Boolean).join(", ")}</p></div></Link>
+      <Link href={profileHref(b)} className="mx-4 flex items-center gap-3"><Avatar person={b} size={52} /><div className="min-w-0"><h1 className="truncate text-title2">{moving ? t("Move your appointment") : t("Book {name}", { name: b.name })}</h1><p className="truncate text-subhead text-muted">{whereText(b)}</p></div></Link>
 
       {moving ? <Group header={t("Now")}><Row label={moving.services.map((s) => s.name).join(", ")} sub={whenText(moving.startsAt, moving.timezone)} /></Group> : (
         <Group header={t("Services")}>{b.services.map((s) => { const on = picked.includes(s.id); return (
@@ -76,6 +80,12 @@ function Book() {
             <span className="min-w-0 flex-1"><span className="block text-body">{s.name}</span><span className="block text-subhead text-muted">{lengthText(s.minutes)}</span></span><span className="text-body tabular-nums">{dollars(s.priceCents)}</span>
             <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-footnote ${on ? "bg-ink text-paper" : "bg-chip"}`}>{on ? "✓" : ""}</span></button>); })}</Group>
       )}
+
+      {mobile && !moving && <section className="space-y-4 px-4 pt-7">
+        <div><p className="px-4 pb-2 text-subhead text-muted">{t("Your address")}</p><LocationInput address label={t("Your address")} placeholder="1200 W Colonial Dr, Orlando" value={spot?.address ?? ""} onError={showToast} onClear={() => setSpot(null)} onPick={(p) => { if (!p.street) return showToast(t("Pick a full street address from the list")); setSpot({ address: p.label, city: p.city, lat: p.lat, lng: p.lng }); }} />
+          <p className={`px-4 pt-1.5 text-footnote ${far ? "text-danger" : "text-muted"}`} role="status">{far ? t("That address is outside the area this barber travels to") : t("{name} comes to you, up to {n} miles from {city}. They see your address once the appointment is confirmed.", { name: b.name, n: b.travelMiles ?? 0, city: b.city ?? "" })}</p></div>
+        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Apartment or gate code, optional")}</span><input value={unit} onChange={(e) => setUnit(e.target.value.slice(0, 60))} className="field" /></label>
+      </section>}
 
       {minutes > 0 && <section className="pt-7"><h2 className="px-8 pb-2 text-subhead text-muted">{t("Time")}</h2><TimePicker barber={b.id} minutes={minutes} timezone={b.timezone} value={time} onChange={setTime} moving={moving?.id} reload={reload} /></section>}
 
@@ -90,17 +100,18 @@ function Book() {
 
       {time && <Group header={t("Review")} footer={moving ? t("Your services, price and deposit stay the same.") : deposit > 0 && late
           ? t("This is less than {n} hours away, so the deposit isn't refundable. If the barber cancels, you get it back.", { n: b.cancelHours })
-          : deposit > 0 ? t("Cancel or move free until {when}. After that the barber keeps the deposit. If the barber cancels, you get it back.", { when: exactWhen(freeUntil({ startsAt: time, cancelHours: b.cancelHours }), b.timezone) })
-          : late ? undefined : t("Free to cancel or move until {n} hours before.", { n: b.cancelHours })}>
+          : deposit > 0 ? t("Cancel free until {when}. After that the barber keeps the deposit. If the barber cancels, you get it back.", { when: exactWhen(freeUntil({ startsAt: time, cancelHours: b.cancelHours }), b.timezone) })
+          : late ? undefined : t("Free to cancel until {n} hours before.", { n: b.cancelHours })}>
         <Row label={t("When")} detail={exactWhen(time, b.timezone)} />
-        <Row label={t("Where")} detail={[b.shopName, b.address, b.city].filter(Boolean).join(", ")} />
+        <Row label={t("Where")} detail={moving ? moving.shop : mobile ? spot ? [spot.address, unit.trim()].filter(Boolean).join(", ") : t("Add your address") : [b.shopName, b.address, b.city].filter(Boolean).join(", ")} sub={b.place === "studio" ? t("You get the address once your appointment is confirmed.") : undefined} />
         <Row label={t("Length")} detail={lengthText(minutes)} />
         <Row label={t("Price")} detail={<span className="tabular-nums">{dollars(price)}</span>} />
         {deposit > 0 && <Row label={b.instant ? t("Deposit now") : t("Deposit once accepted")} detail={<span className="tabular-nums">{dollars(deposit)}</span>} />}
-        {!moving && <Row label={t("At the shop")} detail={<span className="tabular-nums">{dollars(price - deposit)}</span>} />}
+        {!moving && price > deposit && <Row label={t("In person")} sub={payNames(b.payMethods) || undefined} detail={<span className="tabular-nums">{dollars(price - deposit)}</span>} />}
       </Group>}
+      {time && !moving && <Group header={t("Booking rules")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
 
-      <div className="footer-fade sticky bottom-0 z-10 mt-4 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8"><Button className="w-full" disabled={!time || busy} onClick={() => void submit()}>{busy ? t("One moment…") : !minutes ? t("Pick a service") : !time ? t("Pick a time") : label}</Button></div>
+      <div className="footer-fade sticky bottom-0 z-10 mt-4 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8"><Button className="w-full" disabled={!time || busy || needsSpot || Boolean(far)} onClick={() => void submit()}>{busy ? t("One moment…") : !minutes ? t("Pick a service") : !time ? t("Pick a time") : needsSpot ? t("Add your address") : label}</Button></div>
       <InAppCheckout session={checkout} title={t("Pay your deposit")} onClose={() => { setCheckout(null); setDone(pending.current); }} onComplete={() => { setTimeout(() => { setCheckout(null); setDone(pending.current); window.scrollTo(0, 0); }, 900); }} />
     </>
   );

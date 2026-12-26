@@ -6,7 +6,7 @@ export interface EmailNotice { kind: string; body: string | null; amount_cents: 
 export interface Composed { subject: string; text: string; link: string }
 
 /** What happened, who did it, and where it leads. {who} {what} {when} {amount} are filled in. Also used for the Notifications page. */
-export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "apply" | "admin" }> = {
+export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "admin" }> = {
   requested: { title: "{who} wants to book you", text: "{what}, {when}. Accept or decline it in your Dashboard.", to: "today" },
   booked: { title: "{who} booked you", text: "{what}, {when}. It's in your calendar.", to: "today" },
   confirmed: { title: "Your appointment is confirmed", text: "{what} with {who}, {when}. Your {amount} deposit is paid.", to: "appointment" },
@@ -20,13 +20,11 @@ export const EVENTS: Record<string, { title: string; text: string; to: "appointm
   refunded: { title: "Your deposit was refunded", text: "{amount} for {what} is on its way back to your card. Banks take 5 to 10 days.", to: "appointment" },
   unavailable: { title: "An appointment was cancelled", text: "{what}, {when}, can't go ahead because the other account was closed. A deposit you paid is refunded in full.", to: "appointment" },
   reminder: { title: "Your appointment is coming up", text: "{what} with {who}, {when}.", to: "appointment" },
-  application: { title: "New barber application", text: "{who} applied. Check the license and photos in Admin.", to: "admin" },
-  approved: { title: "You're approved", text: "Pay the one-time $50 fee and your page goes live right away.", to: "apply" },
-  changes: { title: "Your application needs a change", text: "Read our note, fix it and send it again.", to: "apply" },
+  new_barber: { title: "New barber: {who}", text: "{who} just published their page. Have a look at it in Admin.", to: "admin" },
   live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
 };
 export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
-const PATH = { appointment: "/appointments", today: "/dashboard", apply: "/apply", admin: "/admin" };
+const PATH = { appointment: "/appointments", today: "/dashboard", admin: "/admin" };
 export const pathFor = (event: string, id: string) => { const to = EVENTS[event]?.to ?? "appointment"; return to === "appointment" || to === "today" ? `${PATH[to]}${id ? `?a=${id}` : ""}` : PATH[to]; };
 const money = (c: number | null) => (c ? `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` : "");
 

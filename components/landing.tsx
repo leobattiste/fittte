@@ -17,10 +17,10 @@ const heading = "text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] md:t
 
 export const HOME_FAQS: [string, string][] = [
   ["Does it cost anything to book?", "No. Booking is free for clients. Some barbers ask for a deposit, which comes off your price."],
-  ["How do I pay?", "At the shop, the way your barber prefers. If there's a deposit, you pay it here by card or Apple Pay and the rest at the shop."],
+  ["How do I pay?", "In person, the way your barber prefers. If there's a deposit, you pay it here by card or Apple Pay and the rest in person."],
   ["Can I cancel?", "Yes. It's free until the barber's limit, usually 24 hours before. After that the barber keeps the deposit, if there was one."],
-  ["Are the barbers licensed?", "Yes. We check every barber's license before their page goes live."],
-  ["What does it cost barbers?", "A one-time $50 fee, due only after we approve you. No commission on your appointments, and no monthly fee today."],
+  ["Are the barbers licensed?", "Every barber confirms they hold the license their state requires. We don't check it ourselves, so feel free to ask to see it, and report anyone who isn't licensed."],
+  ["What does it cost barbers?", "A one-time $50 fee when you publish your page. No commission on your appointments, and no monthly fee today."],
   ["Where are you?", "We're starting in Orlando, Florida. More cities come next."],
 ];
 
@@ -70,7 +70,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
         <Steps title={t("How booking works")} steps={[
           [t("Find your barber"), t("Search by city, service, price or language. Look through their cuts and reviews from people who really sat in the chair.")],
           [t("Pick a time that's open"), t("Every time you see is free right now. Nobody else can take it while you book.")],
-          [t("Show up"), t("We remind you the day before. Pay at the shop, and leave a review after.")],
+          [t("Show up"), t("We remind you the day before. Pay in person, and leave a review after.")],
         ]} />
 
         <section id="for-barbers" className={`${wrap} scroll-mt-20 py-10`}>
@@ -81,7 +81,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
               <Link href={barberHref(me)} className={`${linkButton.filled} mt-6`}>{barberCta(me)}</Link>
             </div>
             <dl className="hairlines">
-              {[[t("{fee} once", { fee: FEE }), t("Due only after we approve you. No commission, no monthly fee today.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your language"), t("Kreyòl, English or French, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
+              {[[t("{fee} once", { fee: FEE }), t("Pay when you publish and go live right away. No commission, no monthly fee today.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your language"), t("Kreyòl, English or French, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
             </dl>
           </div>
         </section>

@@ -71,7 +71,7 @@ function Barbers() {
         : !shown ? <div className="grid gap-4 px-4 pt-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[340px]" />)}</div>
         : !shown.length ? (list!.length
           ? <Empty title={t("No barbers match")} text={t("Try another city or fewer filters.")} action={<Button variant="tinted" onClick={() => setF(NO_FILTERS)}>{t("Clear filters")}</Button>} />
-          : <Empty title={t("The first barbers are joining now")} text={t("We're starting in Orlando. Are you a licensed barber? Your page can be one of the first.")} action={<Link href={barberHref(me)} className={linkButton.filled}>{barberCta(me)}</Link>} />)
+          : <Empty title={t("The first barbers are joining now")} text={t("We're starting in Orlando. Are you a licensed barber? Your page can be live today.")} action={<Link href={barberHref(me)} className={linkButton.filled}>{barberCta(me)}</Link>} />)
         : view === "map" ? <div className="px-4 pt-5 lg:grid lg:grid-cols-[1fr_380px] lg:gap-5"><BarberMap list={shown} chosen={chosen} onChoose={setChosen} /><div className="pt-4 lg:pt-0">{pinned ? <BarberCard key={pinned.id} b={pinned} /> : <p className="text-subhead text-muted">{t("Choose a price on the map to see the barber.")}</p>}</div></div>
         : <>          <div className="grid gap-4 px-4 pt-3 md:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BarberCard key={b.id} b={b} />)}</div></>}
 

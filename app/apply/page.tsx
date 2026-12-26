@@ -1,31 +1,29 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { AboutEditor, HoursEditor, PhotosEditor, ServicesEditor, ShopEditor } from "@/components/barber-editors";
+import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor } from "@/components/barber-editors";
+import { Check } from "@/components/hi";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
-import { Button, Group, linkButton, LoadError, Row, Skeleton } from "@/components/ui";
-import { APPLY_STEPS, FEE, MISSING, submitBarber } from "@/lib/barbers";
+import { Button, Group, linkButton, LoadError, Row, Skeleton, Switch } from "@/components/ui";
+import { APPLY_STEPS, FEE, MISSING, payNames, placeName, publishBarber, specialtyName, whereText, type MyBarber } from "@/lib/barbers";
 import { count, t } from "@/lib/i18n";
 import { isBarber, profileHref } from "@/lib/links";
 import { feeCheckout } from "@/lib/pay";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
-import { useMyBarber } from "@/lib/use-my-barber";
+import { useMyBarber, type Editor } from "@/lib/use-my-barber";
 
+const StripePayouts = dynamic(() => import("@/components/stripe-payouts").then((m) => m.StripePayouts), { ssr: false });
 export default function Page() { return <Suspense><Apply /></Suspense>; }
 
+/** Nine steps, saved as they go. Nobody reviews it: the last step takes the fee and the page is live. */
 function Apply() {
-  const { me, ready, signedIn, requireAccount, showToast, refresh } = useApp();
+  const { me, ready, signedIn, requireAccount, refresh } = useApp();
   const { b, failed, load, editor, start, busy } = useMyBarber();
-  const router = useRouter(), params = useSearchParams(), step = Math.min(Math.max(Number(params.get("step") ?? 0), 0), APPLY_STEPS.length);
+  const router = useRouter(), params = useSearchParams(), step = Math.min(Math.max(Number(params.get("step") ?? 0) || 0, 0), APPLY_STEPS.length);
   const go = (n: number) => { router.push(`/apply${n ? `?step=${n}` : ""}`); window.scrollTo(0, 0); };
-  const [checkout, setCheckout] = useState<CheckoutSession | null>(null);
-  const [sending, setSending] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  // After paying, Stripe tells our server; the page follows as soon as it knows.
-  useEffect(() => { if (!confirming) return; const timer = setInterval(() => void load(), 2000); return () => clearInterval(timer); }, [confirming, load]);
-  useEffect(() => { if (b?.status === "live" && confirming) { setConfirming(false); void refresh(); showToast(t("Your page is live")); router.replace("/dashboard"); } }, [b?.status, confirming, refresh, router, showToast]);
 
   if (!ready || (signedIn && b === undefined && !failed)) return <div className="px-4"><Skeleton className="h-[60px]" /><Skeleton className="mt-4 h-[300px]" /></div>;
   if (failed) return <LoadError text={t("We couldn't load your application. Check your connection and try again.")} onRetry={() => void load()} />;
@@ -33,49 +31,112 @@ function Apply() {
   if (!b || !editor) return (
     <>
       <div className="px-4"><h1 className="text-largetitle font-bold">{t("Become a barber")}</h1><p className="mt-2 text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
-      <Group header={t("How it works")} footer={t("If we can't approve you, you pay nothing.")}>
-        <Row label={t("1. Apply for free")} sub={t("About 10 minutes: you, your shop, your services, 3 photos of your cuts. It saves as you go.")} />
-        <Row label={t("2. We check your license")} sub={t("Usually within 2 business days.")} />
-        <Row label={t("3. Pay {fee} once and go live", { fee: FEE })} sub={t("Your page goes live right away.")} />
+      <Group header={t("How it works")}>
+        <Row label={t("1. Build your page")} sub={t("Nine short steps, about 15 minutes. It saves as you go.")} />
+        <Row label={t("2. See it before anyone else")} sub={t("Preview your page exactly as clients will see it.")} />
+        <Row label={t("3. Pay {fee} once and publish", { fee: FEE })} sub={t("You're live right away. No waiting for approval.")} />
       </Group>
-      <Group header={t("You need")}><Row label={t("A barber license")} /><Row label={t("A chair in a licensed shop")} /><Row label={t("To be 18 or older")} /></Group>
-      <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={async () => { if (!requireAccount()) return; await start(); await refresh(); go(1); }}>{t("Start your application")}</Button><p className="px-4 pt-3 text-footnote text-muted">{t("Every licensed barber who serves the community is welcome.")}</p></div>
+      <Group header={t("You need")}><Row label={t("The barber license your state requires")} /><Row label={t("At least 3 photos of your cuts")} /><Row label={t("To be 18 or older")} /></Group>
+      <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={async () => { if (!requireAccount()) return; await start(); await refresh(); go(1); }}>{t("Start")}</Button><p className="px-4 pt-3 text-footnote text-muted">{t("Every licensed barber who serves the community is welcome.")}</p></div>
     </>
   );
-
   if (isBarber({ barber: b.status })) return <Done title={t("Your page is live")} text={t("Everything else is in your Dashboard.")}><Link href="/dashboard" className={linkButton.filled}>{t("Dashboard")}</Link><Link href={profileHref(me)} className={linkButton.tinted}>{t("See your page")}</Link></Done>;
   if (b.status === "removed") return <Done title={t("Your page was taken down")} text={t("Write to {email} and we'll look at it with you.", { email: SUPPORT_EMAIL })}><a href={`mailto:${SUPPORT_EMAIL}`} className={linkButton.filled}>{t("Email us")}</a></Done>;
-  if (b.status === "submitted" && step !== 3 && step !== 4) return <Done title={t("We're checking your application")} text={t("Usually within 2 business days. We'll email you and send an alert. You can still change your services, hours and photos.")}><Link href="/apply?step=3" className={linkButton.tinted}>{t("Services and hours")}</Link></Done>;
-  if (b.status === "approved") {
-    const pay = async () => { setSending(true); try { const r = await feeCheckout(); if (r.paid || r.confirming) setConfirming(true); else setCheckout(r as CheckoutSession); } catch (e) { showToast((e as Error).message); } finally { setSending(false); } };
+
+  const left = (i: number) => APPLY_STEPS[i].needs.filter((x) => b.missing.includes(x)), all = APPLY_STEPS.length;
+  if (!step) {
+    const next = APPLY_STEPS.findIndex((_, i) => left(i).length > 0);
     return (
       <>
-        <Done title={confirming ? t("Finishing up") : t("You're approved")} text={confirming ? t("Your payment went through. Your page goes live in a moment.") : t("Pay the one-time {fee} fee and your page goes live right away. No commission, no monthly fee today.", { fee: FEE })}>{!confirming && <Button disabled={sending} onClick={() => void pay()}>{sending ? t("One moment…") : t("Pay {fee} and go live", { fee: FEE })}</Button>}<Link href={profileHref(me)} className={linkButton.tinted}>{t("See your page")}</Link></Done>
-        <InAppCheckout session={checkout} title={t("Application fee")} onClose={() => setCheckout(null)} onComplete={() => { setTimeout(() => { setCheckout(null); setConfirming(true); }, 900); }} />
+        <div className="px-4"><h1 className="text-largetitle font-bold">{t("Your page")}</h1><p className="mt-1 text-body text-muted">{b.missing.length ? count(b.missing.length, "{n} thing left. It saves as you go.", "{n} things left. It saves as you go.") : t("Everything is in. Publish it when you're ready.")}</p></div>
+        <Group>{APPLY_STEPS.map((s, i) => { const n = left(i).map((x) => t(MISSING[x])).join(", "), last = i === all - 1, optional = s.key === "payouts";
+          return <Row key={s.key} label={`${i + 1}. ${t(s.title)}`} sub={n || (last ? b.missing.length ? t("After the other steps") : t("Ready") : optional ? b.payouts ? t("Ready") : t("Optional") : t("Done"))} right={!n && !last && (!optional || b.payouts) ? <Check className="h-5 w-5" aria-hidden /> : undefined} onClick={() => go(i + 1)} chevron />; })}</Group>
+        <div className="px-4 pt-6"><Button className="w-full" onClick={() => go(next < 0 ? all : next + 1)}>{next < 0 ? t("Review and publish") : t("Continue")}</Button></div>
       </>
     );
   }
-
-  const left = (i: number) => APPLY_STEPS[i].needs.filter((x) => b.missing.includes(x));
-  if (!step) return (
-    <>
-      <div className="px-4"><h1 className="text-largetitle font-bold">{t("Your application")}</h1><p className="mt-1 text-body text-muted">{b.missing.length ? count(b.missing.length, "{n} thing left. It saves as you go.", "{n} things left. It saves as you go.") : t("Everything is in. Send it when you're ready.")}</p></div>
-      {b.status === "changes" && b.reviewNote && <div className="note-warn mx-4 mt-4"><p className="text-headline">{t("What to change")}</p><p className="mt-1 whitespace-pre-line text-body">{b.reviewNote}</p></div>}
-      <Group>{APPLY_STEPS.map((s, i) => { const n = left(i).length; return <Row key={s.key} label={`${i + 1}. ${t(s.title)}`} sub={n ? left(i).map((x) => t(MISSING[x])).join(", ") : t("Done")} onClick={() => go(i + 1)} chevron />; })}</Group>
-      <div className="px-4 pt-6"><Button className="w-full" disabled={b.missing.length > 0 || sending} onClick={async () => { setSending(true); try { const r = await submitBarber(); if (r.sent) { window.scrollTo(0, 0); await refresh(); } await load(); } catch (e) { showToast((e as Error).message); } finally { setSending(false); } }}>{sending ? t("Sending…") : t("Send application")}</Button>
-        <p className="px-4 pt-3 text-footnote text-muted">{t("Free to send. The {fee} fee is due only if we approve you. By sending, you agree to our terms.", { fee: FEE })}</p></div>
-    </>
-  );
   const s = APPLY_STEPS[step - 1], n = left(step - 1);
   return (
     <>
-      <div className="px-4"><p className="text-subhead text-muted">{t("Step {n} of {all}", { n: step, all: APPLY_STEPS.length })}</p><h1 className="text-largetitle font-bold">{t(s.title)}</h1></div>
-      {s.key === "you" && <AboutEditor e={editor} legal />}
-      {s.key === "shop" && <ShopEditor e={editor} />}
-      {s.key === "services" && <><ServicesEditor e={editor} /><h2 className="px-4 pt-8 text-title3">{t("Hours")}</h2><HoursEditor e={editor} /></>}
+      <div className="px-4"><p className="text-subhead text-muted">{t("Step {n} of {all}", { n: step, all })}</p>
+        <div className="mt-2 flex gap-1" aria-hidden>{APPLY_STEPS.map((x, i) => <span key={x.key} className={`h-1 flex-1 rounded-full ${i < step ? "bg-ink" : "bg-chip"}`} />)}</div>
+        <h1 className="mt-4 text-largetitle font-bold">{t(s.title)}</h1><p className="mt-1 text-body text-muted">{t(s.about)}</p></div>
+      {s.key === "personal" && <PersonalEditor e={editor} />}
+      {s.key === "profile" && <ProfileEditor e={editor} />}
+      {s.key === "place" && <PlaceEditor e={editor} />}
       {s.key === "photos" && <PhotosEditor e={editor} min />}
-      <p className="px-8 pt-6 text-subhead text-muted" role="status">{busy ? t("Saving…") : n.length ? `${t("Still needed")}: ${n.map((x) => t(MISSING[x]).replace(/^./, (c) => c.toLowerCase())).join(", ")}` : t("This step is done. Saved.")}</p>
-      <div className="flex gap-2 px-4 pt-4"><Button variant="tinted" className="flex-1" onClick={() => go(step - 1)}>{t("Back")}</Button><Button className="flex-1" onClick={() => go(step < APPLY_STEPS.length ? step + 1 : 0)}>{step < APPLY_STEPS.length ? t("Next") : t("Review and send")}</Button></div>
+      {s.key === "services" && <ServicesEditor e={editor} />}
+      {s.key === "hours" && <AvailabilityEditor e={editor} />}
+      {s.key === "booking" && <BookingEditor e={editor} />}
+      {s.key === "payouts" && <PayoutsStep e={editor} />}
+      {s.key === "publish" ? <PublishStep b={b} load={load} go={go} /> : <>
+        <p className="px-8 pt-6 text-subhead text-muted" role="status">{busy ? t("Saving…") : n.length ? `${t("Still needed")}: ${n.map((x) => t(MISSING[x]).replace(/^./, (c) => c.toLowerCase())).join(", ")}` : s.key === "payouts" ? "" : t("This step is done. Saved.")}</p>
+        <div className="flex gap-2 px-4 pt-4"><Button variant="tinted" className="flex-1" onClick={() => go(step - 1)}>{t("Back")}</Button><Button className="flex-1" onClick={() => go(step + 1)}>{s.key === "payouts" && !b.payouts ? t("Skip for now") : t("Next")}</Button></div></>}
+    </>
+  );
+}
+
+/** Stripe's own form, inside the page. Stripe may ask for identity details; we never see them. */
+function PayoutsStep({ e }: { e: Editor }) {
+  const { session } = useApp(), { b } = e;
+  const [open, setOpen] = useState(false), [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try { await fetch("/api/stripe/payouts", { headers: { Authorization: `Bearer ${session?.access_token}` }, cache: "no-store" }).catch(() => null); await e.reload(); } finally { setChecking(false); setOpen(false); }
+  };
+  if (b.payouts) return <Group footer={t("Deposits go from the client straight to your bank. Stripe's card fee, 2.9% + 30¢, comes out of each one. We take nothing.")}><Row label={t("Online payments")} detail={t("Ready")} /><Row label={t("Bank account and payout schedule")} href="/dashboard/payouts" /></Group>;
+  return (
+    <>
+      <Group footer={t("Skip this if you only take payment in person. You can set it up later in your Dashboard. Stripe, our payment company, may ask for identity details. We never see them.")}>
+        <Row label={t("Take deposits online")} sub={t("Clients pay by card or Apple Pay when they book.")} />
+        <Row label={t("Your own bank account")} sub={t("Money goes straight to you, not through us.")} />
+        <Row label={t("Your payout schedule")} sub={t("Every day, week or month. You choose after connecting your bank.")} />
+      </Group>
+      <div className="px-4 pt-5">{open && session ? <StripePayouts userId={session.user.id} onboarding onExit={() => void check()} /> : <Button variant="tinted" disabled={checking} onClick={() => setOpen(true)}>{checking ? t("One moment…") : t("Set up payouts")}</Button>}</div>
+    </>
+  );
+}
+
+function PublishStep({ b, load, go }: { b: MyBarber; load: () => Promise<void>; go: (n: number) => void }) {
+  const { me, showToast, refresh } = useApp(), router = useRouter();
+  const [terms, setTerms] = useState(b.ready), [license, setLicense] = useState(b.ready), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false), [checkout, setCheckout] = useState<CheckoutSession | null>(null);
+  const live = async () => { await refresh(); showToast(t("Your page is live")); router.replace("/dashboard"); };
+  // After paying, Stripe tells our server; the page follows as soon as it knows.
+  useEffect(() => { if (!confirming) return; const timer = setInterval(() => void load(), 2000); return () => clearInterval(timer); }, [confirming, load]);
+  useEffect(() => { if (b.status === "live" && confirming) { setConfirming(false); void live(); } }, [b.status, confirming]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settled = b.feePaid || b.feeWaived, open = Object.keys(b.hours).length, on = b.services.filter((s) => s.active).length;
+  const publish = async () => {
+    setBusy(true);
+    try {
+      const r = await publishBarber(terms, license);
+      if (r.live) return await live();
+      if (r.missing.length) return await load();
+      const c = await feeCheckout();
+      if (c.paid || c.confirming) setConfirming(true); else setCheckout(c as CheckoutSession);
+    } catch (x) { showToast((x as Error).message); } finally { setBusy(false); }
+  };
+  const said: Record<string, string> = {
+    personal: [b.fullName, b.phone, [b.homeCity, b.homeState].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
+    profile: [me.name, me.username && `@${me.username}`, b.specialties.map(specialtyName).join(", ")].filter(Boolean).join(" · "),
+    place: b.place ? [placeName(b.place), whereText(b), b.place === "mobile" && b.travelMiles ? t("{n} miles", { n: b.travelMiles }) : b.address].filter(Boolean).join(" · ") : "",
+    photos: count(b.photos.length, "{n} photo", "{n} photos"), services: count(on, "{n} service", "{n} services"),
+    hours: [count(open, "Open {n} day a week", "Open {n} days a week"), b.sameDay ? null : t("No same-day appointments")].filter(Boolean).join(" · "),
+    booking: [b.instant ? t("Books instantly") : t("You approve each request"), payNames(b.payMethods), t("free until {n} h before", { n: b.cancelHours })].filter(Boolean).join(" · "),
+    payouts: b.payouts ? t("Ready. Deposits go to your bank.") : t("Not set up. Clients pay you in person."),
+  };
+  if (confirming) return <p className="px-4 pt-6 text-body" role="status">{t("Your payment went through. Your page goes live in a moment.")}</p>;
+  return (
+    <>
+      <Group footer={t("Only you can see it until you publish.")}><Row label={t("Preview your page")} href={profileHref(me)} /></Group>
+      <Group header={t("What you entered")}>{APPLY_STEPS.slice(0, -1).map((s, i) => { const miss = s.needs.filter((x) => b.missing.includes(x)).map((x) => t(MISSING[x])).join(", "); return <Row key={s.key} label={t(s.title)} sub={miss ? <span className="text-warn">{t("Still needed")}: {miss}</span> : said[s.key]} onClick={() => go(i + 1)} chevron />; })}</Group>
+      <Group header={t("Before you publish")} footer={<>{t("We don't check identities or licenses, so this is your word. Pages that break the rules are taken down, and the fee isn't refunded.")} <Link href="/legal/terms" className="underline underline-offset-4">{t("Terms of service")}</Link></>}>
+        <Row label={t("I accept the terms of service")} right={<Switch label={t("I accept the terms of service")} checked={terms} onChange={setTerms} />} />
+        <Row label={t("I hold every license my state requires for this work")} right={<Switch label={t("I hold every license my state requires for this work")} checked={license} onChange={setLicense} />} />
+      </Group>
+      <Group header={t("Application fee")}><Row label={t("One time, no commission")} detail={<span className="tabular-nums">{settled ? b.feeWaived ? t("Waived") : t("Paid") : FEE}</span>} /></Group>
+      <div className="flex gap-2 px-4 pt-6"><Button variant="tinted" onClick={() => go(APPLY_STEPS.length - 1)}>{t("Back")}</Button><Button className="flex-1" disabled={busy || b.missing.length > 0 || !terms || !license} onClick={() => void publish()}>{busy ? t("One moment…") : settled ? t("Publish") : t("Pay {fee} and publish", { fee: FEE })}</Button></div>
+      <p className="px-8 pt-3 text-footnote text-muted" role="status">{b.missing.length ? t("Finish the steps marked above first.") : !terms || !license ? t("Turn on both confirmations to publish.") : t("You go live right away, and you can change anything later.")}</p>
+      <InAppCheckout session={checkout} title={t("Application fee")} onClose={() => { setCheckout(null); void load(); }} onComplete={() => { setTimeout(() => { setCheckout(null); setConfirming(true); }, 900); }} />
     </>
   );
 }

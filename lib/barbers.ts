@@ -20,41 +20,55 @@ export const STARTERS: { name: string; category: Category; priceCents: number; m
   { name: "Kids' haircut", category: "kids", priceCents: 2500, minutes: 30 }, { name: "Loc retwist", category: "locs", priceCents: 9000, minutes: 90 },
 ];
 export const FEE = "$50";
+/** What a barber is known for, up to six. */
+export const SPECIALTIES = [["fades", "Fades"], ["tapers", "Tapers"], ["lineups", "Lineups"], ["scissor", "Scissor cuts"], ["beard", "Beard shaping"], ["razor", "Razor shaves"], ["afro", "Afro shaping"], ["waves", "360 waves"], ["locs", "Locs"], ["designs", "Designs"], ["kids", "Kids' haircuts"], ["color", "Hair coloring"]] as const;
+export const specialtyName = (k: string) => t(SPECIALTIES.find(([x]) => x === k)?.[1] ?? k);
+/** shop: the address is public. studio: only people with a confirmed appointment see it. mobile: the barber goes to the client. */
+export const PLACES = [["shop", "Barbershop"], ["studio", "Private studio"], ["mobile", "Mobile"]] as const;
+export type PlaceType = (typeof PLACES)[number][0];
+export const placeName = (p: PlaceType | null) => t(PLACES.find(([k]) => k === p)?.[1] ?? "Barbershop");
+/** How the rest is paid, in person. */
+export const PAY_METHODS = [["cash", "Cash"], ["card", "Card"], ["applepay", "Apple Pay"], ["cashapp", "Cash App"], ["zelle", "Zelle"], ["venmo", "Venmo"]] as const;
+export const payNames = (l: string[]) => PAY_METHODS.filter(([k]) => l.includes(k)).map(([, n]) => t(n)).join(", ");
 
-export interface Service { id: string; name: string; description: string; category: Category; priceCents: number; minutes: number; depositCents: number; active?: boolean }
-export interface Photo { id: string; url: string; caption: string }
+export interface Service { id: string; name: string; description: string; category: Category; priceCents: number; minutes: number; depositCents: number; photoUrl?: string | null; active?: boolean }
+export interface Photo { id: string; url: string; caption: string; featured?: boolean }
 export interface DayHours { from: string; to: string; breaks: { from: string; to: string }[] }
 export type Hours = Partial<Record<Day, DayHours>>;
-export type BarberStatus = "draft" | "submitted" | "changes" | "approved" | "live" | "paused" | "removed";
+export type BarberStatus = "draft" | "live" | "paused" | "removed";
 export interface Barber {
   id: string; name: string; username: string | null; avatarUrl: string | null; coverUrl: string | null; status: BarberStatus;
-  shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
+  /** The address is empty and the spot is rounded unless it's a barbershop. */
+  place: PlaceType | null; travelMiles: number | null; specialties: string[]; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
   years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];
   rating: number | null; reviews: number; miles: number | null; next: string | null; saved: boolean;
 }
 export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
-export interface BarberDetail extends Barber { bio: string; links: { instagram?: string; website?: string }; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[] }
+export interface BarberLinks { instagram?: string; tiktok?: string; facebook?: string; website?: string }
+export interface BarberDetail extends Barber { bio: string; links: BarberLinks; directions: string; payMethods: string[]; moveHours: number; lateMin: number; noShow: "keep" | "refund"; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[] }
 
 export type AppointmentStatus = "requested" | "held" | "confirmed" | "completed" | "no_show" | "cancelled" | "declined";
 export type Deposit = "none" | "due" | "paid" | "refund_due" | "refunded" | "kept";
 export interface Appointment {
   id: string; side: "barber" | "client"; barberId: string | null; clientId: string | null; walkIn: boolean; startsAt: string; endsAt: string; timezone: string;
   services: { id: string; name: string; priceCents: number; minutes: number }[]; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null;
-  status: AppointmentStatus; holdUntil: string | null; shop: string; note: string; photoUrl: string | null; cancelHours: number; cancelReason: string | null; cancelledByMe: boolean | null;
+  status: AppointmentStatus; holdUntil: string | null; place: PlaceType; /** False while the exact place is still hidden: then `shop` is only the area. */ exact: boolean; shop: string; directions: string; miles: number | null;
+  note: string; photoUrl: string | null; cancelHours: number; moveHours: number; lateMin: number; noShow: "keep" | "refund"; cancelReason: string | null; cancelledByMe: boolean | null;
   createdAt: string; reviewed: boolean; visits: number | null; refund?: boolean;
   peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
 }
 export interface TimeOff { id: string; startsAt: string; endsAt: string; note: string }
 export interface MyBarber {
-  userId: string; status: BarberStatus; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
-  years: number | null; coverUrl: string | null; hours: Hours; instant: boolean; noticeMin: number; advanceDays: number; bufferMin: number; cancelHours: number;
-  fullName: string | null; birthdate: string | null; phone: string | null; works: "own" | "chair" | "employee" | null; licenseNumber: string | null; licenseState: string | null;
-  submittedAt: string | null; reviewNote: string | null; feePaid: boolean; feeWaived: boolean; missing: string[]; payouts: boolean;
+  userId: string; status: BarberStatus; place: PlaceType | null; travelMiles: number | null; directions: string; specialties: string[]; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
+  years: number | null; hours: Hours; sameDay: boolean; instant: boolean; payMethods: string[]; deposit: "none" | "ten" | "full"; moveHours: number; lateMin: number; noShow: "keep" | "refund"; noticeMin: number; advanceDays: number; bufferMin: number; cancelHours: number;
+  fullName: string | null; birthdate: string | null; phone: string | null; homeCity: string | null; homeState: string | null;
+  /** They pressed Publish; the page goes live once the fee is settled. */
+  ready: boolean; feePaid: boolean; feeWaived: boolean; missing: string[]; payouts: boolean;
   services: (Service & { active: boolean })[]; photos: Photo[]; timeOff: TimeOff[];
 }
 export interface AdminBarber {
-  id: string; name: string; username: string | null; avatarUrl: string | null; email: string; status: BarberStatus; fullName: string | null; birthdate: string | null; phone: string | null; works: string | null; shop: string;
-  licenseNumber: string | null; licenseState: string | null; submittedAt: string | null; reviewNote: string | null; feePaid: boolean; feeLive: boolean | null; feeWaived: boolean; missing: number; payouts: boolean; photos: string[];
+  id: string; name: string; username: string | null; avatarUrl: string | null; email: string; status: BarberStatus; fullName: string | null; birthdate: string | null; phone: string | null; place: PlaceType | null; travelMiles: number | null; shop: string;
+  /** When they confirmed they hold the license their state requires. */ licenseAt: string | null; liveAt: string | null; feePaid: boolean; feeLive: boolean | null; feeWaived: boolean; missing: number; payouts: boolean; photos: string[];
 }
 export interface AdminAppointment { id: string; barber: string; client: string; startsAt: string; status: AppointmentStatus; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null; paymentIntent: string | null; live: boolean | null; services: string }
 
@@ -80,8 +94,10 @@ export const myAppointments = () => call<Appointment[]>("my_appointments");
 export const myBarber = () => call<MyBarber | null>("my_barber");
 
 /* ───────── Booking ───────── */
-export const bookBarber = (barber: string, services: string[], starts: string, note: string, photo: string | null) =>
-  call<Appointment>("book_barber", { p_barber: barber, p_services: services, p_starts: starts, p_note: note, p_photo: photo });
+/** `where` is the client's own address, only for barbers who travel. */
+export interface Where { address: string; city: string | null; lat: number; lng: number }
+export const bookBarber = (barber: string, services: string[], starts: string, note: string, photo: string | null, where?: Where | null) =>
+  call<Appointment>("book_barber", { p_barber: barber, p_services: services, p_starts: starts, p_note: note, p_photo: photo, ...(where ? { p_address: where.address, p_city: where.city, p_lat: where.lat, p_lng: where.lng } : {}) });
 export const moveAppointment = (id: string, starts: string) => call<Appointment>("move_appointment", { p_id: id, p_starts: starts });
 export const respond = (id: string, action: "accept" | "decline" | "cancel" | "complete" | "no_show", reason = "") => call<Appointment>("respond_appointment", { p_id: id, p_action: action, p_reason: reason });
 export const reviewBarber = (id: string, rating: number, body: string, photo: string | null) => call<void>("review_barber", { p_id: id, p_rating: rating, p_body: body, p_photo: photo });
@@ -90,30 +106,50 @@ export const addWalkIn = (name: string, services: string[], starts: string) => c
 
 /* ───────── The barber's page ───────── */
 const snake = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), v]));
-export type BarberPatch = Partial<Pick<MyBarber, "fullName" | "birthdate" | "phone" | "works" | "licenseNumber" | "licenseState" | "shopName" | "address" | "city" | "state" | "lat" | "lng" | "timezone" | "coverUrl" | "hours" | "instant" | "noticeMin" | "advanceDays" | "bufferMin" | "cancelHours">> & { years?: number | "" | null };
+export type BarberPatch = Partial<Pick<MyBarber, "fullName" | "birthdate" | "phone" | "homeCity" | "homeState" | "place" | "directions" | "specialties" | "shopName" | "address" | "city" | "state" | "lat" | "lng" | "timezone" | "hours" | "sameDay" | "instant" | "payMethods" | "deposit" | "moveHours" | "lateMin" | "noShow" | "noticeMin" | "advanceDays" | "bufferMin" | "cancelHours">> & { years?: number | "" | null; travelMiles?: number | "" | null };
 export const saveBarber = (p: BarberPatch) => call<MyBarber>("save_barber", { p: snake(p) });
-export const saveService = (s: Omit<Service, "id"> & { id?: string }) => call<string>("save_barber_service", { p: snake(s) });
+/** Without a deposit, a new service follows the barber's own deposit rule. */
+export const saveService = (s: Omit<Service, "id" | "depositCents"> & { id?: string; depositCents?: number }) => call<string>("save_barber_service", { p: snake(s) });
 export const removeService = (id: string) => call<void>("remove_barber_service", { p_id: id });
 export const addPhoto = (url: string, caption = "") => call<string>("add_barber_photo", { p_url: url, p_caption: caption });
+export const savePhoto = (id: string, p: { caption?: string; featured?: boolean }) => call<void>("save_barber_photo", { p_id: id, p_caption: p.caption ?? null, p_featured: p.featured ?? null });
+export const orderPhotos = (ids: string[]) => call<void>("order_barber_photos", { p_ids: ids });
 export const removePhoto = (id: string) => call<void>("remove_barber_photo", { p_id: id });
 export const addTimeOff = (from: string, to: string, note: string) => call<string>("add_time_off", { p_from: from, p_to: to, p_note: note });
 export const removeTimeOff = (id: string) => call<void>("remove_time_off", { p_id: id });
-export const submitBarber = () => call<{ sent: boolean; missing: string[] }>("submit_barber");
+/** Records both confirmations. Live now when the fee is settled; otherwise the fee is next. */
+export const publishBarber = (terms: boolean, license: boolean) => call<{ live: boolean; missing: string[] }>("publish_barber", { p_terms: terms, p_license: license });
 export const pauseBarber = (paused: boolean) => call<void>("pause_barber", { p_paused: paused });
 
 /* ───────── Admin ───────── */
 export const adminBarbers = () => call<AdminBarber[]>("admin_barbers");
 export const adminAppointments = () => call<AdminAppointment[]>("admin_appointments");
-export const reviewApplication = (id: string, action: "approve" | "changes" | "waive" | "unlist" | "relist", note = "") => call<BarberStatus>("admin_review_barber", { p_user: id, p_action: action, p_note: note });
+export const manageBarber = (id: string, action: "waive" | "unlist" | "relist") => call<BarberStatus>("admin_manage_barber", { p_user: id, p_action: action });
 
 /* ───────── What the pages say about an appointment ───────── */
 export const minutesOf = (a: Pick<Appointment, "startsAt" | "endsAt">) => Math.round((Date.parse(a.endsAt) - Date.parse(a.startsAt)) / 6e4);
 export const serviceNames = (a: Pick<Appointment, "services">) => a.services.map((s) => s.name).join(", ");
 /** Still ahead or happening: it belongs in Upcoming. */
 export const isUpcoming = (a: Appointment, now = Date.now()) => ["requested", "held", "confirmed"].includes(a.status) && Date.parse(a.endsAt) > now;
-/** Until this moment the client can cancel for free or move. */
+/** Until this moment the client can cancel for free. */
 export const freeUntil = (a: Pick<Appointment, "startsAt" | "cancelHours">) => new Date(Date.parse(a.startsAt) - a.cancelHours * 36e5).toISOString();
-export const canChange = (a: Appointment, now = Date.now()) => a.side === "barber" ? Date.parse(a.startsAt) > now : Date.parse(freeUntil(a)) > now;
+export const canCancelFree = (a: Appointment, now = Date.now()) => a.side === "barber" ? Date.parse(a.startsAt) > now : Date.parse(freeUntil(a)) > now;
+export const canMove = (a: Appointment, now = Date.now()) => Date.parse(a.startsAt) - (a.side === "barber" ? 0 : a.moveHours * 36e5) > now;
+/** From this moment a barber can mark someone as missed. */
+export const lateAt = (a: Pick<Appointment, "startsAt" | "lateMin">) => Date.parse(a.startsAt) + a.lateMin * 6e4;
+/** Straight-line miles, close enough to say whether an address is in a mobile barber's area. The database has the last word. */
+export function milesBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 7917.5 * Math.asin(Math.sqrt(x));
+}
+/** Where it happens, in a few words: the shop and city, or that the barber comes to you. */
+export const whereText = (b: Pick<Barber, "place" | "shopName" | "city">) => b.place === "mobile" ? [t("Comes to you"), b.city].filter(Boolean).join(", ") : [b.shopName || (b.place === "studio" ? t("Private studio") : null), b.city].filter(Boolean).join(", ");
+/** The barber's rules, one sentence each, for their page and before booking. */
+export const rulesOf = (b: Pick<BarberDetail, "cancelHours" | "moveHours" | "lateMin" | "noShow" | "services">): [string, string][] => {
+  const dep = b.services.some((s) => s.depositCents > 0);
+  return [[t("Cancel"), t("Free until {n} hours before", { n: b.cancelHours })], [t("Move"), t("Until {n} hours before", { n: b.moveHours })], [t("Running late"), t("They wait {n} minutes", { n: b.lateMin })],
+    ...(dep ? [[t("Missed visit"), b.noShow === "keep" ? t("The barber keeps the deposit") : t("You get the deposit back")] as [string, string]] : [])];
+};
 
 export function statusText(a: Appointment, now = Date.now()): string {
   if (a.status === "requested") return a.side === "barber" ? t("Wants to book") : t("Waiting for your barber");
@@ -125,11 +161,11 @@ export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "p
   const v = { amount: money(a.depositCents), rest: money(a.priceCents - a.depositCents) };
   switch (a.deposit) {
     case "due": return a.status === "held" ? t("{amount} deposit due", v) : null;
-    case "paid": return a.priceCents === a.depositCents ? t("{amount} paid", v) : t("{amount} deposit paid, {rest} at the shop", v);
+    case "paid": return a.priceCents === a.depositCents ? t("{amount} paid", v) : t("{amount} deposit paid, {rest} in person", v);
     case "refund_due": return t("{amount} deposit is being refunded", v);
     case "refunded": return t("{amount} deposit refunded", v);
     case "kept": return t("{amount} deposit kept by the barber", v);
-    default: return ["cancelled", "declined", "no_show"].includes(a.status) ? null : t("{amount} at the shop", { amount: money(a.priceCents) });
+    default: return ["cancelled", "declined", "no_show"].includes(a.status) ? null : t("{amount} in person", { amount: money(a.priceCents) });
   }
 }
 
@@ -141,7 +177,7 @@ const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
   const words = plain(f.q).split(/[\s,]+/).filter(Boolean);
   const out = list.filter((b) => {
-    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
+    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1]), ...b.specialties.map((c) => SPECIALTIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
     return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.language || b.languages.includes(f.language))
       && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!f.today || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
   });
@@ -151,15 +187,23 @@ export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barbe
 }
 
 /* ───────── Application ───────── */
-export const APPLY_STEPS: { key: "you" | "shop" | "services" | "photos"; title: string; needs: string[] }[] = [
-  { key: "you", title: "About you", needs: ["full_name", "birthdate", "phone", "avatar", "username", "bio", "languages"] },
-  { key: "shop", title: "Shop and license", needs: ["works", "shop_name", "address", "license"] },
-  { key: "services", title: "Services and hours", needs: ["services", "hours"] },
-  { key: "photos", title: "Photos of your cuts", needs: ["photos"] },
+/** Nine steps, in order. The last one shows everything, takes the fee and publishes. */
+export const APPLY_STEPS: { key: "personal" | "profile" | "place" | "photos" | "services" | "hours" | "booking" | "payouts" | "publish"; title: string; about: string; needs: string[] }[] = [
+  { key: "personal", title: "Personal information", about: "Clients never see your full name, birth date or phone.", needs: ["full_name", "birthdate", "phone", "home", "languages"] },
+  { key: "profile", title: "Professional profile", about: "This is what clients see first.", needs: ["avatar", "username", "bio", "years", "specialties"] },
+  { key: "place", title: "Where you work", about: "Clients find you by city and distance.", needs: ["place", "shop_name", "address", "city", "travel"] },
+  { key: "photos", title: "Portfolio", about: "Your cuts sell you better than words.", needs: ["photos"] },
+  { key: "services", title: "Services", about: "What you offer, your price and how long it takes.", needs: ["services"] },
+  { key: "hours", title: "Availability", about: "Clients can only book inside these hours.", needs: ["hours"] },
+  { key: "booking", title: "Booking preferences", about: "Clients see these rules before they book.", needs: ["pay_methods"] },
+  { key: "payouts", title: "Payouts", about: "Optional. Only needed to take deposits online.", needs: [] },
+  { key: "publish", title: "Review and publish", about: "Check everything, pay the fee and go live.", needs: [] },
 ];
 export const MISSING: Record<string, string> = {
-  full_name: "Your full legal name", birthdate: "Your birth date (18 or older)", phone: "Your phone number", avatar: "A profile photo", username: "A username", bio: "A few words about you (20 letters or more)",
-  languages: "The languages you speak", works: "How you work", shop_name: "Your shop's name", address: "Your shop's address", license: "Your barber license", services: "At least one service", hours: "Your opening hours", photos: "At least 3 photos of your cuts",
+  full_name: "Your full name", birthdate: "Your birth date (18 or older)", phone: "Your phone number", home: "Your city", languages: "The languages you speak",
+  avatar: "A profile photo", username: "A username", bio: "A few words about you (20 letters or more)", years: "Years of experience", specialties: "Your specialties",
+  place: "Shop, studio or mobile", shop_name: "The business name", address: "The address", city: "The city you start from", travel: "How far you travel",
+  photos: "At least 3 photos of your cuts", services: "At least one service", hours: "Your working hours", pay_methods: "How clients can pay you",
 };
 export const DEFAULT_HOURS: Hours = Object.fromEntries((["tue", "wed", "thu", "fri", "sat"] as Day[]).map((d) => [d, { from: "09:00", to: "18:00", breaks: [] }]));
 /** Half hours from midnight to midnight. */

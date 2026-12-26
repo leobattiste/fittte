@@ -12,6 +12,7 @@ export interface Editor {
   /** Runs a change and reloads, with the error as a toast. */
   run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>;
   busy: boolean;
+  say: (text: string) => void;
 }
 export function useMyBarber(): { b: MyBarber | null | undefined; failed: boolean; load: () => Promise<void>; editor: Editor | null; start: () => Promise<void>; busy: boolean } {
   const { ready, signedIn, showToast, me } = useApp();
@@ -28,5 +29,5 @@ export function useMyBarber(): { b: MyBarber | null | undefined; failed: boolean
   }, [load, showToast]);
   const save = useCallback((p: BarberPatch) => run(() => saveBarber(p)), [run]);
   const start = useCallback(async () => { await run(() => saveBarber({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }), t("Saved as a draft")); }, [run]);
-  return { b, failed: failed && b === undefined, load, editor: b ? { b, save, reload: load, run, busy } : null, start, busy };
+  return { b, failed: failed && b === undefined, load, editor: b ? { b, save, reload: load, run, busy, say: showToast } : null, start, busy };
 }

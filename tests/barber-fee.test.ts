@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type Stripe from "stripe";
 import { BARBER_FEE_CENTS, createBarberFee } from "../lib/barber-fee";
 
-type S = { status: string; paid: boolean; attempt: string; session: string | null; missing: string[] };
+type S = { status: string; ready: boolean; paid: boolean; attempt: string; session: string | null; missing: string[] };
 function setup(state: S | null, sessionOver: object = {}) {
   let made = 0, session: Record<string, unknown> | null = null; const calls: { name: string; args: Record<string, unknown> }[] = [];
   const stripe = { checkout: { sessions: {
@@ -14,11 +14,11 @@ function setup(state: S | null, sessionOver: object = {}) {
     rpc: async (name, args) => { calls.push({ name, args }); if (name === "server_barber_fee" && state) { if (args.p_expired) { state.attempt += "x"; state.session = null; } else if (args.p_session) state.session = args.p_session as string; } return { data: name === "server_barber_fee" ? state && { ...state } : {}, error: null }; } });
   return { fee, calls, count: () => made, pay: async () => { const r = await fee.pay(new Request("https://x")); return { status: r.status, body: await r.json() as Record<string, unknown> }; } };
 }
-const fresh = (o: Partial<S> = {}): S => ({ status: "approved", paid: false, attempt: "a", session: null, missing: [], ...o });
+const fresh = (o: Partial<S> = {}): S => ({ status: "draft", ready: true, paid: false, attempt: "a", session: null, missing: [], ...o });
 
-test("the fee is $50 and only an approved barber can pay it", async () => {
+test("the fee is $50 and only a finished page can pay it", async () => {
   assert.equal(BARBER_FEE_CENTS, 5000);
-  for (const status of ["draft", "submitted", "changes", "live"]) { const s = setup(fresh({ status })); assert.equal((await s.pay()).status, 409); assert.equal(s.count(), 0); }
+  for (const status of ["draft", "live", "removed"]) { const s = setup(fresh({ status, ready: false })); assert.equal((await s.pay()).status, 409); assert.equal(s.count(), 0); }
   assert.equal((await setup(null).pay()).status, 409); assert.equal((await setup(fresh({ paid: true })).pay()).body.paid, true);
 });
 test("an open checkout is reused; a paid one is never opened again; an expired one is replaced", async () => {

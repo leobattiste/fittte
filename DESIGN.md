@@ -2,7 +2,7 @@
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Haitian Barbers (haitianbarbers.com, "HB" on the icon) is where people find a licensed Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers apply, we check their license, they pay $50 once and their page goes live; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+Haitian Barbers (haitianbarbers.com, "HB" on the icon) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, pay $50 once and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
 
 ---
 
@@ -179,15 +179,15 @@ Rules:
 | Page | Notes |
 |---|---|
 | Barbers (`/barbers`) | Search (city, name or shop), Near me, Filters (sort, open today, service, language, starting price), service choices to scroll, List or Map. A card shows the cover photo, name, rating, shop, next open time and lowest price. |
-| Barber (`/@username`) | Photo, name, shop, rating; next opening; Book, Message, Save, ···. Tabs Services (tap to pick, then "Pick a time"), Cuts, Reviews, About (shop, hours, languages, cancelling rule). |
-| Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the cancelling rule before the button. `?move=` moves an appointment, `?s=` repeats one. |
+| Barber (`/@username`) | Photo, name, shop, rating; next opening; Book, Message, Save, ···. Featured photos in a strip, then specialties. Tabs Services (tap to pick, then "Pick a time"), Cuts, Reviews, About (place, hours, languages, ways to pay, booking rules). Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. |
+| Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
-| Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (page, shop, services, hours, time off, photos, rules, payouts, pause), Earnings by month. |
-| Application (`/apply`) | Four steps that save as you go, a list of what's still missing, then Send. The $50 is asked for only after approval. |
+| Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |
+| Application (`/apply`) | Nine steps that save as you go: personal information, professional profile, where you work, portfolio, services, availability, booking preferences, payouts (optional), review and publish. A thin bar shows the step. The last step previews the page, lists what was entered, asks for both confirmations and takes the $50; the page is live right after. |
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
 | Messages, Notifications | Inbox / Requests. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit. |
 | Settings (`/profile`) | Profile, saved barbers, language, notifications, blocked people, help, legal, sign out, delete account. |
-| Admin (`/admin`) | English only. Applications, Barbers, Appointments, Reports, Accounts, Settings. |
+| Admin (`/admin`) | English only. Barbers (take down, put back, waive the fee), Drafts, Appointments, Reports, Accounts, Settings. |
 
 ---
 

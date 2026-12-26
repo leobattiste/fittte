@@ -2,7 +2,7 @@
 
 Three things move money. Amounts always come from the database, never from the page.
 
-**The $50 application fee** (`lib/barber-fee.ts`, `/api/barber/fee`). Paid once to the platform account, only after an admin approved the license. Stripe's event puts the page live. A refund or chargeback takes it down. An admin can waive it.
+**The $50 application fee** (`lib/barber-fee.ts`, `/api/barber/fee`). Paid once to the platform account, at the last step, once every part is filled in and both confirmations are on. Stripe's event puts the page live. Nobody reviews it. A refund or chargeback takes it down. An admin can waive it.
 
 **Deposits** (`lib/deposits.ts`, `/api/appointments/pay`). A direct charge on the barber's own Stripe account, so the money is theirs and Stripe's card fee (2.9% + 30¢) comes out of it. We take nothing. Each service has none, $10 or the full price.
 - A time with a deposit is `held` until it's paid. The hold runs out by itself and the time opens again.
@@ -10,7 +10,7 @@ Three things move money. Amounts always come from the database, never from the p
 - The client cancels before the barber's limit (2, 6, 12, 24 or 48 hours), or the barber cancels: refunded in full. Later, or a missed visit: the barber keeps it.
 - Refunds start from `/api/appointments/refund`; `/api/cron/daily` sends any that didn't go through.
 
-**The rest** is paid at the shop and never passes through here.
+**The rest** is paid in person and never passes through here.
 
 ## Barbers' accounts
 

@@ -1,14 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, removePhoto, removeService, removeTimeOff, saveService, STARTERS, type Category, type Hours, type Service } from "@/lib/barbers";
+import { useEffect, useId, useRef, useState } from "react";
+import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, orderPhotos, PAY_METHODS, PLACES, placeName, removePhoto, removeService, removeTimeOff, savePhoto, saveService, SPECIALTIES, specialtyName, STARTERS, type BarberLinks, type Category, type Hours, type PlaceType, type Service } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
-import { STATE_CODES, type Place } from "@/lib/geo";
+import type { Place } from "@/lib/geo";
 import { addDays, clockText, count, dateIn, DAY_KEYS, dayName, fullDay, lengthText, parts, t, timeOf, type Day } from "@/lib/i18n";
 import { RESERVED_USERNAMES } from "@/lib/profile-fields";
 import { useApp } from "@/lib/store";
 import type { Editor } from "@/lib/use-my-barber";
 import { TimeOffSheet } from "./barber-tools";
-import { Camera, Plus, X } from "./hi";
+import { Camera, ChevronLeft, ChevronRight, Plus, X } from "./hi";
 import { LocationInput } from "./location";
 import { Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 
@@ -18,19 +18,36 @@ import { Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 export function Save({ label, value, onSave, placeholder, type = "text", area, max = 120, hint, disabled, inputMode, clean = (v) => v }: { label: string; value: string; onSave: (v: string) => void | Promise<unknown>; placeholder?: string; type?: string; area?: boolean; max?: number; hint?: string; disabled?: boolean; inputMode?: "numeric" | "tel"; clean?: (v: string) => string }) {
   const [v, setV] = useState(value);
   useEffect(() => { setV(value); }, [value]);
-  const done = () => { if (v !== value) void onSave(v); };
-  const p = { value: v, disabled, placeholder, maxLength: max, onBlur: done, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(clean(e.target.value)) };
-  return <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{label}</span>{area ? <textarea rows={4} className="field-area" {...p} /> : <input type={type} inputMode={inputMode} className="field disabled:text-muted" onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} {...p} />}{hint && <span className="block px-4 pt-1.5 text-footnote text-muted">{hint}</span>}</label>;
+  const done = () => { if (v !== value) void onSave(v); }, id = useId();
+  const p = { value: v, "aria-describedby": hint ? id : undefined, disabled, placeholder, maxLength: max, onBlur: done, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(clean(e.target.value)) };
+  return <div><label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{label}</span>{area ? <textarea rows={4} className="field-area" {...p} /> : <input type={type} inputMode={inputMode} className="field disabled:text-muted" onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} {...p} />}</label>{hint && <p id={id} className="px-4 pt-1.5 text-footnote text-muted">{hint}</p>}</div>;
 }
 const box = "space-y-4 px-4 pt-5 lg:max-w-[680px]";
 
-export function AboutEditor({ e, legal }: { e: Editor; /** The application also asks for the legal name, birth date and phone. */ legal?: boolean }) {
+/** Only we see most of this. The account's email is shown so they know where bookings go. */
+export function PersonalEditor({ e }: { e: Editor }) {
+  const { me, updateProfile, showToast } = useApp(), { b, save } = e;
+  const [speaks, setSpeaks] = useState(me.languages); // shows right away, so two quick taps count as two
+  useEffect(() => { setSpeaks(me.languages); }, [me.languages.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={box}>
+      <Save label={t("Full name")} value={b.fullName ?? ""} max={80} placeholder="Jean Baptiste" onSave={(fullName) => save({ fullName })} />
+      <Save label={t("Date of birth")} type="date" value={b.birthdate ?? ""} onSave={(birthdate) => save({ birthdate })} />
+      <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Email address")}</span><input className="field text-muted" value={me.email} disabled readOnly /><span className="block px-4 pt-1.5 text-footnote text-muted">{t("Your account's email. Booking alerts go here.")}</span></label>
+      <Save label={t("Phone number")} type="tel" inputMode="tel" max={24} value={b.phone ?? ""} placeholder="(407) 555-0123" onSave={(phone) => save({ phone })} />
+      <div><p className="px-4 pb-2 text-subhead text-muted">{t("City you live in")}</p><LocationInput label={t("City you live in")} placeholder="Orlando" value={[b.homeCity, b.homeState].filter(Boolean).join(", ")} onError={showToast}
+        onPick={(p) => { if (!p.city) return showToast(t("Pick a city from the list")); void save({ homeCity: p.city, homeState: p.state, ...(b.city ? {} : { city: p.city, state: p.state, lat: p.lat, lng: p.lng }) }); }} /></div>
+      <Picks label={t("Languages you speak")} options={LANGUAGES.map((l) => [l, t(l)])} value={speaks} onChange={(languages) => { setSpeaks(languages); void (async () => { if (await updateProfile({ languages })) await e.reload(); })(); }} />
+    </div>
+  );
+}
+
+const SOCIAL: [keyof BarberLinks, string, string][] = [["instagram", "Instagram", "instagram.com/"], ["tiktok", "TikTok", "tiktok.com/@"], ["facebook", "Facebook", "facebook.com/"], ["website", "Website", ""]];
+export function ProfileEditor({ e }: { e: Editor }) {
   const { me, updateProfile, uploadPhoto, showToast } = useApp(), { b, save } = e;
   const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false);
   const set = async (p: Parameters<typeof updateProfile>[0]) => { if (await updateProfile(p)) await e.reload(); };
-  const locked = !["draft", "submitted", "changes"].includes(b.status);
-  const [speaks, setSpeaks] = useState(me.languages); // shows right away, so two quick taps count as two
-  useEffect(() => { setSpeaks(me.languages); }, [me.languages.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [known, setKnown] = useState(b.specialties); useEffect(() => { setKnown(b.specialties); }, [b.specialties.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={box}>
       <div className="flex items-center gap-4">
@@ -38,17 +55,13 @@ export function AboutEditor({ e, legal }: { e: Editor; /** The application also 
         <Button small variant="tinted" disabled={busy} onClick={() => file.current?.click()}><Camera className="h-5 w-5" />{me.avatarUrl ? t("Change photo") : t("Add a photo of you")}</Button>
         <input ref={file} type="file" accept="image/*" hidden onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) { setBusy(true); const url = await uploadPhoto(f); if (url) await set({ avatarUrl: url }); setBusy(false); } }} />
       </div>
-      <Save label={t("Name clients see")} value={me.name} max={60} placeholder="Wolf Cuts" onSave={(name) => (name.trim() ? set({ name }) : showToast(t("Add your name")))} />
+      <Save label={t("Professional name")} value={me.name} max={60} placeholder="Wolf Cuts" hint={t("The name clients see.")} onSave={(name) => (name.trim() ? set({ name }) : showToast(t("Add your name")))} />
       <Save label={t("Username")} value={me.username ?? ""} max={20} clean={(v) => v.toLowerCase().replace(/[^a-z0-9_]/g, "")} hint={t("Your booking link: haitianbarbers.com/@{name}", { name: me.username || t("username") })} onSave={(username) => (/^[a-z0-9_]{3,20}$/.test(username) && !RESERVED_USERNAMES.has(username) ? set({ username }) : showToast(t("Usernames are 3 to 20 letters, numbers or _")))} />
-      <Save label={t("About you")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
-      <Picks label={t("Languages you speak")} options={LANGUAGES.map((l) => [l, t(l)])} value={speaks} onChange={(languages) => { setSpeaks(languages); void set({ languages }); }} />
-      <Save label={t("Years cutting, optional")} type="text" inputMode="numeric" max={2} clean={(v) => v.replace(/\D/g, "")} value={b.years == null ? "" : String(b.years)} onSave={(v) => save({ years: v === "" ? "" : Math.min(Number(v), 70) })} />
-      <Save label={t("Instagram, optional")} value={me.links.instagram ?? ""} max={200} placeholder="instagram.com/you" onSave={(instagram) => set({ links: { ...me.links, instagram: instagram.trim().startsWith("@") ? `instagram.com/${instagram.trim().slice(1)}` : instagram } })} />
-      {legal && <>
-        <p className="px-4 pt-3 text-headline">{t("Only we see this")}</p>
-        <Save label={t("Full legal name, as on your license")} value={b.fullName ?? ""} max={80} disabled={locked} onSave={(fullName) => save({ fullName })} />
-        <Save label={t("Birth date")} type="date" value={b.birthdate ?? ""} disabled={locked} onSave={(birthdate) => save({ birthdate })} />
-        <Save label={t("Phone")} type="tel" inputMode="tel" max={24} value={b.phone ?? ""} placeholder="(407) 555-0123" onSave={(phone) => save({ phone })} /></>}
+      <Save label={t("Biography")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
+      <Save label={t("Years of experience")} inputMode="numeric" max={2} clean={(v) => v.replace(/\D/g, "")} value={b.years == null ? "" : String(b.years)} onSave={(v) => save({ years: v === "" ? "" : Math.min(Number(v), 70) })} />
+      <Picks label={t("Specialties, up to 6")} options={SPECIALTIES.map(([k]) => [k, specialtyName(k)])} value={known} onChange={(specialties) => { if (specialties.length > 6) return showToast(t("Pick up to 6")); setKnown(specialties); void save({ specialties }); }} />
+      <p className="px-4 pt-3 text-headline">{t("Social links, optional")}</p>
+      {SOCIAL.map(([k, name, host]) => <Save key={k} label={t(name)} value={me.links[k] ?? ""} max={200} placeholder={host ? `${host}you` : "yoursite.com"} onSave={(v) => { const x = v.trim(); return set({ links: { ...me.links, [k]: host && x && !x.includes(".com") ? host + x.replace(/^@/, "") : x } }); }} />)}
     </div>
   );
 }
@@ -57,32 +70,33 @@ function Picks({ label, options, value, onChange }: { label: string; options: [s
   return <div role="group" aria-label={label}><p className="px-4 pb-2 text-subhead text-muted">{label}</p><div className="flex flex-wrap gap-2">{options.map(([v, l]) => { const on = value.includes(v); return <button key={v} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== v) : [...value, v])} className={on ? "pick-on" : "pick"}>{l}</button>; })}</div></div>;
 }
 
-export function ShopEditor({ e }: { e: Editor }) {
+const MILES = [5, 10, 15, 20, 30, 50];
+export function PlaceEditor({ e }: { e: Editor }) {
   const { showToast } = useApp(), { b, save } = e;
-  const locked = !["draft", "submitted", "changes"].includes(b.status);
   /** The city gives a rough spot on the map; the street address, when it can be found, the exact one. */
-  const place = async (street: string, p?: Place) => {
+  const locate = async (street: string, p?: Place) => {
     const city = p?.city ?? b.city, state = p?.state ?? b.state;
     let at = p ? { lat: p.lat, lng: p.lng } : null;
     if (street && city) {
       const r = await fetch(`/api/geo?kind=address&q=${encodeURIComponent([street, city, state].filter(Boolean).join(", "))}`).then((x) => x.json()).catch(() => null) as { places?: Place[] } | null;
       const hit = r?.places?.find((x) => x.street && x.city?.toLowerCase() === city.toLowerCase()); if (hit) at = { lat: hit.lat, lng: hit.lng };
     }
-    await save({ address: street, ...(p ? { city: p.city, state: p.state } : {}), ...(p?.state && !b.licenseState && !locked ? { licenseState: p.state } : {}), ...(at ?? {}) });
+    await save({ address: street, ...(p ? { city: p.city, state: p.state } : {}), ...(at ?? {}) });
   };
+  const about: Record<PlaceType, string> = { shop: t("Clients come to your shop. Everyone can see the address."), studio: t("Clients come to you. They see your city, and the address once their appointment is confirmed."), mobile: t("You go to the client. They see your city and how far you travel.") };
+  const mobile = b.place === "mobile";
   return (
     <div className={box}>
-      <div role="group" aria-label={t("How you work")}><p className="px-4 pb-2 text-subhead text-muted">{t("How you work")}</p><div className="flex flex-wrap gap-2">{([["own", t("My own shop")], ["chair", t("I rent a chair")], ["employee", t("I work for a shop")]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={b.works === v} onClick={() => void save({ works: v })} className={b.works === v ? "pick-on" : "pick"}>{l}</button>)}</div></div>
-      <Save label={t("Shop name")} value={b.shopName ?? ""} max={80} onSave={(shopName) => save({ shopName })} />
-      <Save label={t("Street address")} value={b.address ?? ""} max={160} placeholder="1200 W Colonial Dr, Suite 4" onSave={(v) => place(v)} />
-      <div><p className="px-4 pb-2 text-subhead text-muted">{t("City")}</p><LocationInput label={t("City")} placeholder="Orlando" value={[b.city, b.state].filter(Boolean).join(", ")} onPick={(p) => { if (!p.city) return showToast(t("Pick a city from the list")); void place(b.address ?? "", p); }} onError={showToast} /></div>
-      <p className="px-4 text-footnote text-muted">{t("Clients come to you at a licensed shop. House calls aren't available yet.")}</p>
-      <p className="px-4 pt-3 text-headline">{t("Barber license")}</p>
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1"><Save label={t("License number")} value={b.licenseNumber ?? ""} max={30} disabled={locked} clean={(v) => v.toUpperCase()} onSave={(licenseNumber) => save({ licenseNumber })} /></div>
-        <label className="w-[130px]"><span className="block px-4 pb-2 text-subhead text-muted">{t("State")}</span><select value={b.licenseState ?? ""} disabled={locked} onChange={(x) => void save({ licenseState: x.target.value })} className="field"><option value="">–</option>{Object.values(STATE_CODES).sort().map((s) => <option key={s}>{s}</option>)}</select></label>
-      </div>
-      <p className="px-4 text-footnote text-muted">{locked ? t("To change your name, birth date or license, contact us so we can check it again.") : t("We check it with the state before your page goes live. Clients never see the number.")}</p>
+      <div><Segmented label={t("Location type")} value={b.place ?? ("" as PlaceType)} onChange={(place) => void save({ place, ...(place === "mobile" && !b.travelMiles ? { travelMiles: 10 } : {}) })} options={PLACES.map(([k]) => ({ value: k, label: placeName(k) }))} />
+        <p className="px-4 pt-2 text-footnote text-muted">{b.place ? about[b.place] : t("Choose one. You can change it any time.")}</p></div>
+      {b.place && <>
+        <Save label={b.place === "shop" ? t("Business name") : t("Business name, optional")} value={b.shopName ?? ""} max={80} onSave={(shopName) => save({ shopName })} />
+        {!mobile && <Save label={t("Street address")} value={b.address ?? ""} max={160} placeholder="1200 W Colonial Dr, Suite 4" onSave={(v) => locate(v)} />}
+        <div><p className="px-4 pb-2 text-subhead text-muted">{mobile ? t("City you start from") : t("City")}</p><LocationInput label={t("City")} placeholder="Orlando" value={[b.city, b.state].filter(Boolean).join(", ")} onPick={(p) => { if (!p.city) return showToast(t("Pick a city from the list")); void locate(mobile ? "" : b.address ?? "", p); }} onError={showToast} /></div>
+        {!mobile && <Save label={t("Additional directions, optional")} area max={300} value={b.directions} placeholder={t("Parking, which door, what floor")} hint={b.place === "studio" ? t("Shown with the address, once an appointment is confirmed.") : undefined} onSave={(directions) => save({ directions })} />}
+        {mobile && <div role="group" aria-label={t("How far you travel")}><p className="px-4 pb-2 text-subhead text-muted">{t("How far you travel")}</p><div className="flex flex-wrap gap-2">{MILES.map((n) => <button key={n} type="button" aria-pressed={b.travelMiles === n} onClick={() => void save({ travelMiles: n })} className={b.travelMiles === n ? "pick-on" : "pick"}>{t("{n} miles", { n })}</button>)}</div>
+          <p className="px-4 pt-3 text-footnote text-muted">{b.state === "FL" ? t("Florida lets licensed barbers shampoo, cut and style hair outside a shop. Other services may have to be done in a registered shop.") : t("Check your state's rules for cutting hair outside a shop.")}</p></div>}
+      </>}
     </div>
   );
 }
@@ -93,10 +107,10 @@ export function ServicesEditor({ e }: { e: Editor }) {
   return (
     <>
       <Group footer={b.services.length ? undefined : t("Add what you offer, with your price and how long it takes.")}>
-        {b.services.map((s) => <Row key={s.id} label={<span className={s.active ? "" : "text-muted"}>{s.name}</span>} sub={[lengthText(s.minutes), categoryName(s.category), s.depositCents ? t("{amount} deposit", { amount: dollars(s.depositCents) }) : null, s.active ? null : t("Hidden")].filter(Boolean).join(" · ")} detail={<span className="tabular-nums">{dollars(s.priceCents)}</span>} onClick={() => setEdit(s)} chevron />)}
+        {b.services.map((s) => <Row key={s.id} icon={s.photoUrl ? <img src={s.photoUrl} alt="" className="h-9 w-9 rounded-[10px] object-cover" /> : undefined} label={<span className={s.active ? "" : "text-muted"}>{s.name}</span>} sub={[lengthText(s.minutes), categoryName(s.category), s.depositCents ? t("{amount} deposit", { amount: dollars(s.depositCents) }) : null, s.active ? null : t("Hidden")].filter(Boolean).join(" · ")} detail={<span className="tabular-nums">{dollars(s.priceCents)}</span>} onClick={() => setEdit(s)} chevron />)}
         <Row icon={<Plus className="h-6 w-6" />} label={t("Add a service")} onClick={() => setEdit({ category: "haircuts", minutes: 45, active: true })} />
       </Group>
-      {left.length > 0 && b.services.length < 4 && <div className="px-4 pt-5"><p className="px-4 pb-2 text-subhead text-muted">{t("Quick add. Change the price after.")}</p><div className="flex flex-wrap gap-2">{left.map((s) => <button key={s.name} type="button" disabled={e.busy} onClick={() => void run(() => saveService({ ...s, name: t(s.name), description: "", depositCents: 0, active: true }))} className="pick">+ {t(s.name)} · {dollars(s.priceCents)}</button>)}</div></div>}
+      {left.length > 0 && b.services.length < 4 && <div className="px-4 pt-5"><p className="px-4 pb-2 text-subhead text-muted">{t("Quick add. Change the price after.")}</p><div className="flex flex-wrap gap-2">{left.map((s) => <button key={s.name} type="button" disabled={e.busy} onClick={() => void run(() => saveService({ ...s, name: t(s.name), description: "", active: true }))} className="pick">+ {t(s.name)} · {dollars(s.priceCents)}</button>)}</div></div>}
       {edit && <ServiceSheet s={edit} e={e} onClose={() => setEdit(null)} />}
     </>
   );
@@ -105,11 +119,12 @@ const LENGTHS = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120, 150, 
 function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClose: () => void }) {
   const { showToast } = useApp();
   const [name, setName] = useState(s.name ?? ""), [desc, setDesc] = useState(s.description ?? ""), [category, setCategory] = useState<Category>(s.category ?? "haircuts"), [price, setPrice] = useState(s.priceCents ? String(s.priceCents / 100) : ""), [minutes, setMinutes] = useState(s.minutes ?? 45), [active, setActive] = useState(s.active !== false);
-  const cents = Math.round(Number(price) * 100), first = !s.depositCents ? "none" : s.depositCents >= (s.priceCents ?? 0) ? "full" : "ten", [dep, setDep] = useState<"none" | "ten" | "full">(first);
+  const cents = Math.round(Number(price) * 100), first = !s.id ? e.b.deposit : !s.depositCents ? "none" : s.depositCents >= (s.priceCents ?? 0) ? "full" : "ten", [dep, setDep] = useState<"none" | "ten" | "full">(first);
+  const { uploadPhoto } = useApp(), file = useRef<HTMLInputElement>(null), [photo, setPhoto] = useState(s.photoUrl ?? null), [sending, setSending] = useState(false);
   const save = async () => {
     if (!name.trim()) return showToast(t("Give the service a name"));
     if (!(cents >= 500 && cents <= 100000)) return showToast(t("Prices are $5 to $1,000"));
-    if (await e.run(() => saveService({ id: s.id, name, description: desc, category, priceCents: cents, minutes, active, depositCents: dep === "none" ? 0 : dep === "full" ? cents : Math.min(1000, cents) }), t("Saved"))) onClose();
+    if (await e.run(() => saveService({ id: s.id, name, description: desc, category, priceCents: cents, minutes, active, photoUrl: photo ?? "", depositCents: dep === "none" ? 0 : dep === "full" ? cents : Math.min(1000, cents) }), t("Saved"))) onClose();
   };
   return (
     <Sheet open onClose={onClose} title={s.id ? t("Edit service") : t("Add a service")}>
@@ -122,9 +137,16 @@ function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClo
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Type")}</span><select value={category} onChange={(x) => setCategory(x.target.value as Category)} className="field">{CATEGORIES.map(([k]) => <option key={k} value={k}>{categoryName(k)}</option>)}</select></label>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Description, optional")}</span><textarea rows={2} value={desc} onChange={(x) => setDesc(x.target.value.slice(0, 300))} className="field-area" /></label>
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Deposit to book")}</p>
-          {e.b.payouts ? <Segmented label={t("Deposit to book")} value={dep} onChange={setDep} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} /> : <p className="px-4 text-subhead">{t("Set up payouts in Dashboard to take deposits. Until then, clients pay you at the shop.")}</p>}</div>
+          <Segmented label={t("Deposit to book")} value={dep} onChange={setDep} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} />
+          {dep !== "none" && !e.b.payouts && <p className="px-4 pt-2 text-footnote text-muted">{t("Starts once your payouts are set up. Until then, clients pay you in person.")}</p>}</div>
+        <div className="flex items-center gap-3">
+          {photo && <img src={photo} alt="" className="h-[72px] w-[72px] rounded-[18px] object-cover" />}
+          <Button small variant="tinted" disabled={sending} onClick={() => file.current?.click()}><Camera className="h-5 w-5" />{sending ? t("One moment…") : photo ? t("Change photo") : t("Add a photo, optional")}</Button>
+          {photo && <button type="button" onClick={() => setPhoto(null)} className="min-h-[44px] px-2 text-subhead text-muted">{t("Remove")}</button>}
+          <input ref={file} type="file" accept="image/*" hidden onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) { setSending(true); const url = await uploadPhoto(f); if (url) setPhoto(url); setSending(false); } }} />
+        </div>
         <div className="panel"><Row label={t("Show on your page")} right={<Switch label={t("Show on your page")} checked={active} onChange={setActive} />} /></div>
-        <Button className="w-full" disabled={e.busy} onClick={() => void save()}>{e.busy ? t("Saving…") : t("Save")}</Button>
+        <Button className="w-full" disabled={e.busy || sending} onClick={() => void save()}>{e.busy ? t("Saving…") : t("Save")}</Button>
         {s.id && <button type="button" disabled={e.busy} onClick={async () => { if (await e.run(() => removeService(s.id!), t("Removed"))) onClose(); }} className="min-h-[44px] w-full text-body text-danger">{t("Remove service")}</button>}
       </div>
     </Sheet>
@@ -156,26 +178,33 @@ export function HoursEditor({ e }: { e: Editor }) {
 }
 
 export function PhotosEditor({ e, min }: { e: Editor; min?: boolean }) {
-  const { uploadPhoto } = useApp(), { b, run, save } = e;
+  const { uploadPhoto } = useApp(), { b, run } = e;
   const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(0), [open, setOpen] = useState<string | null>(null);
   const add = async (files: FileList | null) => {
     const list = [...(files ?? [])].slice(0, 12); setBusy(list.length);
     for (const f of list) { const url = await uploadPhoto(f); if (url) await run(() => addPhoto(url)); setBusy((n) => n - 1); }
     setBusy(0);
   };
-  const chosen = b.photos.find((p) => p.id === open), cover = b.coverUrl ?? b.photos[0]?.url;
+  const at = b.photos.findIndex((p) => p.id === open), chosen = b.photos[at], featured = b.photos.filter((p) => p.featured).length;
+  /** Featured photos stay together at the front, so a photo only trades places inside its own group. */
+  const canSwap = (to: number) => Boolean(chosen && b.photos[to] && Boolean(b.photos[to].featured) === Boolean(chosen.featured));
+  const swap = (to: number) => { const ids = b.photos.map((p) => p.id); [ids[at], ids[to]] = [ids[to], ids[at]]; void run(() => orderPhotos(ids)); };
+  const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-chip disabled:text-faint";
   return (
     <div className="px-4 pt-5">
-      <p className="px-4 pb-3 text-subhead text-muted">{min && b.photos.length < 3 ? count(3 - b.photos.length, "Add {n} more photo. Only your own work.", "Add {n} more photos. Only your own work.") : t("Only your own work. Ask before you post someone's face.")}</p>
+      <p className="px-4 pb-3 text-subhead text-muted">{min && b.photos.length < 3 ? count(3 - b.photos.length, "Add {n} more photo. Only your own work.", "Add {n} more photos. Only your own work.") : t("Only your own work. Ask before you post someone's face.")} {b.photos.length > 0 && t("Tap a photo to describe it, feature it or change the order.")}</p>
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
         <button type="button" disabled={busy > 0} onClick={() => file.current?.click()} className="pressable grid aspect-[4/5] place-items-center rounded-[16px] bg-chip text-center text-subhead"><span className="flex flex-col items-center gap-1"><Plus className="h-6 w-6" />{busy ? t("{n} left", { n: busy }) : t("Add photos")}</span></button>
-        {b.photos.map((p) => <button key={p.id} type="button" onClick={() => setOpen(p.id)} aria-label={p.url === cover ? t("Cover photo") : t("Photo")} className="pressable relative aspect-[4/5] overflow-hidden rounded-[16px] bg-fill">
-          <img src={p.url} alt="" className="h-full w-full object-cover" />{p.url === cover && <span className="glass-clear absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-footnote">{t("Cover")}</span>}</button>)}
+        {b.photos.map((p, i) => <button key={p.id} type="button" onClick={() => setOpen(p.id)} aria-label={[i === 0 ? t("Cover photo") : p.featured ? t("Featured photo") : t("Photo"), p.caption].filter(Boolean).join(", ")} className="pressable relative aspect-[4/5] overflow-hidden rounded-[16px] bg-fill">
+          <img src={p.url} alt="" className="h-full w-full object-cover" />{(i === 0 || p.featured) && <span className="glass-clear absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-footnote">{i === 0 ? t("Cover") : t("Featured")}</span>}</button>)}
       </div>
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={(x) => { void add(x.target.files); x.target.value = ""; }} />
       <Sheet open={Boolean(chosen)} onClose={() => setOpen(null)} title={t("Photo")} detent="auto">{chosen && <div className="px-4">
-        <img src={chosen.url} alt="" className="mx-auto max-h-[46dvh] rounded-card" />
-        <div className="mt-4 flex gap-2"><Button variant="tinted" className="flex-1" disabled={chosen.url === cover || e.busy} onClick={async () => { await save({ coverUrl: chosen.url }); setOpen(null); }}>{chosen.url === cover ? t("This is your cover") : t("Use as cover")}</Button><Button variant="tinted" className="flex-1 !text-danger" disabled={e.busy} onClick={async () => { await run(async () => { await removePhoto(chosen.id); if (b.coverUrl === chosen.url) await save({ coverUrl: "" }); }, t("Removed")); setOpen(null); }}>{t("Remove")}</Button></div></div>}</Sheet>
+        <img src={chosen.url} alt="" className="mx-auto max-h-[38dvh] rounded-card" />
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" aria-label={t("Move earlier")} disabled={e.busy || !canSwap(at - 1)} onClick={() => swap(at - 1)} className={round}><ChevronLeft className="h-5 w-5" /></button><span className="text-subhead text-muted">{t("Photo {n} of {all}", { n: at + 1, all: b.photos.length })}</span><button type="button" aria-label={t("Move later")} disabled={e.busy || !canSwap(at + 1)} onClick={() => swap(at + 1)} className={round}><ChevronRight className="h-5 w-5" /></button></div>
+        <div className="mt-4"><Save key={chosen.id} label={t("Description, optional")} max={120} value={chosen.caption} placeholder={t("Low taper with a design")} onSave={(caption) => run(() => savePhoto(chosen.id, { caption }))} /></div>
+        <div className="panel mt-4"><Row label={t("Feature this photo")} sub={t("Shown first. Up to 6.")} right={<Switch label={t("Feature this photo")} checked={Boolean(chosen.featured)} onChange={(on) => { if (!on || featured < 6) void run(() => savePhoto(chosen.id, { featured: on })); else e.say(t("You can feature up to 6 photos")); }} />} /></div>
+        <button type="button" disabled={e.busy} onClick={async () => { await run(() => removePhoto(chosen.id), t("Removed")); setOpen(null); }} className="mt-2 min-h-[44px] w-full text-body text-danger">{t("Remove photo")}</button></div>}</Sheet>
     </div>
   );
 }
@@ -190,17 +219,47 @@ export function TimeOffEditor({ e }: { e: Editor }) {
   return <><Group footer={t("Nobody can book these times.")}>{b.timeOff.map((o) => <Row key={o.id} label={text(o.startsAt, o.endsAt)} sub={o.note || undefined} right={<button type="button" aria-label={t("Remove")} disabled={e.busy} onClick={() => void run(() => removeTimeOff(o.id), t("Removed"))} className="-mr-2 grid h-11 w-11 place-items-center text-muted"><X className="h-5 w-5" /></button>} />)}<Row icon={<Plus className="h-6 w-6" />} label={t("Block time")} onClick={() => setAdd(true)} /></Group>{add && <TimeOffSheet b={b} onClose={() => setAdd(false)} onDone={() => void e.reload()} />}</>;
 }
 
-export function RulesEditor({ e }: { e: Editor }) {
+/** A row with a list to choose from. */
+function Choose<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
+  const list = options.some(([n]) => n === value) ? options : [[value, String(value)] as [T, string], ...options];
+  return <Row label={label} right={<select aria-label={label} value={value} onChange={(x) => onPick((typeof value === "number" ? Number(x.target.value) : x.target.value) as T)} className="max-w-[58%] appearance-none bg-transparent text-right text-body text-muted outline-none" style={{ textAlignLast: "right" }}>{list.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>} />;
+}
+const hoursBefore = (n: number): [number, string] => [n, count(n, "{n} hour before", "{n} hours before")];
+const RULE_HOURS = [2, 6, 12, 24, 48];
+
+/** Days, hours and breaks, then how soon and how far ahead people can book. */
+export function AvailabilityEditor({ e }: { e: Editor }) {
   const { b, save } = e;
-  const choose = (label: string, v: number, options: [number, string][], on: (n: number) => void) => <Row label={label} right={<select aria-label={label} value={v} onChange={(x) => on(Number(x.target.value))} className="max-w-[55%] appearance-none bg-transparent text-right text-body text-muted outline-none" style={{ textAlignLast: "right" }}>{(options.some(([n]) => n === v) ? options : [[v, String(v)] as [number, string], ...options]).map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>} />;
-  const hours = (n: number) => count(n, "{n} hour before", "{n} hours before");
   return <>
-    <Group footer={b.instant ? t("Clients get the time right away.") : t("You accept or decline each request. The time is held while you decide.")}><Row label={t("Book instantly")} right={<Switch label={t("Book instantly")} checked={b.instant} onChange={(instant) => void save({ instant })} />} /></Group>
-    <Group footer={t("The gap gives you time to clean up between clients.")}>
-      {choose(t("Shortest notice"), b.noticeMin, [[0, t("None")], [30, lengthText(30)], [60, lengthText(60)], [120, lengthText(120)], [240, lengthText(240)], [720, lengthText(720)], [1440, t("1 day")], [2880, t("2 days")]], (noticeMin) => void save({ noticeMin }))}
-      {choose(t("How far ahead"), b.advanceDays, [[7, t("1 week")], [14, t("2 weeks")], [30, t("1 month")], [60, t("2 months")], [90, t("3 months")]], (advanceDays) => void save({ advanceDays }))}
-      {choose(t("Gap between clients"), b.bufferMin, [[0, t("None")], [5, lengthText(5)], [10, lengthText(10)], [15, lengthText(15)], [30, lengthText(30)]], (bufferMin) => void save({ bufferMin }))}
+    <HoursEditor e={e} />
+    <Group footer={t("The buffer gives you time to clean up, or to travel.")}>
+      <Choose label={t("Buffer between appointments")} value={b.bufferMin} options={[[0, t("None")], ...[5, 10, 15, 30, 45, 60].map((n): [number, string] => [n, lengthText(n)])]} onPick={(bufferMin) => void save({ bufferMin })} />
+      <Choose label={t("How far ahead")} value={b.advanceDays} options={[[7, t("1 week")], [14, t("2 weeks")], [30, t("1 month")], [60, t("2 months")], [90, t("3 months")]]} onPick={(advanceDays) => void save({ advanceDays })} />
     </Group>
-    <Group footer={t("Until then, clients cancel or move for free. Later, you keep the deposit.")}>{choose(t("Free cancelling until"), b.cancelHours, [2, 6, 12, 24, 48].map((n) => [n, hours(n)]), (cancelHours) => void save({ cancelHours }))}</Group>
+    <Group footer={b.sameDay ? undefined : t("The earliest anyone can book is tomorrow.")}>
+      <Row label={t("Same-day appointments")} right={<Switch label={t("Same-day appointments")} checked={b.sameDay} onChange={(sameDay) => void save({ sameDay })} />} />
+      <Choose label={t("Shortest notice")} value={b.noticeMin} options={[[0, t("None")], ...[30, 60, 120, 240, 720].map((n): [number, string] => [n, lengthText(n)]), [1440, t("1 day")], [2880, t("2 days")]]} onPick={(noticeMin) => void save({ noticeMin })} />
+    </Group>
+  </>;
+}
+
+/** How a booking is confirmed and paid, and the rules clients agree to. The database holds both sides to them. */
+export function BookingEditor({ e }: { e: Editor }) {
+  const { b, save } = e;
+  const [pays, setPays] = useState(b.payMethods); useEffect(() => { setPays(b.payMethods); }, [b.payMethods.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    <div className="px-4 pt-7 lg:max-w-[680px]"><p className="px-4 pb-2 text-subhead text-muted">{t("Confirmation")}</p>
+      <Segmented label={t("Confirmation")} value={b.instant ? "now" : "ask"} onChange={(v) => void save({ instant: v === "now" })} options={[{ value: "now", label: t("Instant") }, { value: "ask", label: t("I approve each one") }]} />
+      <p className="px-4 pt-2 text-footnote text-muted">{b.instant ? t("Clients get the time right away.") : t("You accept or decline each request. The time is held while you decide.")}</p></div>
+    <div className="px-4 pt-6 lg:max-w-[680px]"><Picks label={t("How clients can pay you in person")} options={PAY_METHODS.map(([k, n]) => [k, t(n)])} value={pays} onChange={(payMethods) => { setPays(payMethods); void save({ payMethods }); }} /></div>
+    <div className="px-4 pt-6 lg:max-w-[680px]"><p className="px-4 pb-2 text-subhead text-muted">{t("Deposit to book")}</p>
+      <Segmented label={t("Deposit to book")} value={b.deposit} onChange={(deposit) => void save({ deposit })} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} />
+      <p className="px-4 pt-2 text-footnote text-muted">{b.deposit === "none" ? t("Clients pay everything in person.") : b.payouts ? t("Paid online when they book, for every service. You can change it for one service in Services.") : t("Paid online when they book. Starts once your payouts are set up. Until then, clients pay you in person.")}</p></div>
+    <Group header={t("Your policies")} footer={t("Clients see these before they book, and we apply them for both of you.")}>
+      <Choose label={t("Free cancelling until")} value={b.cancelHours} options={RULE_HOURS.map(hoursBefore)} onPick={(cancelHours) => void save({ cancelHours })} />
+      <Choose label={t("Rescheduling until")} value={b.moveHours} options={RULE_HOURS.map(hoursBefore)} onPick={(moveHours) => void save({ moveHours })} />
+      <Choose label={t("Late clients: you wait")} value={b.lateMin} options={[5, 10, 15, 20, 30].map((n): [number, string] => [n, lengthText(n)])} onPick={(lateMin) => void save({ lateMin })} />
+      <Choose label={t("Missed visit")} value={b.noShow} options={[["keep", t("I keep the deposit")], ["refund", t("I give it back")]]} onPick={(noShow) => void save({ noShow })} />
+    </Group>
   </>;
 }

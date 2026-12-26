@@ -15,7 +15,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 /** Keeps only http(s) links, adding https:// when missing. */
 export function cleanLinks(l: SocialLinks): SocialLinks {
   const out: SocialLinks = {};
-  for (const k of ["instagram", "website"] as const) {
+  for (const k of ["instagram", "tiktok", "facebook", "website"] as const) {
     let v = (l[k] ?? "").trim();
     if (!v) continue;
     if (!/^https?:\/\//i.test(v)) v = "https://" + v;
