@@ -52,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const scrollRef = useRef<HTMLElement>(null);
   useEffect(() => { pageOpened(); scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
 
-  const tabs = tabsFor(me, unread, useWorks(me)), root = tabs.some((l) => l.href === path), bar = !noBar(path), chat = path.startsWith("/messages/");
+  const tabs = tabsFor(me, unread, useWorks(me)), root = path === "/home" || tabs.some((l) => l.href === path), bar = !noBar(path), chat = path.startsWith("/messages/");
   // Sign in / create account opens as a modal sheet anywhere in the app (also via requireAccount).
   const [auth, setAuth] = useState<null | "in" | "up">(null);
   useEffect(() => {
