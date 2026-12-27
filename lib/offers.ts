@@ -26,17 +26,17 @@ export function dealLine(d: Deal, services: Pick<Service, "id" | "name">[], toda
 /** The offers this person could get: one for new clients says nothing to someone who has been here. */
 export const dealsFor = (b: { deals?: Deal[]; firstVisit?: boolean }) => (b.deals ?? []).filter((d) => !d.firstVisit || b.firstVisit !== false);
 /** The offer that takes the most off these services on that day. Offers don't add up. */
-export function bestDeal(deals: Deal[] | undefined, services: Service[], day: string, isNew: boolean): { name: string; off: number } | null {
-  let best: { name: string; off: number } | null = null;
+export function bestDeal(deals: Deal[] | undefined, services: Service[], day: string, isNew: boolean): { id: string; name: string; off: number } | null {
+  let best: { id: string; name: string; off: number } | null = null;
   for (const d of deals ?? []) {
     if (day < d.startsOn || (d.endsOn && day > d.endsOn) || (d.firstVisit && !isNew)) continue;
     const base = services.filter((s) => !d.serviceIds.length || d.serviceIds.includes(s.id)).reduce((n, s) => n + s.priceCents, 0);
     const off = Math.min(base, d.kind === "percent" ? Math.round((base * d.value) / 100) : d.value);
-    if (off > 0 && off > (best?.off ?? 0)) best = { name: d.name, off };
+    if (off > 0 && off > (best?.off ?? 0)) best = { id: d.id, name: d.name, off };
   }
   return best;
 }
-export interface Quote { /** Before the offer. */ list: number; deal: { name: string; off: number } | null; price: number; gift: number; deposit: number; /** What's left to pay at the shop. */ rest: number }
+export interface Quote { /** Before the offer. */ list: number; deal: { id: string; name: string; off: number } | null; price: number; gift: number; deposit: number; /** What's left to pay at the shop. */ rest: number }
 /** What booking these would cost: the offer comes off first, then the gift card, and the gift card also covers the deposit. */
 export function quote(o: { services: Service[]; deals?: Deal[]; day: string | null; isNew: boolean; gift?: Pick<GiftCard, "balanceCents"> | null }): Quote {
   const sum = (f: (s: Service) => number) => o.services.reduce((n, s) => n + f(s), 0), list = sum((s) => s.priceCents), deal = o.day ? bestDeal(o.deals, o.services, o.day, o.isNew) : null, price = list - (deal?.off ?? 0);

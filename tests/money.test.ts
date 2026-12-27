@@ -18,14 +18,14 @@ const cut = { id: "a", name: "Cut", priceCents: 3500, depositCents: 1000, minute
 const deal = (p: Partial<Deal>): Deal => ({ id: "x", name: "D", kind: "percent", value: 10, serviceIds: [], startsOn: "2026-12-01", endsOn: null, firstVisit: false, ...p });
 test("the best offer wins, only inside its days, its services and for who it's for", () => {
   const l = [deal({ name: "ten" }), deal({ name: "new", kind: "amount", value: 1000, firstVisit: true }), deal({ name: "beard", kind: "amount", value: 9900, serviceIds: ["b"] })];
-  assert.deepEqual(bestDeal(l, [cut], "2026-12-30", true), { name: "new", off: 1000 }); assert.deepEqual(bestDeal(l, [cut], "2026-12-30", false), { name: "ten", off: 350 });
-  assert.deepEqual(bestDeal(l, [cut, beard], "2026-12-30", true), { name: "beard", off: 1525 }); assert.equal(bestDeal([deal({ endsOn: "2026-12-29" }), deal({ startsOn: "2027-01-01" })], [cut], "2026-12-30", true), null);
+  assert.deepEqual(bestDeal(l, [cut], "2026-12-30", true), { id: "x", name: "new", off: 1000 }); assert.deepEqual(bestDeal(l, [cut], "2026-12-30", false), { id: "x", name: "ten", off: 350 });
+  assert.deepEqual(bestDeal(l, [cut, beard], "2026-12-30", true), { id: "x", name: "beard", off: 1525 }); assert.equal(bestDeal([deal({ endsOn: "2026-12-29" }), deal({ startsOn: "2027-01-01" })], [cut], "2026-12-30", true), null);
   assert.equal(bestDeal([deal({})], [beard], "2026-12-30", true)!.off, 153);
 });
 test("an offer comes off first, a gift card covers the deposit, and tiny deposits aren't charged", () => {
   const day = "2026-12-30", q = (o: Partial<Parameters<typeof quote>[0]> = {}) => quote({ services: [cut], day, isNew: true, ...o });
   assert.deepEqual(q(), { list: 3500, deal: null, price: 3500, gift: 0, deposit: 1000, rest: 2500 });
-  assert.deepEqual(q({ deals: [deal({ kind: "amount", value: 3000 })], gift: { balanceCents: 300 } }), { list: 3500, deal: { name: "D", off: 3000 }, price: 500, gift: 300, deposit: 200, rest: 0 });
+  assert.deepEqual(q({ deals: [deal({ kind: "amount", value: 3000 })], gift: { balanceCents: 300 } }), { list: 3500, deal: { id: "x", name: "D", off: 3000 }, price: 500, gift: 300, deposit: 200, rest: 0 });
   assert.deepEqual(q({ gift: { balanceCents: 960 } }), { list: 3500, deal: null, price: 3500, gift: 960, deposit: 0, rest: 2540 }); assert.equal(q({ gift: { balanceCents: 9999 } }).rest, 0);
 });
 

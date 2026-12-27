@@ -276,7 +276,7 @@ export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barbe
 /** Nine steps, in order. The last one shows everything, starts the plan and publishes. */
 export const APPLY_STEPS: { key: "personal" | "profile" | "place" | "photos" | "services" | "hours" | "booking" | "payouts" | "publish"; title: string; about: string; needs: string[] }[] = [
   { key: "personal", title: "Personal information", about: "Clients never see your full name, birth date or phone.", needs: ["full_name", "birthdate", "phone", "home", "languages"] },
-  { key: "profile", title: "Professional profile", about: "This is what clients see first.", needs: ["avatar", "username", "bio", "years", "specialties"] },
+  { key: "profile", title: "Professional profile", about: "This is what clients see first.", needs: ["avatar", "username"] },
   { key: "place", title: "Where you work", about: "Clients find you by city and distance.", needs: ["place", "shop_name", "address", "city", "travel"] },
   { key: "photos", title: "Portfolio", about: "Your cuts sell you better than words.", needs: ["photos"] },
   { key: "services", title: "Services", about: "What you offer, your price and how long it takes.", needs: ["services"] },
