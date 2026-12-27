@@ -26,7 +26,7 @@ export function cleanDomain(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const d = v.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/?#:].*$/, "").replace(/\.$/, "").replace(/^www\./, "");
   if (d.length > 200 || !/^(?!-)([a-z0-9-]{1,63}(?<!-)\.)+[a-z][a-z0-9-]{1,62}$/.test(d) || /(^|\.)-/.test(d)) return null;
-  const ours = [HOST.replace(/^www\./, ""), "fittte.com", "frechcut.com", "vercel.app", "vercel.com", "supabase.co"];
+  const ours = [HOST.replace(/^www\./, ""), "fittte.com", "haircutte.com", "frechcut.com", "vercel.app", "vercel.com", "supabase.co"];
   return ours.some((o) => d === o || d.endsWith(`.${o}`)) || /\.(local|localhost|test|internal|example|invalid)$/.test(d) ? null : d;
 }
 const first = (v: unknown): string | null => { const l = v as { rank?: number; value?: string | string[] }[] | undefined, x = l?.[0]?.value; return (Array.isArray(x) ? x[0] : x) ?? null; };

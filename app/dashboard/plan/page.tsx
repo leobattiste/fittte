@@ -11,7 +11,7 @@ import { useApp } from "@/lib/store";
 import { useMyBarber } from "@/lib/use-my-barber";
 
 type Receipt = { id: string; at: string; cents: number; url: string | null };
-/** A barber's plan: what they pay, when, and every way to change it, without leaving Frechcut. */
+/** A barber's plan: what they pay, when, and every way to change it, without leaving Haircutte. */
 export default function PlanPage() {
   const { showToast } = useApp(), { b, failed, load } = useMyBarber();
   const [busy, setBusy] = useState(false), [pick, setPick] = useState<Every>("month"), [ask, setAsk] = useState<null | "switch" | "cancel">(null);

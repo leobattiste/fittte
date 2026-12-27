@@ -118,7 +118,7 @@ function Data() {
   const { showToast } = useApp(), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false);
   const save = async () => {
     setBusy(true);
-    try { const url = URL.createObjectURL(new Blob([JSON.stringify(await myData(), null, 2)], { type: "application/json" })); Object.assign(document.createElement("a"), { href: url, download: "frechcut-my-data.json" }).click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+    try { const url = URL.createObjectURL(new Blob([JSON.stringify(await myData(), null, 2)], { type: "application/json" })); Object.assign(document.createElement("a"), { href: url, download: "haircutte-my-data.json" }).click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
     catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
   };
   return <>

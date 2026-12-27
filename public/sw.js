@@ -4,7 +4,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (e) => {
   let m = {}; try { m = e.data.json(); } catch { /* shown as a plain alert below */ }
-  e.waitUntil(self.registration.showNotification(m.title || "Frechcut", { body: m.body || "", icon: "/icon192.png", badge: "/icon192.png", tag: m.id, data: m,
+  e.waitUntil(self.registration.showNotification(m.title || "Haircutte", { body: m.body || "", icon: "/icon192.png", badge: "/icon192.png", tag: m.id, data: m,
     actions: m.note ? [{ action: "accept", title: m.accept }, { action: "decline", title: m.decline }] : [] }));
 });
 

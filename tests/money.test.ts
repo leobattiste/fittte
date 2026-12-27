@@ -106,7 +106,7 @@ test("the email carries the code and link, and nothing typed by the buyer runs a
 /* ───────── A barber's own address ───────── */
 test("only addresses someone can own", () => {
   assert.equal(cleanDomain(" https://www.KayCuts.com/book?x=1 "), "kaycuts.com"); assert.equal(cleanDomain("book.kay.co.uk"), "book.kay.co.uk");
-  for (const x of ["kay", "fittte.com", "a.fittte.com", "x.vercel.app", "frechcut.com", "-a.com", "a-.com", "a..com", "1.2.3.4", "localhost", "a b.com", "kay.com@evil", "x.test", 5, null, ""]) assert.equal(cleanDomain(x), x === "kay.com@evil" ? null : null, String(x));
+  for (const x of ["kay", "fittte.com", "a.fittte.com", "x.vercel.app", "haircutte.com", "frechcut.com", "-a.com", "a-.com", "a..com", "1.2.3.4", "localhost", "a b.com", "kay.com@evil", "x.test", 5, null, ""]) assert.equal(cleanDomain(x), x === "kay.com@evil" ? null : null, String(x));
 });
 function domainSetup(o: { on?: boolean; domain?: string | null; verified?: boolean; bad?: boolean; add?: number } = {}) {
   let domain = o.domain ?? null, live = false; const calls: string[] = [];

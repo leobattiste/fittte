@@ -1,0 +1,3 @@
+-- Haircutte, and the newer pages, can't be taken as usernames.
+alter table public.profiles drop constraint if exists profiles_username_not_reserved;
+alter table public.profiles add constraint profiles_username_not_reserved check (username is null or username <> all (array['admin','api','bookings','categories','dashboard','explore','feed','help','legal','messages','notifications','p','partners','posts','profile','reset-password','sentry-tunnel','service','sign-in','students','u','welcome','settings','about','s','search','barbers','appointments','apply','book','pay','for-barbers','pricing','support','haitianbarbers','barber','site','sites','studio','app','plan','plans','koupe','frechcut','haircutte','fonts','monitoring','gift','gifts','offers'])) not valid;

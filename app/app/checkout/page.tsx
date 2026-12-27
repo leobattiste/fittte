@@ -32,7 +32,7 @@ export default function AppCheckout() {
     if (given?.token && given.card) { try { setForm(await cards<CheckoutSession>("add", undefined, send)); } catch (e) { setError((e as Error).message); } }
     else if (given?.token && UUID.test(given.gift ?? "")) setTo({ kind: "gift", id: given.gift!, cents });
     else if (given?.token && given.appointment) setTo({ kind: "deposit", id: given.appointment, cents });
-    else setError(t("Open this from the Frechcut app."));
+    else setError(t("Open this from the Haircutte app."));
   }, [send]);
   useEffect(() => { void load(); }, [load]);
 

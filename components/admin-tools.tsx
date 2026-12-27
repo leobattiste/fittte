@@ -146,7 +146,7 @@ function WalletSetup() {
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { showToast((e as Error).message); } finally { setBusy(false); } };
   const ask = () => run(async () => {
     const r = await post<{ file: string }>("/api/admin/wallet", { action: "request" }), a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([r.file], { type: "application/octet-stream" })); a.download = "frechcut.certSigningRequest"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); await load();
+    a.href = URL.createObjectURL(new Blob([r.file], { type: "application/octet-stream" })); a.download = "haircutte.certSigningRequest"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); await load();
   });
   const add = (f: File) => run(async () => { const bytes = new Uint8Array(await f.arrayBuffer()); if (bytes.length > 14000) throw new Error("That file isn't a certificate. Choose pass.cer, the file Apple gave you."); setW(await post<WalletState>("/api/admin/wallet", { action: "certificate", file: btoa(String.fromCharCode(...bytes)) })); showToast("Wallet is on"); });
   if (!w) return null;
@@ -154,7 +154,7 @@ function WalletSetup() {
     <section className="px-4 pb-6 pt-10">
       <h2 className="px-4 text-headline">Apple Wallet</h2>
       <p className="px-4 pt-1 text-subhead text-muted">{w.state === "ready" ? `On. Renew it before ${new Date(w.expires!).toLocaleDateString()} with the same steps.` : w.expired ? "The certificate has expired. Do the steps again." : "Off. Three steps turn on Add to Apple Wallet for clients."}</p>
-      <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>Download the request file below.</li><li>In <a className="underline underline-offset-4" href="https://developer.apple.com/account/resources/identifiers/list/passTypeId" target="_blank" rel="noopener noreferrer">Apple’s developer site</a>, make a Pass Type ID named pass.com.frechcut.appointment, choose Create Certificate and upload the file.</li><li>Download pass.cer from Apple and add it here.</li></ol>
+      <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>Download the request file below.</li><li>In <a className="underline underline-offset-4" href="https://developer.apple.com/account/resources/identifiers/list/passTypeId" target="_blank" rel="noopener noreferrer">Apple’s developer site</a>, make a Pass Type ID named pass.com.haircutte.appointment, choose Create Certificate and upload the file.</li><li>Download pass.cer from Apple and add it here.</li></ol>
       <div className="flex flex-wrap gap-2 pt-4"><Button small variant="tinted" disabled={busy} onClick={() => { if (!w.asked && w.state !== "asked" || window.confirm("Make a new request file? The last one stops working.")) void ask(); }}>Download request file</Button><Button small disabled={busy || (w.state !== "asked" && !w.asked)} onClick={() => file.current?.click()}>Add certificate</Button></div>
       <input ref={file} type="file" accept=".cer,.pem,.crt,application/x-x509-ca-cert,application/pkix-cert" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f); }} />
     </section>

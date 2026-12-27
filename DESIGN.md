@@ -1,8 +1,8 @@
-# Frechcut design guide
+# Haircutte design guide
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Frechcut (written "frechcut" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+Haircutte (written "haircutte" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
 
 ---
 
@@ -44,7 +44,7 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 
 ### Type
 
-The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Rubik Spray Paint, "frechcut", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
+The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Rochester, a handwritten face, "Haircutte", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
 
 | Class | Size / line | Use |
 |---|---|---|
@@ -141,7 +141,7 @@ The filter, then each review with Report at its end. Reports go to Admin, where 
 Deposits and gift cards use the same sheet: saved cards as rows with a check, "Another card, Apple Pay or Google Pay" as the last row, one solid Pay button with the amount. Without saved cards, Stripe's form opens right away. Problems show in a `note-warn` above the button. The iPhone app shows the same thing from `/app/checkout`.
 
 ### Gift cards (`components/gift-cards.tsx`)
-`GiftFace` is the one ink-colored card: the barber, what's left in 40px, "Gift card". Codes are written ABCD-EFGH-JKLM with a square to scan, always dark on white. A gift card is always for one barber, never for Frechcut as a whole. The code sits after the "#" in links, so no server sees it.
+`GiftFace` is the one ink-colored card: the barber, what's left in 40px, "Gift card". Codes are written ABCD-EFGH-JKLM with a square to scan, always dark on white. A gift card is always for one barber, never for Haircutte as a whole. The code sits after the "#" in links, so no server sees it.
 
 ### Offers
 Rows under "Offers": the name, who and until when, "10% off" at the end. On the booking page the offer has its own line between Price and Total, in green. Never a banner, a countdown or a crossed-out price. Someone who has been there doesn't see offers for new clients.

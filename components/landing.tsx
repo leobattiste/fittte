@@ -40,7 +40,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-paper focus:p-3">{t("Skip to content")}</a>
       <header className="sticky top-0 z-40 pt-[var(--safe-top)]"><div className="header-fade" aria-hidden />
         <div className={`${wrap} relative flex min-h-[72px] items-center justify-between gap-3`}>
-          <Logo spray />
+          <Logo write />
           <nav aria-label={t("Main")} className="flex items-center gap-5">
             <Link href={isBarber(me) ? "/dashboard" : "#for-barbers"} className="hidden min-h-[44px] items-center text-body sm:flex">{isBarber(me) ? t("Dashboard") : t("For barbers")}</Link>
             <Link href={signedIn ? "/home" : "/sign-in"} className="glass pressable inline-flex h-11 items-center whitespace-nowrap rounded-full px-5 text-body">{signedIn ? t("Open") : t("Sign in")}</Link>

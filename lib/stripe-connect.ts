@@ -76,7 +76,7 @@ export function prefillIndividual(p: Personal | null | undefined, email?: string
   return out;
 }
 
-const SERVICE_DESCRIPTION = "Haircuts and barber services, booked online through Frechcut";
+const SERVICE_DESCRIPTION = "Haircuts and barber services, booked online through Haircutte";
 const missingResource = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "resource_missing");
 const sumUsd = (items: { amount: number; currency: string }[]) => items.filter((item) => item.currency === "usd").reduce((sum, item) => sum + item.amount, 0);
 const availableBank = (account: Stripe.Account) => account.external_accounts?.data.find((item): item is Stripe.BankAccount =>
@@ -238,8 +238,8 @@ export function createConnectService(deps: Dependencies) {
         configuration: {
           merchant: {
             mcc: "7230", capabilities: { card_payments: { requested: true } },
-            // Prefilled so onboarding doesn't ask for them: clients see Frechcut on statements and contact our support.
-            statement_descriptor: { descriptor: "FRECHCUT", prefix: "FRECHCUT" },
+            // Prefilled so onboarding doesn't ask for them: clients see Haircutte on statements and contact our support.
+            statement_descriptor: { descriptor: "HAIRCUTTE", prefix: "HAIRCUTTE" },
             support: { email: SUPPORT_EMAIL, phone: SUPPORT_PHONE, url: new URL(`/@${encodeURIComponent(ctx.user.id)}`, deps.origin(req)).href },
           },
           customer: {},

@@ -22,7 +22,7 @@ function Enter() {
       <img src={WELCOME_PHOTO} alt="" className="absolute inset-0 h-full w-full object-cover object-[38%_0%] lg:object-[50%_22%]" />
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.05)_30%,rgba(0,0,0,.55)_58%,rgba(0,0,0,.94)_86%)]" />
       <div className="relative mx-auto w-full max-w-[430px] px-6 pb-[calc(16px+var(--safe-bottom))]">
-        <h1 aria-label={NAME} className="text-center text-[60px] leading-none" style={{ fontFamily: "'Rubik Spray Paint', system-ui" }}>{NAME.toLowerCase()}</h1>
+        <h1 aria-label={NAME} className="text-center text-[76px] leading-none" style={{ fontFamily: "Rochester, cursive" }}>{NAME}</h1>
         <p className="mt-3 text-center text-title3">{t("Find and book your barber.")}</p>
         <div className="mt-8 grid gap-2.5">
           <button type="button" onClick={() => open("up")} className="pressable min-h-[50px] rounded-full bg-white text-body font-semibold text-black">{t("Create an account")}</button>

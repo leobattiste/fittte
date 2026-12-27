@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * (booking, for one) opens on our own address, where people are signed in.
  */
 const OURS = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.fittte.com").replace(/\/$/, "");
-const own = (host: string) => host === new URL(OURS).host || /(^|\.)(fittte\.com|frechcut\.com|vercel\.app)$|^(localhost|127\.0\.0\.1)$/.test(host.replace(/:\d+$/, ""));
+const own = (host: string) => host === new URL(OURS).host || /(^|\.)(fittte\.com|haircutte\.com|frechcut\.com|vercel\.app)$|^(localhost|127\.0\.0\.1)$/.test(host.replace(/:\d+$/, ""));
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").toLowerCase();
   if (own(host)) return NextResponse.next();

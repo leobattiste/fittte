@@ -301,7 +301,7 @@ export const calendarFile = (a: Appointment, site: string) => calendarOf([a], si
 /** Several appointments as one calendar, for a calendar that follows the feed. */
 export function calendarOf(list: Appointment[], site: string, name?: string) {
   const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, ""), esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Frechcut//EN", ...(name ? [`X-WR-CALNAME:${esc(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"] : []),
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Haircutte//EN", ...(name ? [`X-WR-CALNAME:${esc(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"] : []),
     ...list.flatMap((a) => ["BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
       `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
 }

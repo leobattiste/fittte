@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><link rel="preload" href="/fonts/spray-paint.woff2" as="font" type="font/woff2" crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
+      <head><link rel="preload" href="/fonts/rochester.woff2" as="font" type="font/woff2" crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
         <AppProvider>
           <Words><Shell>{children}</Shell></Words>

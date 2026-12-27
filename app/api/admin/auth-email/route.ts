@@ -5,7 +5,7 @@ import { json } from "@/lib/server";
 /*
  * Applies supabase/auth-email-config.json (sign-in and security email subjects and bodies) to Supabase Auth,
  * turns on Sign in with Apple for the iPhone app and the website (auth-apple-config.json: their two IDs, no secret),
- * sets the sender name to "Frechcut", and the sender address to AUTH_EMAIL_FROM when that's set (a verified Resend domain).
+ * sets the sender name to "Haircutte", and the sender address to AUTH_EMAIL_FROM when that's set (a verified Resend domain).
  * Uses SUPABASE_ACCESS_TOKEN from the deployment; never returns it or SMTP credentials.
  * Production: only answers on the protected *.vercel.app deployment URL (Vercel Authentication), not the public domain.
  */
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const endpoint = `https://api.supabase.com/v1/projects/${PROJECT}/config/auth`;
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const from = process.env.AUTH_EMAIL_FROM?.trim();
-  const payload: Record<string, unknown> = { ...authEmail, ...apple, smtp_sender_name: "Frechcut", ...(from ? { smtp_admin_email: from } : {}) };
+  const payload: Record<string, unknown> = { ...authEmail, ...apple, smtp_sender_name: "Haircutte", ...(from ? { smtp_admin_email: from } : {}) };
 
   const patch = await fetch(endpoint, { method: "PATCH", headers, body: JSON.stringify(payload) });
   if (!patch.ok) return json({ error: `Supabase rejected the update (${patch.status}).` }, 502);
