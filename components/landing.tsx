@@ -43,7 +43,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
           <Logo spray />
           <nav aria-label={t("Main")} className="flex items-center gap-5">
             <Link href={isBarber(me) ? "/dashboard" : "#for-barbers"} className="hidden min-h-[44px] items-center text-body sm:flex">{isBarber(me) ? t("Dashboard") : t("For barbers")}</Link>
-            <Link href={signedIn ? "/barbers" : "/sign-in"} className="glass pressable inline-flex h-11 items-center whitespace-nowrap rounded-full px-5 text-body">{signedIn ? t("Open") : t("Sign in")}</Link>
+            <Link href={signedIn ? "/home" : "/sign-in"} className="glass pressable inline-flex h-11 items-center whitespace-nowrap rounded-full px-5 text-body">{signedIn ? t("Open") : t("Sign in")}</Link>
           </nav>
         </div>
       </header>

@@ -62,7 +62,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
 
   const switchTo = (m: "up" | "in") => { setMode(m); setError(null); setPassword(""); };
 
-  /** New accounts go to profile setup; existing ones to Barbers unless their profile is incomplete. */
+  /** New accounts go to profile setup; existing ones to their home page (a barber's Dashboard, or Barbers) unless their profile is incomplete. */
   const routeAfter = async (userId: string | undefined, isNew: boolean) => {
     const target = safePath(next);
     if (isNew) return router.replace(setupPath(target));
@@ -72,7 +72,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
       const { data } = await sb.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
       if (!data?.username || !data.display_name) return router.replace("/profile/account?setup=1");
     }
-    router.replace("/barbers");
+    router.replace("/home");
   };
 
   const submit = async () => {

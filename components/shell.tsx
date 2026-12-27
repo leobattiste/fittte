@@ -12,11 +12,11 @@ import type { Me } from "@/lib/types";
 import { SignInModalBody } from "./sign-in-form";
 import { Sheet, Toast } from "./ui";
 
-/** The five places, the same as the iPhone app. A barber's Dashboard takes the place of Appointments. */
+/** The five places, the same as the iPhone app. A barber's Dashboard is in the middle; it's their home page (app/home). */
 const tabsFor = (me: Me, unread: number, works: boolean): { href: string; label: string; Icon: IconType; n?: number }[] => [
   { href: "/barbers", label: t("Barbers"), Icon: UsersThree },
-  works ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
-  { href: "/messages", label: t("Messages"), Icon: Chats, n: unread },
+  works ? { href: "/messages", label: t("Messages"), Icon: Chats, n: unread } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
+  works ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/messages", label: t("Messages"), Icon: Chats, n: unread },
   { href: "/notifications", label: t("Notifications"), Icon: Bell, n: me.unreadNotifications },
   { href: "/profile", label: t("Profile"), Icon: UserCircle },
 ];

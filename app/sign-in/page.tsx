@@ -14,7 +14,7 @@ function Enter() {
   const params = useSearchParams(), router = useRouter(), { ready, signedIn } = useApp(), form = params.has("next") || params.has("mode");
   // Someone already signed in has nothing to do here. Signing in or up from this page goes on from the form itself.
   const looked = useRef(false);
-  useEffect(() => { if (!ready || looked.current) return; looked.current = true; if (!form && signedIn) router.replace("/barbers"); }, [form, ready, signedIn, router]);
+  useEffect(() => { if (!ready || looked.current) return; looked.current = true; if (!form && signedIn) router.replace("/home"); }, [form, ready, signedIn, router]);
   if (form) return <SignInPageBody />;
   const open = (mode: "in" | "up") => window.dispatchEvent(new CustomEvent("open-auth", { detail: mode }));
   return (
