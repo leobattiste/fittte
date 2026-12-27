@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ShareSheet } from "@/components/share-sheet";
 import { SiteView } from "@/components/site-view";
+import { OwnAddress } from "@/components/own-address";
 import { Swatches } from "@/components/swatches";
 import { Button, Empty, Group, linkButton, LoadError, Row, Segmented, Skeleton, Switch } from "@/components/ui";
 import { getBarber, SITE_LAYOUTS, SITE_SECTIONS, type BarberDetail, type BarberSite } from "@/lib/barbers";
@@ -27,6 +28,7 @@ export default function Website() {
       <div>
         <Group className="!pt-0"><Row label={t("Your website")} sub={said} right={<Switch label={t("Your website")} checked={site.on} disabled={!me.username} onChange={(on) => change({ on })} />} />
           {me.username ? <Row label={url.replace(/^https:\/\/(www\.)?/, "")} onClick={up ? () => setSharing(true) : undefined} detail={up ? t("Share") : undefined} /> : <Row label={t("Add a username")} href="/profile?edit=1" />}</Group>
+        <OwnAddress on={site.on && live} />
         <div className="space-y-5 px-4 pt-6">
           <div><p className="px-4 pb-2 text-subhead text-muted">{t("Style")}</p><Segmented label={t("Style")} value={site.layout} onChange={(layout) => change({ layout })} options={SITE_LAYOUTS.map(([value, label]) => ({ value, label: t(label) }))} /></div>
           <div><p className="px-4 pb-2 text-subhead text-muted">{t("Background")}</p><Segmented label={t("Background")} value={site.dark ? "dark" : "light"} onChange={(v) => change({ dark: v === "dark" })} options={[{ value: "light", label: t("Light") }, { value: "dark", label: t("Dark") }]} /></div>

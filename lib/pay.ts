@@ -14,7 +14,24 @@ export async function post<T>(path: string, body: unknown = {}): Promise<T> {
   if (!res.ok) throw new Error(t(out.error ?? "Something went wrong. Try again."));
   return out;
 }
-export const depositCheckout = (id: string) => post<CheckoutSession>("/api/appointments/pay", { id });
+/** What's being paid for: a deposit that's held for them, or a gift card they just filled in. */
+export interface PayFor { kind: "deposit" | "gift"; id: string; cents: number }
+export interface SavedCard { id: string; brand: string; last4: string; month: number; year: number; /** The one that's picked at first. */ first: boolean }
+export type Send = <T>(path: string, body: unknown) => Promise<T>;
+type Answer = Partial<CheckoutSession> & { paid?: boolean; confirm?: CheckoutSession & { intent: string } };
+/** With nothing extra it opens Stripe's form; with a saved card it pays; with an intent it checks a payment the bank just confirmed. */
+export const startPayment = (send: Send, p: PayFor, how: { card?: string; attempt?: string; intent?: string } = {}) => send<Answer>(p.kind === "gift" ? "/api/gifts" : "/api/appointments/pay", { id: p.id, ...(p.kind === "gift" ? { action: "pay" } : {}), ...how });
+export const cards = <T = { cards: SavedCard[] }>(action: "list" | "add" | "added" | "remove" | "first", card?: string, send: Send = post) => send<T>("/api/cards", { action, ...(card ? { card } : {}) });
+const BRANDS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", american_express: "American Express", discover: "Discover", diners: "Diners Club", diners_club: "Diners Club", jcb: "JCB", unionpay: "UnionPay", union_pay: "UnionPay" };
+export const cardName = (c: SavedCard) => `${BRANDS[c.brand] ?? t("Card")} ${c.last4}`;
+export const cardEnds = (c: SavedCard) => `${String(c.month).padStart(2, "0")}/${String(c.year).slice(-2)}`;
+export const cardOver = (c: SavedCard, now = new Date()) => c.year * 12 + c.month < now.getFullYear() * 12 + now.getMonth() + 1;
+/** Fills in a gift card, so it can be paid for. */
+export const startGift = (g: { barber: string; cents: number; name: string; email: string; message: string }) => post<{ id: string }>("/api/gifts", { action: "start", ...g });
+export const refundGift = (id: string) => post("/api/gifts", { action: "refund", id });
+/** A barber's own address for their website. */
+export interface DomainState { /** False until it's set up on our side. */ on: boolean; username: string | null; domain: string | null; live: boolean; lines: { type: string; name: string; value: string }[] }
+export const ownDomain = (action: "check" | "add" | "remove", domain?: string) => post<DomainState>("/api/barber/domain", { action, domain });
 /** Starts the refund now. If this fails, the daily job sends it. */
 export const sendRefund = (id: string) => post("/api/appointments/refund", { id }).catch(() => {});
 export type PlanStart = Partial<CheckoutSession> & { session?: string; done?: boolean };

@@ -3,7 +3,7 @@ import { X509Certificate, createPrivateKey, generateKeyPairSync } from "node:cry
 import { connect } from "node:http2";
 import forge from "node-forge";
 import { PKPass } from "passkit-generator";
-import { camel, offerName, type Appointment } from "./barbers";
+import { inPerson, camel, offerName, type Appointment } from "./barbers";
 import { dollars } from "./format";
 import { exactWhen, isLang, lang, setLang, t, type Lang } from "./i18n";
 import { keepKey, lasting, readKey, type Kept } from "./sealed";
@@ -75,7 +75,7 @@ export async function buildPass(a: WalletAppointment, given?: Kept): Promise<Buf
   try { return draw(a, k, l); } finally { setLang(before); }
 }
 function draw(a: WalletAppointment, k: Kept, l: Lang): Buffer {
-  const what = a.services.map((s) => offerName(s.name)).join(", "), over = ["cancelled", "declined", "no_show"].includes(a.status), left = a.priceCents - (a.deposit === "paid" ? a.depositCents : 0);
+  const what = a.services.map((s) => offerName(s.name)).join(", "), over = ["cancelled", "declined", "no_show"].includes(a.status), left = inPerson(a);
   const pass = new PKPass(Object.fromEntries(Object.entries(WALLET_ART).map(([n, b]) => [n, Buffer.from(b, "base64")])), { wwdr: k.meta.wwdr, signerCert: k.public, signerKey: k.private }, {
     serialNumber: a.id, description: `${what}, ${a.peer.name}`, organizationName: NAME, passTypeIdentifier: k.meta.passType, teamIdentifier: k.meta.team, sharingProhibited: true, ...(over ? { voided: true } : {}),
     backgroundColor: "rgb(25,25,25)", foregroundColor: "rgb(255,255,255)", labelColor: "rgb(170,170,170)", ...(SITE.startsWith("https://") ? { webServiceURL: `${SITE}/api/wallet`, authenticationToken: passPassword(a.id) } : {}),

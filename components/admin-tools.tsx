@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabase, errText } from "@/lib/supabase";
-import { post } from "@/lib/pay";
+import { ownDomain, post } from "@/lib/pay";
 import { useApp } from "@/lib/store";
 import { profileHref } from "@/lib/links";
 import { Button, LoadError, Sheet, Skeleton } from "@/components/ui";
@@ -115,7 +115,22 @@ export function SettingsPanel() {
       <Button type="submit" className="mt-3" disabled={url.trim() === saved}>Save</Button>
     </form>
     <WalletSetup />
+    <AddressSetup />
   </>);
+}
+
+/** Whether barbers can connect their own web address yet, and the one thing that turns it on. */
+function AddressSetup() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => { void ownDomain("check").then((d) => setOn(d.on)).catch(() => {}); }, []);
+  if (on === null) return null;
+  return (
+    <section className="px-4 pb-6 pt-6">
+      <h2 className="px-4 text-headline">Barbers’ own web addresses</h2>
+      <p className="px-4 pt-1 text-subhead text-muted">{on ? "On. Barbers connect theirs in Your website." : "Off, and hidden from barbers. Three steps turn it on."}</p>
+      {!on && <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>In Vercel, open Account Settings, Tokens, and make a token for your team.</li><li>In this project’s Settings, Environment Variables, add it for Production as <span className="break-all">VERCEL_DOMAINS_TOKEN</span>. Mark it Sensitive.</li><li>Redeploy. When the token has an end date, put a new one in before it.</li></ol>}
+    </section>
+  );
 }
 
 type WalletState = { state: "none" | "asked" | "ready"; passType?: string; expires?: string; expired?: boolean; asked?: boolean };

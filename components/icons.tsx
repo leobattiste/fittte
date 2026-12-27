@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import {
-  ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
+  ArrowUpIcon, GiftIcon, PercentIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
   EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, AppleLogoIcon, BroomIcon, EnvelopeOpenIcon, LinkSimpleIcon, QrCodeIcon, InfoIcon, LightbulbIcon, PauseCircleIcon, PlayCircleIcon, ReceiptIcon, BankIcon, ArrowsLeftRightIcon, CalendarPlusIcon, ClockClockwiseIcon, CheckCircleIcon, BugIcon, StackIcon, UserMinusIcon, XCircleIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
   MagicWandIcon, DeviceMobileIcon, SelectionBackgroundIcon, WalletIcon, StorefrontIcon, QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
@@ -89,3 +89,5 @@ export const Palette = mk(PaletteIcon);
 export const Card = mk(CreditCardIcon);
 export const Download = mk(DownloadSimpleIcon);
 export const Phone = mk(PhoneIcon);
+export const Gift = mk(GiftIcon);
+export const Percent = mk(PercentIcon);

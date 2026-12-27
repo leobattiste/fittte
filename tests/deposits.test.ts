@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type Stripe from "stripe";
-import { cardFee, createDeposits, registerApplePay, type DepositDeps } from "../lib/deposits";
+import { cardFee } from "../lib/direct-charge";
+import { createDeposits, registerApplePay, type DepositDeps } from "../lib/deposits";
 
 const NOW = Date.parse("2026-12-26T12:00:00Z"), at = (min: number) => new Date(NOW + min * 6e4).toISOString();
 type Row = Record<string, unknown>;

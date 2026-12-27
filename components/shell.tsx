@@ -24,7 +24,7 @@ const tabsFor = (me: Me, unread: number, works: boolean): { href: string; label:
 const OPEN = ["/appointments", "/messages", "/notifications", "/profile", "/settings/preferences", "/settings/legal", "/settings/about"];
 const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/settings", "/admin"];
 /** Pages with their own buttons or a box to type in at the bottom, where the menu bar would be in the way. */
-const noBar = (path: string) => /^\/(book\/|apply|welcome|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
+const noBar = (path: string) => /^\/(book\/|gift\/|apply|welcome|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
 
 /** Pages whose own bottom bar already ends at the edge of the screen. */
 const noRoom = (path: string) => /^\/messages\/./.test(path);

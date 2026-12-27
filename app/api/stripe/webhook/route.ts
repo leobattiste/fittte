@@ -4,11 +4,12 @@ import { syncKnownPayoutAccount } from "@/lib/stripe-connect";
 import { createPaymentWebhook, dispatchPaymentEvent, dispatchThinEvent, isThinPayload, type Incoming } from "@/lib/payment-webhook";
 import { handlePlanEvent } from "@/lib/barber-plan";
 import { handleDepositEvent } from "@/lib/deposits";
+import { handleGiftEvent } from "@/lib/gifts";
 
 /*
  * One endpoint for three Stripe event destinations, each with its own signing secret:
  * - STRIPE_WEBHOOK_SECRET: platform snapshot events (the barber's plan)
- * - STRIPE_CONNECT_WEBHOOK_SECRET: connected-account snapshot events (deposits, refunds, disputes, payouts)
+ * - STRIPE_CONNECT_WEBHOOK_SECRET: connected-account snapshot events (deposits, gift cards, refunds, disputes, payouts)
  * - STRIPE_THIN_WEBHOOK_SECRET: v2 thin events for connected accounts
  * With `stripe listen`, one CLI secret covers all three; set it as STRIPE_WEBHOOK_SECRET.
  */
@@ -52,7 +53,7 @@ export const POST = createPaymentWebhook({
     const livemode = paymentMode().livemode;
     if (incoming.kind === "thin") return dispatchThinEvent(incoming, livemode, { account: syncKnownPayoutAccount });
     const event = incoming.event;
-    if (await handlePlanEvent(event) || await handleDepositEvent(event)) return;
+    if (await handlePlanEvent(event) || await handleDepositEvent(event) || await handleGiftEvent(event)) return;
     return dispatchPaymentEvent(event, livemode, { account: syncKnownPayoutAccount });
   },
 });

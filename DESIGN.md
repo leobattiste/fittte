@@ -137,6 +137,15 @@ The filter, then each review with Report at its end. Reports go to Admin, where 
 ### Over photos
 `.glass-clear`: on a 55% dim with no blur, white symbols, only over photos.
 
+### Paying (`PaySheet` in `components/in-app-checkout.tsx`)
+Deposits and gift cards use the same sheet: saved cards as rows with a check, "Another card, Apple Pay or Google Pay" as the last row, one solid Pay button with the amount. Without saved cards, Stripe's form opens right away. Problems show in a `note-warn` above the button. The iPhone app shows the same thing from `/app/checkout`.
+
+### Gift cards (`components/gift-cards.tsx`)
+`GiftFace` is the one ink-colored card: the barber, what's left in 40px, "Gift card". Codes are written ABCD-EFGH-JKLM with a square to scan, always dark on white. A gift card is always for one barber, never for Frechcut as a whole. The code sits after the "#" in links, so no server sees it.
+
+### Offers
+Rows under "Offers": the name, who and until when, "10% off" at the end. On the booking page the offer has its own line between Price and Total, in green. Never a banner, a countdown or a crossed-out price. Someone who has been there doesn't see offers for new clients.
+
 ### Stripe
 Payout forms take the site's colors (`PAYOUT_LOOK` in `components/stripe-payouts.tsx`). Checkout is always drawn white by Stripe, so it sits on its own white card.
 

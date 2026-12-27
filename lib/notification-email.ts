@@ -6,7 +6,7 @@ export interface EmailNotice { kind: string; body: string | null; amount_cents: 
 export interface Composed { subject: string; text: string; link: string }
 
 /** What happened, who did it, and where it leads. {who} {what} {when} {amount} are filled in. Also used for the Notifications page. */
-export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "admin" }> = {
+export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "admin" | "sold" | "gifts" | "barber" }> = {
   requested: { title: "{who} wants to book you", text: "{what}, {when}. Accept or decline it in your Dashboard.", to: "today" },
   booked: { title: "{who} booked you", text: "{what}, {when}. It's in your calendar.", to: "today" },
   confirmed: { title: "Your appointment is confirmed", text: "{what} with {who}, {when}. Your {amount} deposit is paid.", to: "appointment" },
@@ -23,11 +23,15 @@ export const EVENTS: Record<string, { title: string; text: string; to: "appointm
   new_barber: { title: "New barber: {who}", text: "{who} just published their page. Have a look at it in Admin.", to: "admin" },
   plan_trial: { title: "Your free days end soon", text: "Your plan starts {when} and your card is charged then. You can switch or cancel it in Profile, under Membership.", to: "today" },
   plan_ended: { title: "Your page is hidden", text: "Your plan has ended, so clients can't find you. Start it again in Profile, under Membership. Your page, photos and reviews are still there.", to: "today" },
+  offer: { title: "{who} has an offer for you", text: "{what}. See it on their page and book a time.", to: "barber" },
+  gift_sold: { title: "{who} bought a gift card", text: "{amount}, for your shop. The money is on its way to your balance.", to: "sold" },
+  gift_used: { title: "Your gift card was used", text: "{who} took {amount} off your gift card.", to: "gifts" },
+  gift_refunded: { title: "Your gift card was refunded", text: "{amount} for {what} is on its way back to the card that paid. Banks take 5 to 10 days.", to: "gifts" },
   live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
 };
 export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
-const PATH = { appointment: "/appointments", today: "/dashboard", admin: "/admin" };
-export const pathFor = (event: string, id: string) => { const to = EVENTS[event]?.to ?? "appointment"; return to === "appointment" || to === "today" ? `${PATH[to]}${id ? `?a=${id}` : ""}` : PATH[to]; };
+const PATH = { appointment: "/appointments", today: "/dashboard", admin: "/admin", sold: "/dashboard/gifts", gifts: "/settings/gifts", barber: "/barbers" };
+export const pathFor = (event: string, id: string) => { const to = EVENTS[event]?.to ?? "appointment"; return to === "barber" && id ? `/@${id}` : to === "appointment" || to === "today" ? `${PATH[to]}${id ? `?a=${id}` : ""}` : PATH[to]; };
 const money = (c: number | null) => (c ? `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` : "");
 
 export function composeNotificationEmail(n: EmailNotice): Composed | null {
@@ -47,14 +51,25 @@ export function composeNotificationEmail(n: EmailNotice): Composed | null {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-export function notificationHtml(name: string | null, text: string, link: string, l: Lang = "en") {
+/** The email with a gift card in it. It goes to someone who may not have an account, in the buyer's language. The code is after the "#", which browsers never send to a server. */
+export function giftEmail(g: { code: string; barber_name: string; buyer_name: string; to_name: string; message: string; amount_cents: number; lang: string }) {
+  const l: Lang = isLang(g.lang) ? g.lang : "en", t = (s: string, v?: Record<string, string>) => translate(l, s, v), link = giftLink(g.code);
+  const v = { who: g.buyer_name, barber: g.barber_name, amount: money(g.amount_cents), code: giftCode(g.code) };
+  const text = t("{who} sent you a {amount} gift card for {barber}.", v), how = t("Your code is {code}. Use it when you book, or show it at the shop. It doesn't expire.", v);
+  return { subject: text, text: [text, g.message, how, link].filter(Boolean).join("\n\n"), html: notificationHtml(g.to_name || null, [text, g.message, how].filter(Boolean).join("\n\n"), link, l, t("See your gift card"), t("You're getting this because {who} entered your email when buying it.", v)) };
+}
+/** Easier to read out loud: ABCD-EFGH-JKLM. */
+export const giftCode = (code: string) => code.replace(/(.{4})(?=.)/g, "$1-");
+export const giftLink = (code: string) => `${SITE}/gift-card#${code}`;
+
+export function notificationHtml(name: string | null, text: string, link: string, l: Lang = "en", button?: string, why?: string) {
   const t = (s: string, v?: Record<string, string>) => translate(l, s, v);
   return `<!doctype html><html lang="${l}"><body style="margin:0;background:#fff;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#161616">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <p style="font-size:20px;font-weight:600;margin:0 0 24px">${NAME}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 8px">${esc(name ? t("Hi {name},", { name }) : t("Hi,"))}</p>
-<p style="font-size:16px;line-height:1.5;margin:0 0 24px">${esc(text)}</p>
-<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(t("Open Frechcut"))}</a>
-<p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(t("You're getting this because of activity on your account. Turn off emails in Profile, Notifications."))}</p>
+<p style="font-size:16px;line-height:1.5;margin:0 0 24px;white-space:pre-line">${esc(text)}</p>
+<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(button ?? t("Open Frechcut"))}</a>
+<p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(why ?? t("You're getting this because of activity on your account. Turn off emails in Profile, Notifications."))}</p>
 </div></body></html>`;
 }

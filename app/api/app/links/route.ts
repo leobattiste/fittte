@@ -11,6 +11,6 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const team = process.env.APNS_TEAM_ID || (await walletTeam());
   if (!team) return Response.json({ error: "Not set up" }, { status: 404 });
-  const on = ["/@*", "/barbers", "/book/*", "/appointments", "/messages", "/messages/*"];
+  const on = ["/@*", "/barbers", "/book/*", "/gift/*", "/gift-card", "/appointments", "/messages", "/messages/*"];
   return Response.json({ applinks: { details: [{ appIDs: [`${team}.app.fittteonios.dqqdcm`], components: [{ "/": "/@*/photos", exclude: true }, ...on.map((p) => ({ "/": p }))] }] } }, { headers: { "Cache-Control": "public, max-age=3600" } });
 }

@@ -3,14 +3,9 @@ import type Stripe from "stripe";
 import * as Sentry from "@sentry/nextjs";
 import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
 import { getChargeReadiness } from "@/lib/stripe-connect";
+import { cardOwner } from "@/lib/cards";
+import { fail, idOf, payWith, takePayment, type PayWith } from "@/lib/direct-charge";
 import { HOST } from "@/lib/site";
-
-/*
- * Deposits are direct charges on the barber's connected account: the money lands in the barber's Stripe balance and the
- * barber is the merchant of record, so refunds and disputes come out of that balance. We keep nothing. New accounts use
- * platform pricing, so Stripe bills its card fee to us and exactly that fee (2.9% + 30¢) is passed on as the application fee.
- */
-export const cardFee = (cents: number) => Math.min(cents, Math.round(cents * 0.029) + 30);
 
 interface Row {
   id: string; client_id: string | null; barber_id: string | null; status: string; deposit: string; deposit_cents: number; title: string;
@@ -26,19 +21,9 @@ export interface DepositDeps {
   livemode: () => boolean;
   publishableKey: () => string | null;
   report?: (error: unknown, extra: Record<string, unknown>) => void;
+  ownCard?: (user: string, card: string) => Promise<string | null>;
   now?: () => number;
 }
-const fail = (error: string, status = 400) => json({ error }, status);
-const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : v?.id ?? null);
-
-/** Card errors are for the person paying; invalid requests are our bugs and are logged. */
-function explain(e: unknown): { message: string; status: number } {
-  const err = e as { type?: string; code?: string; message?: string; requestId?: string };
-  if (err.type === "StripeCardError") return { message: err.message ?? "Your card was declined.", status: 402 };
-  if (err.type === "StripeInvalidRequestError") { console.error("Stripe invalid request (bug)", { code: err.code, requestId: err.requestId }); return { message: "Something went wrong on our side. Try again later.", status: 500 }; }
-  return { message: "Couldn't reach Stripe. Try again in a moment.", status: 503 };
-}
-
 const registered = new Set<string>();
 /** Apple Pay shows only where the site's address is registered on the account that takes the payment. Once per account. */
 export async function registerApplePay(client: Stripe, account: string, host = HOST, seen = registered) {
@@ -75,29 +60,20 @@ export function createDeposits(d: DepositDeps) {
 
   return {
     load,
-    async checkout(a: Row, userId: string): Promise<Response> {
-      const key = d.publishableKey();
-      if (!key) return fail("Payments aren't set up yet.", 503);
+    async checkout(a: Row, userId: string, how: PayWith = {}): Promise<Response> {
       if (a.client_id !== userId) return fail("Only the client can pay this deposit.", 403);
-      if (a.status === "confirmed") return fail("This deposit is already paid.", 409);
+      if (a.status === "confirmed") return how.intent && a.payment_intent === how.intent ? json({ paid: true }) : fail("This deposit is already paid.", 409);
       if (a.status !== "held" || a.deposit !== "due" || !a.hold_until || Date.parse(a.hold_until) <= now()) return fail("This time isn't being held for you anymore. Pick a time again.", 409);
       if (!a.account) return fail("This barber can't take deposits right now. Message them.", 409);
       const terms = await d.terms(a.account);
       if (!terms.ready) return fail("This barber can't take deposits right now. Message them.", 409);
       const amount = a.deposit_cents;
       if (!Number.isInteger(amount) || amount < 50) return fail("This deposit has an invalid amount.", 409);
-      const meta = { appointment_id: a.id, kind: "deposit" };
+      const account = a.account;
       // Stripe keeps a checkout open for at least 30 minutes; a payment after the hold is counted only if the time is still free.
       const left = (Date.parse(a.hold_until) - now()) / 1000, expires = Math.floor(now() / 1000 + Math.min(Math.max(left, 31 * 60), 23.5 * 3600));
-      await d.wallets?.(a.account).catch((e) => d.report?.(e, { account: a.account }));
-      try {
-        const s = await d.stripe().checkout.sessions.create({
-          mode: "payment", line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: `Deposit: ${a.title}`.slice(0, 200) } } }],
-          payment_intent_data: { ...(terms.platformPaysFees ? { application_fee_amount: cardFee(amount) } : {}), metadata: meta },
-          metadata: meta, client_reference_id: userId, ui_mode: "embedded_page", redirect_on_completion: "never", expires_at: expires,
-        }, { stripeAccount: a.account, idempotencyKey: `deposit-${a.id}-${amount}-${expires}` });
-        return json({ clientSecret: s.client_secret, publishableKey: key, stripeAccount: a.account });
-      } catch (e) { const x = explain(e); return fail(x.message, x.status); }
+      return takePayment({ ...d, ownCard: d.ownCard ?? (async () => null) }, { account, cents: amount, name: `Deposit: ${a.title}`, meta: { appointment_id: a.id, kind: "deposit" }, user: userId, passFee: terms.platformPaysFees }, how,
+        { expires, key: `deposit-${a.id}-${amount}-${expires}` }, (intent) => record(a, intent, account));
     },
 
     /** Sends back a deposit that's due back. Safe to repeat. */
@@ -158,25 +134,25 @@ export function createDeposits(d: DepositDeps) {
 }
 
 const service = createDeposits({
-  stripe, rpc: (name, args) => db().rpc(name, args), secret: () => SECRET,
+  ownCard: cardOwner,   stripe, rpc: (name, args) => db().rpc(name, args), secret: () => SECRET,
   terms: async (account) => { const r = await getChargeReadiness(account); return { ready: r.chargesEnabled, platformPaysFees: r.platformPaysFees }; },
   wallets: (account) => registerApplePay(stripe(), account),
   livemode: () => paymentMode().livemode, publishableKey: () => billingConfiguration().publishableKey,
   report: (error, extra) => Sentry.captureException(error, { tags: { area: "deposits" }, extra }),
 });
 
-const route = (run: (a: Row, userId: string) => Promise<Response>) => async (req: Request) => {
+const route = (run: (a: Row, userId: string, body: Record<string, unknown>) => Promise<Response>) => async (req: Request) => {
   try {
     if (!billingConfiguration().configured) return fail("Payments aren't open yet.", 503);
     const user = await userFrom(req);
     if (!user) return fail("Sign in again.", 401);
-    const { id } = (await req.json().catch(() => ({}))) as { id?: string };
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>, { id } = body;
     const a = typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? await service.load(id) : null;
     if (!a || ![a.client_id, a.barber_id].includes(user.id)) return fail("Appointment not found.", 404);
-    return await run(a, user.id);
+    return await run(a, user.id, body);
   } catch (e) { Sentry.captureException(e, { tags: { area: "deposits" } }); return fail("Something went wrong on our side. Try again in a moment.", 503); }
 };
-export const payDeposit = route(service.checkout);
+export const payDeposit = route(async (a, user, body) => { const how = payWith(body); return how ? service.checkout(a, user, how) : fail("Something went wrong. Try again."); });
 /** Called right after a cancellation, so the refund starts now instead of at the daily job. */
 export const refundDeposit = route(async (a) => json({ refunded: await service.payBack(a) }));
 export const handleDepositEvent = (event: Stripe.Event) => service.handleEvent(event);

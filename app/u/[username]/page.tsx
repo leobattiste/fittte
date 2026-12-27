@@ -15,6 +15,7 @@ import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, pay
 import { dollars } from "@/lib/format";
 import { clockText, count, dateIn, DAY_KEYS, dayName, lengthText, t, weekday, whenText } from "@/lib/i18n";
 import { bookHref, profileHref } from "@/lib/links";
+import { dealLine, dealsFor, offText } from "@/lib/offers";
 import { linkText, safeHref } from "@/lib/profile-fields";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
@@ -98,8 +99,9 @@ function BarberPage({ b }: { b: BarberDetail }) {
         </Group>
         </TabPanel>
         <TabPanel id="barber" value="services" selected={tab}>
+        {dealsFor(b).length > 0 && <Group className="!pt-4" header={t("Offers")}>{dealsFor(b).map((d) => <Row key={d.id} label={d.name} sub={dealLine(d, b.services, dateIn(new Date(), b.timezone))} detail={<span className="font-semibold">{offText(d, dollars)}</span>} />)}</Group>}
         {!b.services.length ? <p className="px-4 pt-4 text-subhead text-muted">{t("No services yet.")}</p> : byCategory(b.services).map(([c, list], i, all) => (
-          <Group key={c} className={i ? "" : "!pt-4"} header={categoryName(c)} footer={i === all.length - 1 && <>{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel until {n} hours before.", { n: b.cancelHours })}</>}>{list.map((s) => {
+          <Group key={c} className={i || dealsFor(b).length ? "" : "!pt-4"} header={categoryName(c)} footer={i === all.length - 1 && <>{b.instant ? t("Booked right away.") : t("The barber confirms each request.")} {t("Free to cancel until {n} hours before.", { n: b.cancelHours })}</>}>{list.map((s) => {
             const on = picked.includes(s.id), body = <>
               {s.photoUrl && <img src={s.photoUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />}
               <span className="min-w-0 flex-1"><span className="block text-headline">{offerName(s.name)}</span>
@@ -108,6 +110,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
               <span className="shrink-0 text-headline tabular-nums">{dollars(s.priceCents)}</span></>;
             return live && !mine ? <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="flex w-full items-start gap-3 p-4 text-left transition-colors active:bg-ink/5">{body}<Tick on={on} /></button> : <div key={s.id} className="flex items-start gap-3 p-4">{body}</div>;
           })}</Group>))}
+        {b.gifts && !mine && <Group><Row label={t("Gift card")} sub={t("Give a visit with {name}", { name: b.name })} href={`/gift/${b.username ?? b.id}`} /></Group>}
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}
         </TabPanel>

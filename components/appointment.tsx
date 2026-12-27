@@ -2,12 +2,13 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { DemoCheckout, InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
-import { canCancelFree, canMove, calendarFile, depositText, freeUntil, isUpcoming, lateAt, mapsLink, minutesOf, myAppointments, offerName, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
+import { DemoCheckout, PaySheet } from "@/components/in-app-checkout";
+import { canCancelFree, canMove, calendarFile, depositText, freeUntil, inPerson, isUpcoming, lateAt, mapsLink, minutesOf, myAppointments, offerName, respond, serviceNames, statusText, type Appointment } from "@/lib/barbers";
 import { dollars, shortDate } from "@/lib/format";
 import { count, exactWhen, lengthText, t, timeOf, whenText } from "@/lib/i18n";
 import { bookHref, profileHref } from "@/lib/links";
-import { depositCheckout, sendRefund } from "@/lib/pay";
+import { cancelGift } from "@/lib/offers";
+import { sendRefund } from "@/lib/pay";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
 import { openPass, useWallet } from "@/lib/wallet-link";
@@ -30,14 +31,14 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   const { showToast } = useApp(), wallet = useWallet();
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
-  const [checkout, setCheckout] = useState<CheckoutSession | null>(null), [demo, setDemo] = useState(false);
+  const [paying, setPaying] = useState(false), [demo, setDemo] = useState(false);
   const barber = a.side === "barber", now = Date.now(), started = Date.parse(a.startsAt) <= now, upcoming = isUpcoming(a, now), free = canCancelFree(a, now), movable = canMove(a, now), waited = now >= lateAt(a);
   const act = async (action: Parameters<typeof respond>[1], done: string, reason = "") => {
     setBusy(true);
     try { const r = await respond(a.id, action, reason); if (r.refund) void sendRefund(a.id).then(onChange); setSheet(null); showToast(done); onChange(); }
     catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); }
   };
-  const pay = async () => { if (a.demo) { setDemo(true); return; } setBusy(true); try { setCheckout(await depositCheckout(a.id)); } catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); } };
+  const pay = () => { if (a.demo) setDemo(true); else setPaying(true); };
   const name = a.peer.name, canFinish = barber && started && ["confirmed", "completed", "no_show"].includes(a.status) && Date.parse(a.endsAt) > now - 3 * 864e5;
 
   const more: PopItem[] = [
@@ -76,7 +77,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
 
       <div className="mt-4 flex gap-2">
         {barber && a.status === "requested" && <><Button small className="flex-1" disabled={busy} onClick={() => void act("accept", t("Accepted"))}>{t("Accept")}</Button><Button small variant="tinted" className="flex-1" disabled={busy} onClick={() => void act("decline", t("Declined"))}>{t("Decline")}</Button></>}
-        {!barber && a.status === "held" && upcoming && <Button small className="flex-1" disabled={busy} onClick={() => void pay()}>{t("Pay {amount} deposit", { amount: dollars(a.depositCents) })}</Button>}
+        {!barber && a.status === "held" && upcoming && <Button small className="flex-1" disabled={busy} onClick={pay}>{t("Pay {amount} deposit", { amount: dollars(a.depositCents) })}</Button>}
         {!barber && a.status === "completed" && !a.reviewed && a.barberId && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Rate")}</Button>}
         {!barber && a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status) && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
         {barber && started && a.status === "confirmed" && <Button small className="flex-1" disabled={busy} onClick={() => void act("complete", t("Marked complete"))}>{t("Mark complete")}</Button>}
@@ -90,7 +91,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         <div className="px-4"><p className="px-4 text-body">{a.deposit !== "paid" ? t("The time opens up for someone else.")
           : barber ? t("{name} gets the {amount} deposit back.", { name, amount: dollars(a.depositCents) })
           : free ? t("You get your {amount} deposit back.", { amount: dollars(a.depositCents) })
-          : t("It's within {n} hours of your appointment, so the barber keeps the {amount} deposit.", { n: a.cancelHours, amount: dollars(a.depositCents) })}</p>
+          : t("It's within {n} hours of your appointment, so the barber keeps the {amount} deposit.", { n: a.cancelHours, amount: dollars(a.depositCents) })}</p>{cancelGift(a, free, dollars) && <p className="px-4 pt-2 text-body">{cancelGift(a, free, dollars)}</p>}
           <CancelForm busy={busy} onSend={(reason) => void act("cancel", t("Cancelled"), reason)} /></div>
       </Sheet>
       <Sheet open={sheet === "noshow"} onClose={() => setSheet(null)} title={t("They didn't show up")} detent="auto">
@@ -101,7 +102,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       {sheet === "review" && <ReviewSheet a={a} onClose={() => setSheet(null)} onDone={onChange} />}
       {a.peer.id && <ReportSheet open={sheet === "report"} onClose={() => setSheet(null)} name={name} subjectId={a.peer.id} appointmentId={a.id} />}
       <DemoCheckout a={demo ? a : null} onClose={() => setDemo(false)} />
-      <InAppCheckout session={checkout} title={t("Pay your deposit")} onClose={() => { setCheckout(null); onChange(); }} onComplete={() => setTimeout(() => { setCheckout(null); onChange(); setTimeout(onChange, 2500); }, 1200)} />
+      <PaySheet to={paying ? { kind: "deposit", id: a.id, cents: a.depositCents } : null} title={t("Pay your deposit")} onClose={() => { setPaying(false); onChange(); }} onPaid={() => setTimeout(() => { setPaying(false); onChange(); setTimeout(onChange, 2500); }, 1200)} />
     </article>
   );
 }
@@ -123,11 +124,14 @@ export function Receipt({ a }: { a: Appointment }) {
       <p className="text-subhead text-muted">{t("Client")}: {a.side === "client" ? me.name : a.peer.name}</p>
       <dl className="hairlines panel mt-4 px-4">
         {a.services.map((s) => <Line key={s.id} l={offerName(s.name)} v={dollars(s.priceCents)} />)}
+        {a.offCents ? <Line l={a.offer || t("Offer")} v={`−${dollars(a.offCents)}`} /> : null}
         <Line l={t("Total")} v={dollars(a.priceCents)} strong />
+        {a.giftCents ? <Line l={t("Gift card")} v={dollars(a.giftCents)} /> : null}
+        {a.giftCents && a.giftLeft != null && a.giftLeft < a.giftCents ? <Line l={t("Back on the gift card")} v={`−${dollars(a.giftCents - a.giftLeft)}`} /> : null}
         {paid && <Line l={`${t("Deposit paid by card")}${a.paidAt ? `, ${shortDate(a.paidAt)}` : ""}`} v={dollars(a.depositCents)} />}
         {a.deposit === "refunded" && <Line l={t("Deposit refunded")} v={`−${dollars(a.depositCents)}`} />}
         {a.deposit === "refund_due" && <Line l={t("Refund on its way")} v={`−${dollars(a.depositCents)}`} />}
-        {["confirmed", "completed", "held", "requested"].includes(a.status) && <Line l={t("In person")} v={dollars(a.priceCents - (a.deposit === "paid" ? a.depositCents : 0))} />}
+        {["confirmed", "completed", "held", "requested"].includes(a.status) && <Line l={t("In person")} v={dollars(inPerson({ ...a, deposit: a.deposit === "paid" ? "paid" : "none" }))} />}
       </dl>
       <p className="mt-3 text-footnote text-muted">{t("Reference")} {a.id.slice(0, 8).toUpperCase()}. {t("What's paid in person is between you and the barber.")}</p>
       <Button variant="tinted" className="mt-4 w-full print:hidden" onClick={() => window.print()}>{t("Print or save")}</Button>
