@@ -10,14 +10,15 @@ import { billingConfiguration, db, json, SECRET, serverKeyMode, stripe } from "@
  * Thin destinations are pinged so delivery and signature checks can be confirmed.
  */
 const API_VERSION = "2026-11-18.endive";
+// These names are how a destination already in Stripe is found again. Change one and a second copy is made.
 const DESTINATIONS: { name: string; payload: "snapshot" | "thin"; from: string[]; events: string[] }[] = [
-  { name: "Haitian Barbers platform", payload: "snapshot", from: ["@self"], events: [
+  { name: "fittte platform", payload: "snapshot", from: ["@self"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
     "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.closed"] },
-  { name: "Haitian Barbers connected accounts", payload: "snapshot", from: ["@accounts"], events: [
+  { name: "fittte connected accounts", payload: "snapshot", from: ["@accounts"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded",
     "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "payout.failed", "account.updated"] },
-  { name: "Haitian Barbers accounts v2", payload: "thin", from: ["@accounts"], events: [
+  { name: "fittte accounts v2", payload: "thin", from: ["@accounts"], events: [
     "v2.core.account.updated", "v2.core.account[requirements].updated",
     "v2.core.account[configuration.merchant].capability_status_updated", "v2.core.account[configuration.customer].capability_status_updated"] },
 ];
