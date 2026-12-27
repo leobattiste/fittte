@@ -3,7 +3,8 @@ import { safePath } from "@/lib/safe-path";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeSlash } from "@/components/icons";
+import { AppleLogo, Eye, EyeSlash } from "@/components/icons";
+import { signInWithAppleWeb, useAppleWeb } from "@/lib/apple-web";
 import { t } from "@/lib/i18n";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
@@ -26,7 +27,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   const router = useRouter();
   const params = useSearchParams();
   const next = nextOverride ?? params.get("next");
-  const { showToast } = useApp();
+  const { showToast } = useApp(), apple = useAppleWeb();
   const [mode, setMode] = useState<"up" | "in">(modeOverride ?? (params.get("mode") === "up" ? "up" : "in"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,6 +108,17 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
     finally { setBusy(false); }
   };
 
+  const withApple = async () => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const who = await signInWithAppleWeb(); if (!who) return;
+      showToast(t(who.isNew ? "Welcome" : "Signed in"));
+      await routeAfter(who.id, who.isNew);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+
   const recoverAccount = async () => {
     if (!emailOk) return setError(t("Enter your email address to get a sign-in code. You can change your password in Profile after signing in."));
     await sendEmailCode();
@@ -153,6 +165,11 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
       <h1 className="sr-only">{mode === "in" ? t("Welcome back") : t("Create an account")}</h1>
       {mode === "in" && <p className="text-body text-muted">{t("Sign in to your account to continue.")}</p>}
 
+      {apple && <>
+        <button type="button" disabled={busy} onClick={withApple} className="pressable mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-ink text-body font-semibold text-paper"><AppleLogo filled className="h-5 w-5" />{t("Continue with Apple")}</button>
+        <p className="mt-5 text-center text-body text-muted">{t("or use your email")}</p>
+      </>}
+
       <form className="mt-6 flex flex-col gap-5" onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
         <label className="block">
           <span className="mb-2 block px-4 text-subhead text-muted">{mode === "in" ? t("Email address") : t("Enter your email")}</span>
@@ -181,7 +198,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
         <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? t("One moment…") : mode === "up" ? t("Sign up") : t("Sign in")}</Button>
       </form>
 
-      {mode === "up" && (
+      {(mode === "up" || apple) && (
         <p className="mt-4 text-center text-footnote text-muted">
           {t("By signing up you agree to these:")}{" "}
           <Link href="/legal/terms" className="underline underline-offset-2">{t("Terms of service")}</Link>,{" "}

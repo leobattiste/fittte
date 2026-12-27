@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import {
   ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
-  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
+  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, AppleLogoIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
   MagicWandIcon, DeviceMobileIcon, SelectionBackgroundIcon, WalletIcon, StorefrontIcon, QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
@@ -36,6 +36,7 @@ export const Dots = mk(DotsThreeIcon, "bold");
 export const Envelope = mk(EnvelopeSimpleIcon);
 export const Eye = mk(EyeIcon);
 export const EyeSlash = mk(EyeSlashIcon);
+export const AppleLogo = mk(AppleLogoIcon);
 export const FileText = mk(FileTextIcon);
 export const Flag = mk(FlagIcon);
 export const Gauge = mk(GaugeIcon);

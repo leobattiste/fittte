@@ -1484,4 +1484,6 @@ export const fr: Record<string, string> = {
   "This request can't be answered from here anymore.": "On ne peut plus répondre à cette demande d'ici.",
   "This appointment can't go in Wallet right now.": "Ce rendez-vous ne peut pas aller dans Wallet pour le moment.",
   "Barbers 18 or older who hold the license their state requires, in a barbershop, a private studio or going to clients. Every licensed barber is welcome.": "Les barbiers de 18 ans ou plus qui ont la licence exigée par leur État, en salon, en studio privé ou chez les clients. Tout barbier licencié est le bienvenu.",
+  "Continue with Apple": "Continuer avec Apple",
+  "This account is suspended.": "Ce compte est suspendu.",
 };
