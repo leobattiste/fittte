@@ -9,6 +9,7 @@ import { count, t } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
 import { useApp } from "@/lib/store";
 import { Thumbs } from "./gallery";
+import { far } from "@/lib/units";
 import { Avatar } from "./ui";
 
 /** Stars and how many reviews; nothing until there's a first one. */
@@ -47,7 +48,7 @@ export function BarberRow({ b }: { b: Barber }) {
       <Link href={profileHref(b)} className="flex items-center gap-3 px-4 transition-opacity active:opacity-60">
         <Avatar person={b} size={48} />
         <span className="min-w-0 flex-1"><h3 className="truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]">{b.name}</h3>
-          <span className="mt-0.5 block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${t("{n} mi", { n: b.miles })}` : ""}</span></span>
+          <span className="mt-0.5 block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${far(b.miles)}` : ""}</span></span>
       </Link>
       {photos.length > 0 && <Thumbs photos={photos} alt={t("A cut by {name}", { name: b.name })} href={profileHref(b)} className="mt-3" />}
       <Link href={profileHref(b)} tabIndex={-1} className="mt-3 flex items-center gap-4 px-4 text-subhead">
@@ -66,7 +67,7 @@ export function BarberMini({ b }: { b: Barber }) {
     <Link href={profileHref(b)} className="card flex min-w-0 items-center gap-3 p-3 transition-opacity active:opacity-60">
       <Avatar person={b} size={56} />
       <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-3"><span className="truncate text-headline">{b.name}</span>{b.fromCents != null && <span className="shrink-0 text-subhead tabular-nums">{t("From {price}", { price: dollars(b.fromCents) })}</span>}</span>
-        <span className="block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${t("{n} mi", { n: b.miles })}` : ""}</span>
+        <span className="block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${far(b.miles)}` : ""}</span>
         <span className="flex items-center justify-between gap-3 text-subhead"><span className={clsx("min-w-0 truncate", !hours?.open && "text-muted")}>{hours?.text}</span><Rating b={b} className="shrink-0" /></span></span>
     </Link>
   );

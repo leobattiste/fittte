@@ -13,7 +13,7 @@ function SetupProfile() {
   const setup = params.get("setup") === "1";
   const { signedIn, ready } = useApp();
   const router = useRouter();
-  useEffect(() => { if (!setup) router.replace("/profile?edit=1"); }, [setup, router]);
+  useEffect(() => { if (!setup) router.replace("/settings/personal"); }, [setup, router]);
   if (!setup || !ready || !signedIn) return null;
   return (
     <>

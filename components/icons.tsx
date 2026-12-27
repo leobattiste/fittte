@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import {
   ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
-  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, AppleLogoIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
+  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, AppleLogoIcon, BroomIcon, EnvelopeOpenIcon, LinkSimpleIcon, QrCodeIcon, InfoIcon, LightbulbIcon, PauseCircleIcon, PlayCircleIcon, ReceiptIcon, BankIcon, ArrowsLeftRightIcon, CalendarPlusIcon, ClockClockwiseIcon, CheckCircleIcon, BugIcon, StackIcon, UserMinusIcon, XCircleIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
   MagicWandIcon, DeviceMobileIcon, SelectionBackgroundIcon, WalletIcon, StorefrontIcon, QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
@@ -13,6 +13,24 @@ const mk = (Drawing: PhosphorIcon, weight: "regular" | "bold" = "regular"): Icon
     return <Drawing className={className} weight={filled ? "fill" : weight} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined} />;
   };
 
+export const Broom = mk(BroomIcon);
+export const EnvelopeOpen = mk(EnvelopeOpenIcon);
+export const LinkIcon = mk(LinkSimpleIcon);
+export const Qr = mk(QrCodeIcon);
+export const Info = mk(InfoIcon);
+export const Bulb = mk(LightbulbIcon);
+export const Pause = mk(PauseCircleIcon);
+export const Play = mk(PlayCircleIcon);
+export const ReceiptIcon_ = mk(ReceiptIcon);
+export const Bank = mk(BankIcon);
+export const Swap = mk(ArrowsLeftRightIcon);
+export const CalendarPlus = mk(CalendarPlusIcon);
+export const Clock = mk(ClockClockwiseIcon);
+export const CheckCircle = mk(CheckCircleIcon);
+export const Bug = mk(BugIcon);
+export const UserMinus = mk(UserMinusIcon);
+export const XCircle = mk(XCircleIcon);
+export const Stack = mk(StackIcon);
 export const ArrowUp = mk(ArrowUpIcon);
 export const Bell = mk(BellIcon);
 export const MagicWand = mk(MagicWandIcon);

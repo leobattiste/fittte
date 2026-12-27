@@ -6,23 +6,23 @@ import { useEffect, useRef, useState } from "react";
 import { BackButton, pageOpened } from "@/components/back";
 import { Bell, Calendar, Chats, Grid, UserCircle, UsersThree, type Icon as IconType } from "@/components/icons";
 import { t } from "@/lib/i18n";
-import { isBarber } from "@/lib/links";
+import { useWorks } from "@/lib/mode";
 import { useApp } from "@/lib/store";
 import type { Me } from "@/lib/types";
 import { SignInModalBody } from "./sign-in-form";
 import { Sheet, Toast } from "./ui";
 
 /** The five places, the same as the iPhone app. A barber's Dashboard takes the place of Appointments. */
-const tabsFor = (me: Me, unread: number): { href: string; label: string; Icon: IconType; n?: number }[] => [
+const tabsFor = (me: Me, unread: number, works: boolean): { href: string; label: string; Icon: IconType; n?: number }[] => [
   { href: "/barbers", label: t("Barbers"), Icon: UsersThree },
-  isBarber(me) ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
+  works ? { href: "/dashboard", label: t("Dashboard"), Icon: Grid } : { href: "/appointments", label: t("Appointments"), Icon: Calendar },
   { href: "/messages", label: t("Messages"), Icon: Chats, n: unread },
   { href: "/notifications", label: t("Notifications"), Icon: Bell, n: me.unreadNotifications },
   { href: "/profile", label: t("Profile"), Icon: UserCircle },
 ];
 /** These say "sign in" on the page itself; every page under them, and a link to one appointment, asks right away. */
-const OPEN = ["/appointments", "/messages", "/notifications", "/profile"];
-const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/admin"];
+const OPEN = ["/appointments", "/messages", "/notifications", "/profile", "/settings/preferences", "/settings/legal", "/settings/about"];
+const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/settings", "/admin"];
 /** Pages with their own buttons or a box to type in at the bottom, where the menu bar would be in the way. */
 const noBar = (path: string) => /^\/(book\/|apply|welcome|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
 
@@ -52,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const scrollRef = useRef<HTMLElement>(null);
   useEffect(() => { pageOpened(); scrollRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [path]);
 
-  const tabs = tabsFor(me, unread), root = tabs.some((l) => l.href === path), bar = !noBar(path), chat = path.startsWith("/messages/");
+  const tabs = tabsFor(me, unread, useWorks(me)), root = tabs.some((l) => l.href === path), bar = !noBar(path), chat = path.startsWith("/messages/");
   // Sign in / create account opens as a modal sheet anywhere in the app (also via requireAccount).
   const [auth, setAuth] = useState<null | "in" | "up">(null);
   useEffect(() => {
@@ -76,10 +76,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className={clsx("relative z-40 lg:sticky lg:top-0 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
         <div className="header-fade hidden lg:block" aria-hidden />
         <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4">
-          <div>{!root && !chat && path !== "/welcome" && <BackButton home={path.match(/^(\/(?:@|u\/)[^/]+)\/photos$/)?.[1] ?? PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
-          <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>
+          <div>{!root && !chat && path !== "/welcome" && <BackButton home={path.match(/^(\/(?:@|u\/)[^/]+)\/photos$/)?.[1] ?? (path.startsWith("/settings/") ? "/profile" : PRIVATE.find((p) => path.startsWith(p + "/"))) ?? "/barbers"} />}</div>
+          <nav className="glass-bar hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>
             {tabs.map(({ href, label, Icon, n }) => {
-              const on = path === href || path.startsWith(href + "/");
+              const on = path === href || path.startsWith(href + "/") || (href === "/profile" && path.startsWith("/settings/"));
               return (
                 <Link key={href} href={href} aria-label={n ? `${label} (${n})` : label} aria-current={on ? "page" : undefined}
                   className={clsx("flex h-[42px] items-center gap-2 rounded-full px-4 text-subhead transition-colors", on ? "bg-chip font-semibold text-ink" : "text-muted hover:text-ink")}>
@@ -98,9 +98,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="lg:hidden">
           <div className="tab-fade z-30" aria-hidden />
           <nav aria-label={t("Menu")} className="pointer-events-none fixed inset-x-0 bottom-[calc(16px+var(--safe-bottom))] z-40 flex justify-center px-4">
-            <div className="glass pointer-events-auto flex h-[62px] min-w-0 gap-0.5 rounded-full p-1">
+            <div className="glass-bar pointer-events-auto flex h-[62px] min-w-0 gap-0.5 rounded-full p-1">
               {tabs.map(({ href, label, Icon, n }) => {
-                const on = path === href || path.startsWith(href + "/");
+                const on = path === href || path.startsWith(href + "/") || (href === "/profile" && path.startsWith("/settings/"));
                 return (
                   <Link key={href} href={href} aria-label={n ? `${label} (${n})` : label} aria-current={on ? "page" : undefined} className={clsx("pressable grid h-[54px] w-[62px] min-w-0 shrink place-items-center rounded-full", on && "bg-chip")}>
                     <span className="relative"><Icon filled={on} className="h-[26px] w-[26px]" />{n ? <span className="absolute -right-2.5 -top-1"><Count n={n} /></span> : null}</span>

@@ -12,7 +12,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --r-card: 26px;
 }
-/* Light is what everyone starts with; dark is a switch in Profile, under Language (lib/theme.ts). A barber's own website picks one for itself. */
+/* Light is what everyone starts with; dark, or following the device, is in Settings, Preferences (lib/theme.ts). A barber's own website picks one for itself. */
 :root, .theme-light {
   color-scheme: light only;
   --paper: 244 244 244; --card: 255 255 255; --fill: 235 235 235;
@@ -20,9 +20,6 @@
   --line: 226 226 226; --edge: rgba(0,0,0,.1); --chip: rgba(120,120,128,.16); --raised: rgb(255,255,255); --focus: rgba(25,25,25,.5);
   --blue: 31 111 208; --link: 28 98 185; --money: 26 122 66; --alert: 229 72 77; --danger: 180 35 24; --warn: 168 72 10;
   --glass: rgba(255,255,255,.66); --rim: rgba(255,255,255,.9); --glass-edge: rgba(0,0,0,.12); --glass-shadow: 0 6px 24px rgba(0,0,0,.09); --shine: rgba(255,255,255,1);
-  /* The same glass for controls that sit on the page: nothing moves behind them, so there is no blur to draw. */
-  --control: linear-gradient(180deg, rgba(120,120,128,.09), rgba(120,120,128,.15));
-  --control-rim: inset 0 0 0 .5px rgba(0,0,0,.09), inset 0 1.5px 1px -.5px rgba(255,255,255,.95), inset 0 -1px .5px -.5px rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.04);
   --dim: rgba(0,0,0,.36);
 }
 :root[data-theme="dark"], .theme-dark {
@@ -32,8 +29,6 @@
   --line: 51 51 51; --edge: rgba(255,255,255,.08); --chip: rgba(255,255,255,.08); --raised: rgba(255,255,255,.16); --focus: rgba(255,255,255,.42);
   --blue: 37 125 224; --link: 121 169 235; --money: 76 195 138; --alert: 240 96 100; --danger: 255 105 97; --warn: 247 144 9;
   --glass: rgba(58,58,58,.6); --rim: rgba(255,255,255,.2); --glass-edge: rgba(0,0,0,.35); --glass-shadow: 0 8px 28px rgba(0,0,0,.28); --shine: rgba(255,255,255,.5);
-  --control: linear-gradient(180deg, rgba(255,255,255,.115), rgba(255,255,255,.07));
-  --control-rim: inset 0 0 0 .5px rgba(255,255,255,.17), inset 0 1px .5px -.5px rgba(255,255,255,.38), inset 0 -1px .5px -.5px rgba(255,255,255,.16), 0 0 0 .5px rgba(0,0,0,.3);
   --dim: rgba(0,0,0,.55);
 }
 /* Apple's continuous corners, where the browser can draw them. */
@@ -75,24 +70,27 @@ body {
   /* An input as wide as what's typed, so a sign beside it ($, @) stays close. */
   .fit { field-sizing: content; min-width: 2ch; }
 
-  /* Liquid glass, as in Fellowsheap: everything you press, type in or choose from. `glass` floats over the page and blurs it,
-     `glass-ctl` sits on the page. Never for cards or rows. The one main button is solid. */
-  .glass-ctl { background: var(--control); box-shadow: var(--control-rim); }
-  .glass {
+  /* Flat: what you press, type in or choose from is one plain fill, with no blur, rim or shadow. `glass` is the same thing floating over
+     the page (a map, a conversation), so it's solid. Only the menu bar is Liquid Glass (`glass-bar`). The one main button is solid ink. */
+  .glass-ctl { background: var(--chip); }
+  .glass { background: rgb(var(--fill)); }
+  .glass-bar {
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
     box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1px 1px -.5px var(--shine), inset 0 -1px 1px -.5px var(--rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
   }
-  /* Over photos: see-through, on a 35% dim so white symbols stay readable. */
-  .glass-clear { background: rgba(0,0,0,.35); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3); }
+  /* A menu that opens beside its button. */
+  .pop-menu { background: rgb(var(--card)); border-radius: 22px; box-shadow: 0 0 0 .5px var(--edge), 0 12px 40px rgba(0,0,0,.18); }
+  /* Over photos: see-through, on a dim so white symbols stay readable. */
+  .glass-clear { background: rgba(0,0,0,.55); color: #fff; }
 
   /* One line to type in or choose from. */
   .field { @apply glass-ctl h-[50px] w-full min-w-0 appearance-none rounded-full px-4 text-body text-ink outline-none; }
   /* A menu to choose from ends with an arrow down. */
   select.field { padding-right: 42px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23868686' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") right 16px center / 16px 16px no-repeat, var(--control); }
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23868686' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") right 16px center / 16px 16px no-repeat, var(--chip); }
   .field-area { @apply glass-ctl w-full resize-none rounded-[24px] px-4 py-3.5 text-body text-ink outline-none; }
-  /* A choice: glass until it's picked. */
+  /* A choice: a plain fill until it's picked. */
   .pick { @apply glass-ctl inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-body text-ink; }
   .pick-on { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink px-4 text-body text-paper; }
   /* A quiet label, not pressable. */
@@ -100,8 +98,7 @@ body {
   .note-warn { border-radius: var(--r-card); background: rgb(var(--warn) / .12); padding: 16px; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .glass-ctl, .field, .field-area, .pick, .segments { background-color: rgb(var(--fill)); }
-  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-bar { background: rgb(var(--fill)); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .glass-clear { background: rgba(0,0,0,.8); }
 }
 @media (prefers-contrast: more) {
@@ -180,7 +177,7 @@ body {
 .text-tab[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
 /* A choice between two or three, side by side: a track with the chosen part raised. */
-.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--control); box-shadow: var(--control-rim); }
+.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--chip); }
 .segment { flex: 1 1 0; min-height: 40px; border-radius: 999px; font-size: 15px; line-height: 20px; color: rgb(var(--ink)); transition: background .2s; }
 .segment[aria-checked="true"] { background: var(--raised); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
 
@@ -197,6 +194,8 @@ body {
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .animate-sheet { animation: sheet-in .42s cubic-bezier(.32,.72,0,1); }
 .animate-fade { animation: fade-in .25s ease-out; }
+@keyframes pop-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.animate-pop-in { animation: pop-in .16s cubic-bezier(.23,1,.32,1); }
 .animate-pop { animation: pop .35s cubic-bezier(.32,.72,0,1); }
 /* Typing indicator: three dots rising in turn */
 @keyframes typing-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-3px); opacity: 1; } }

@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import type { Person } from "@/lib/types";
-import { Bookmark, Flag, Prohibit } from "./icons";
+import { Bookmark, Dots, Flag, Prohibit } from "./icons";
+import { PopMenu } from "./pop-menu";
 import { Group, Row, Sheet } from "./ui";
 
 const VISIT = ["They didn't show up", "The cut or price wasn't as agreed", "Cleanliness or safety", "Deposit problem", "Something else"];
@@ -26,15 +27,16 @@ export function ReportSheet({ open, onClose, name, subjectId, appointmentId, rev
 }
 
 /** The ··· menu on someone's page: save a barber, report or block anyone. */
-export function MemberMenu({ open, onClose, person, saved, onSave }: { open: boolean; onClose: () => void; person: Person; saved?: boolean; onSave?: () => void }) {
+export function MemberMenu({ person, saved, onSave, className }: { person: Person; saved?: boolean; onSave?: () => void; className?: string }) {
   const { requireAccount, setBlocked, blocked, showToast } = useApp();
   const [reporting, setReporting] = useState(false);
   const is = blocked.includes(person.id);
   return <>
-    <Sheet open={open} onClose={onClose} title={person.name} detent="auto"><Group className="!pt-1" footer={t("Blocking hides you from each other. You can undo it in Profile.")}>
-      {onSave && <Row icon={<Bookmark filled={saved} className="h-6 w-6" />} label={saved ? t("Remove from saved") : t("Save")} onClick={() => { onClose(); onSave(); }} />}
-      <Row icon={<Flag className="h-6 w-6" />} label={t("Report")} onClick={() => { onClose(); if (requireAccount()) setReporting(true); }} />
-      <Row destructive icon={<Prohibit className="h-6 w-6" />} label={is ? t("Unblock") : t("Block")} onClick={async () => { onClose(); if (requireAccount() && await setBlocked(person.id, !is)) showToast(is ? t("Unblocked") : t("Blocked")); }} /></Group></Sheet>
+    <PopMenu label={t("More")} className={className} items={[
+      ...(onSave ? [{ label: saved ? t("Remove from bookmarks") : t("Bookmark"), icon: Bookmark, onClick: onSave }] : []),
+      { label: t("Report"), icon: Flag, onClick: () => { if (requireAccount()) setReporting(true); } },
+      { label: is ? t("Unblock") : t("Block"), icon: Prohibit, danger: !is, onClick: async () => { if (requireAccount() && await setBlocked(person.id, !is)) showToast(is ? t("Unblocked") : t("Blocked")); } },
+    ]}><Dots className="h-6 w-6" /></PopMenu>
     <ReportSheet open={reporting} onClose={() => setReporting(false)} name={person.name} subjectId={person.id} />
   </>;
 }

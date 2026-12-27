@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Rating, useSaved } from "@/components/barber-bits";
 import { Gallery } from "@/components/gallery";
-import { Check, Dots, Share } from "@/components/icons";
+import { Check, Share } from "@/components/icons";
 import { HeaderSlot } from "@/components/back";
 import { MemberMenu } from "@/components/report-sheet";
 import { ShareSheet } from "@/components/share-sheet";
@@ -18,6 +18,7 @@ import { bookHref, profileHref } from "@/lib/links";
 import { linkText, safeHref } from "@/lib/profile-fields";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
+import { far } from "@/lib/units";
 import type { PublicProfile } from "@/lib/types";
 
 export default function ProfilePage() {
@@ -43,11 +44,11 @@ type Tab = "details" | "services" | "rules" | "reviews";
 function BarberPage({ b }: { b: BarberDetail }) {
   const { me, requireAccount } = useApp();
   const router = useRouter();
-  const [menu, setMenu] = useState(false), [tab, setTab] = useState<Tab>("services");
+  const [tab, setTab] = useState<Tab>("services");
   const [photo, setPhoto] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
-  const mine = b.id === me.id, live = b.status === "live", city = [b.city, b.state].filter(Boolean).join(", "), address = [b.shopName, b.address, city].filter(Boolean).join(", ");
+  const mine = b.id === me.id, live = b.status === "live" && (b.taking !== false || b.id === me.id), city = [b.city, b.state].filter(Boolean).join(", "), address = [b.shopName, b.address, city].filter(Boolean).join(", ");
   const [sharing, setSharing] = useState(false);
   const total = b.services.filter((s) => picked.includes(s.id)), price = total.reduce((n, s) => n + s.priceCents, 0);
   const today = weekday(dateIn(new Date(), b.timezone)), hoursOf = (d: (typeof DAY_KEYS)[number]) => { const h = b.hours[d]; return h ? `${clockText(h.from)} – ${clockText(h.to)}` : t("Closed"); };
@@ -77,7 +78,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
             {mine ? <><Link href="/dashboard?tab=setup" className={`${linkButton.filled} flex-1`}>{t("Edit your page")}</Link></> : <>
               {live && bookButton("min-w-0 flex-1")}
               <Button variant="tinted" className="min-w-0 flex-1" onClick={() => { if (requireAccount()) router.push(`/messages/new?to=${b.id}`); }}>{t("Message")}</Button>
-              <button type="button" aria-label={t("More")} onClick={() => setMenu(true)} className={round}><Dots className="h-6 w-6" /></button></>}
+              <MemberMenu person={b} saved={saved} onSave={() => void toggleSaved()} className={round} /></>}
           </div>
         </header>
 
@@ -91,7 +92,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
         </Group>
         <Group>
           {b.place === "shop" ? <><Row label={b.shopName ?? t("Shop")} sub={[b.address, city, b.directions].filter(Boolean).join(", ")} /><a href={mapsLink(address)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></>
-            : <Row label={[b.shopName, city].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {n} miles from {city}.", { n: b.travelMiles ?? 0, city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} />}
+            : <Row label={[b.shopName, city].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {far} from {city}.", { far: far(b.travelMiles ?? 0), city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} />}
           {hours && <Row label={<span className="font-semibold">{hours.text}</span>} sub={live ? b.next ? t("Next opening: {when}", { when: whenText(b.next, b.timezone, undefined, true) }) : t("Fully booked for the next two weeks") : undefined} />}
           {[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => <Row key={d} label={<span className={d === today ? "font-semibold" : ""}>{dayName(d)}</span>} detail={hoursOf(d)} />)}
         </Group>
@@ -118,7 +119,6 @@ function BarberPage({ b }: { b: BarberDetail }) {
         </TabPanel>
       </div>
       <Sheet open={Boolean(open)} onClose={() => setPhoto(null)} title={open?.caption || b.name}>{open && <Gallery key={photo} start={photo!} photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} photoClass="aspect-[4/5] max-h-[70dvh]" />}</Sheet>
-      <MemberMenu open={menu} onClose={() => setMenu(false)} person={b} saved={saved} onSave={() => void toggleSaved()} />
     </div>
   );
 }
@@ -131,13 +131,11 @@ function Tick({ on }: { on: boolean }) {
 function MemberPage({ p }: { p: PublicProfile }) {
   const { me, requireAccount } = useApp();
   const router = useRouter();
-  const [menu, setMenu] = useState(false);
   return (
     <div className="px-4">
       <div className="flex items-center gap-4"><Avatar person={p} size={88} /><div className="min-w-0"><h1 className="text-title1 [overflow-wrap:anywhere]">{p.name}</h1><p className="text-subhead text-muted">{[p.username && `@${p.username}`, p.city].filter(Boolean).join(" · ")}</p></div></div>
       {p.bio && <p className="mt-4 whitespace-pre-line text-body">{p.bio}</p>}
-      <div className="mt-5 flex gap-2">{p.id === me.id ? <Link href="/profile?edit=1" className={linkButton.tinted}>{t("Edit profile")}</Link> : <><Button onClick={() => { if (requireAccount()) router.push(`/messages/new?to=${p.id}`); }}>{t("Message")}</Button><Button variant="tinted" onClick={() => setMenu(true)}>{t("More")}</Button></>}</div>
-      <MemberMenu open={menu} onClose={() => setMenu(false)} person={p} />
+      <div className="mt-5 flex gap-2">{p.id === me.id ? <Link href="/settings/personal" className={linkButton.tinted}>{t("Edit profile")}</Link> : <><Button onClick={() => { if (requireAccount()) router.push(`/messages/new?to=${p.id}`); }}>{t("Message")}</Button><MemberMenu person={p} className="pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full glass-ctl" /></>}</div>
     </div>
   );
 }

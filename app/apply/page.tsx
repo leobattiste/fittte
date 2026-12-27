@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor } from "@/components/barber-editors";
 import { Check } from "@/components/icons";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { useTabInView } from "@/components/tabs";
 import { PlanPicker, planTerms } from "@/components/plan-picker";
 import { Button, Group, linkButton, LoadError, Row, Skeleton, Switch } from "@/components/ui";
 import { APPLY_STEPS, MISSING, payNames, placeName, publishBarber, specialtyName, whereText, type MyBarber } from "@/lib/barbers";
@@ -15,6 +16,7 @@ import { planAction } from "@/lib/pay";
 import type { Every } from "@/lib/plans";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
+import { far } from "@/lib/units";
 import { useMyBarber, type Editor } from "@/lib/use-my-barber";
 
 const StripePayouts = dynamic(() => import("@/components/stripe-payouts").then((m) => m.StripePayouts), { ssr: false });
@@ -32,7 +34,7 @@ function Apply() {
 
   if (!b || !editor) return (
     <>
-      <div className="px-4"><h1 className="sr-only">{t("Join as a barber")}</h1><p className="text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission.")}</p></div>
+      <div className="px-4"><h1 className="sr-only">{t("Become a barber")}</h1><p className="text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission.")}</p></div>
       <Group header={t("How it works")}>
         <Row label={t("1. Build your page")} sub={t("Nine short steps, about 15 minutes. It saves as you go.")} />
         <Row label={t("2. See it before anyone else")} sub={t("Preview your page exactly as clients will see it.")} />
@@ -61,9 +63,8 @@ function Apply() {
   const s = APPLY_STEPS[step - 1], n = left(step - 1);
   return (
     <>
-      <div className="px-4"><h1 className="text-subhead"><span className="text-muted">{t("Step {n} of {all}", { n: step, all })} · </span>{t(s.title)}</h1>
-        <div className="mt-2 flex gap-1" aria-hidden>{APPLY_STEPS.map((x, i) => <span key={x.key} className={`h-1 flex-1 rounded-full ${i < step ? "bg-ink" : "bg-chip"}`} />)}</div>
-        <p className="mt-4 text-body text-muted">{t(s.about)}</p></div>
+      <div className="px-4"><h1 className="sr-only">{t(s.title)}</h1><StepTabs step={step} done={(i) => i < all - 1 && !left(i).length && (APPLY_STEPS[i].key !== "payouts" || b.payouts)} go={go} />
+        <p className="mt-3 text-subhead text-muted">{t("Step {n} of {all}", { n: step, all })}</p><p className="mt-1 text-body text-muted">{t(s.about)}</p></div>
       {s.key === "personal" && <PersonalEditor e={editor} />}
       {s.key === "profile" && <ProfileEditor e={editor} />}
       {s.key === "place" && <PlaceEditor e={editor} />}
@@ -77,6 +78,12 @@ function Apply() {
         <div className="flex gap-2 px-4 pt-4"><Button variant="tinted" className="flex-1" onClick={() => go(step - 1)}>{t("Back")}</Button><Button className="flex-1" onClick={() => go(step + 1)}>{s.key === "payouts" && !b.payouts ? t("Skip for now") : t("Next")}</Button></div></>}
     </>
   );
+}
+
+/** Every step by name, in any order. A check means nothing is missing there. */
+function StepTabs({ step, done, go }: { step: number; done: (i: number) => boolean; go: (n: number) => void }) {
+  const strip = useTabInView(String(step));
+  return <nav aria-label={t("Steps")}><div ref={strip} className="text-tabs no-scrollbar">{APPLY_STEPS.map((s, i) => <button key={s.key} type="button" aria-current={i + 1 === step ? "page" : undefined} onClick={() => go(i + 1)} className="text-tab gap-1.5">{t(s.title)}{done(i) && <Check className="h-4 w-4" aria-label={t("Done")} />}</button>)}</div></nav>;
 }
 
 /** Stripe's own form, inside the page. Stripe may ask for identity details; we never see them. */
@@ -122,7 +129,7 @@ function PublishStep({ b, load, go }: { b: MyBarber; load: () => Promise<void>; 
   const said: Record<string, string> = {
     personal: [b.fullName, b.phone, [b.homeCity, b.homeState].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
     profile: [me.name, me.username && `@${me.username}`, b.specialties.map(specialtyName).join(", ")].filter(Boolean).join(" · "),
-    place: b.place ? [placeName(b.place), whereText(b), b.place === "mobile" && b.travelMiles ? t("{n} miles", { n: b.travelMiles }) : b.address].filter(Boolean).join(" · ") : "",
+    place: b.place ? [placeName(b.place), whereText(b), b.place === "mobile" && b.travelMiles ? far(b.travelMiles) : b.address].filter(Boolean).join(" · ") : "",
     photos: count(b.photos.length, "{n} photo", "{n} photos"), services: count(on, "{n} service", "{n} services"),
     hours: [count(open, "Open {n} day a week", "Open {n} days a week"), b.sameDay ? null : t("No same-day appointments")].filter(Boolean).join(" · "),
     booking: [b.instant ? t("Books instantly") : t("You approve each request"), payNames(b.payMethods), t("free until {n} h before", { n: b.cancelHours })].filter(Boolean).join(" · "),

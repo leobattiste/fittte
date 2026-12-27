@@ -1,4 +1,5 @@
 "use client";
+import { loadUnit } from "./unit-choice";
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { keepAlerts, turnOffAlerts } from "./device-alerts";
@@ -26,7 +27,7 @@ export function cleanLinks(l: SocialLinks): SocialLinks {
 }
 const GUEST: Me = {
   id: "", email: "", name: "", username: null, bio: "", avatarUrl: null, city: null, state: null, languages: [], links: {},
-  barber: null, payouts: false, newToRequests: false, isAdmin: false, lang: "en", prefs: { requests: true, messages: true, email: true }, unreadNotifications: 0,
+  barber: null, payouts: false, newToRequests: false, isPrivate: false, phone: "", isAdmin: false, lang: "en", prefs: { requests: true, messages: true, email: true }, unreadNotifications: 0,
 };
 
 interface Data {
@@ -72,7 +73,11 @@ const dropPending = (list: Message[], m: Message) => {
 interface Store extends Data {
   /** Loads the list and returns how many are unread. Throws when it can't load. */
   loadNotifications: () => Promise<number>;
-  markNotificationsRead: () => Promise<void>;
+  markNotificationsRead: (/** Ids to leave unread. */ except?: string[]) => Promise<void>;
+  /** Clears these for good. */ clearNotifications: (ids: string[]) => Promise<void>;
+  setNotificationRead: (id: string, read: boolean) => Promise<void>;
+  /** Hides these conversations, and what was said, from this account only. */ clearThreads: (ids: string[]) => Promise<void>;
+  setThreadUnread: (id: string, unread: boolean) => Promise<void>;
   updatePrefs: (p: Partial<NotificationPrefs>) => Promise<void>;
   loadBlocked: () => Promise<Person[]>;
   deleteAccount: () => Promise<boolean>;
@@ -91,7 +96,7 @@ interface Store extends Data {
   refresh: () => Promise<void>;
   loadProfile: (username: string) => Promise<PublicProfile | null>;
   uploadPhoto: (file: File) => Promise<string | null>;
-  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "newToRequests" | "city" | "state" | "languages" | "links">>) => Promise<boolean>;
+  updateProfile: (patch: Partial<Pick<Me, "name" | "username" | "bio" | "avatarUrl" | "newToRequests" | "isPrivate" | "phone" | "city" | "state" | "languages" | "links">>) => Promise<boolean>;
   sendMessage: (peerId: string, text: string) => Promise<string | null>;
   /** Loads the conversation. Returns false when it can't. */
   openThread: (id: string) => Promise<boolean>;
@@ -107,6 +112,7 @@ const Ctx = createContext<Store | null>(null);
 const LANG_KEY = "hb:lang";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  useEffect(loadUnit, []);
   const [data, setData] = useState<Data>(emptyData);
   const [loading, setLoading] = useState(true);
   const [language, setLanguage] = useState<Lang>("en");
@@ -155,7 +161,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         username: (a.username as string) ?? null, bio: String(a.bio ?? ""), avatarUrl: (a.avatar_url as string) ?? null,
         city: (a.city as string) ?? null, state: (a.state as string) ?? null, languages: (a.languages as string[]) ?? [], links: (a.links as SocialLinks) ?? {},
         barber: (a.barber as Me["barber"]) ?? null, payouts: Boolean((a.payouts as Row | null)?.enabled),
-        newToRequests: Boolean(a.new_to_requests), isAdmin: Boolean(a.is_admin), lang: isLang(a.lang) ? a.lang : "en",
+        newToRequests: Boolean(a.new_to_requests), isPrivate: Boolean(a.is_private), phone: String(a.phone ?? ""), isAdmin: Boolean(a.is_admin), lang: isLang(a.lang) ? a.lang : "en",
         prefs: { ...GUEST.prefs, ...((a.notification_prefs as Partial<NotificationPrefs>) ?? {}) },
         unreadNotifications: Number(a.unread_notifications ?? 0),
       },
@@ -242,7 +248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sb = getSupabase();
   const set = setData;
   const ready = !loading && (!session || Boolean(data.me.id));
-  const unread = data.threads.reduce((n, t) => n + (t.status === "declined" || t.lastFromMe ? 0 : t.unread), 0);
+  const unread = data.threads.reduce((n, t) => n + (t.status === "declined" ? 0 : t.unread), 0);
 
   /* ───────── Actions ───────── */
   const store: Store = useMemo(() => ({
@@ -287,6 +293,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (patch.bio !== undefined) upd.bio = patch.bio.slice(0, 600);
         if (patch.avatarUrl !== undefined) upd.avatar_url = patch.avatarUrl;
         if (patch.newToRequests !== undefined) upd.new_to_requests = patch.newToRequests;
+        if (patch.isPrivate !== undefined) upd.is_private = patch.isPrivate;
+        if (patch.phone !== undefined) upd.phone = patch.phone.trim().slice(0, 24);
         const txt = (v: string | null | undefined, n: number) => (v ?? "").trim().slice(0, n) || null;
         if (patch.city !== undefined) upd.city = txt(patch.city, 60);
         if (patch.state !== undefined) upd.state = txt(patch.state, 40);
@@ -396,9 +404,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return list.filter((n) => !n.read).length;
     },
 
-    markNotificationsRead: async () => {
-      set((d) => ({ ...d, me: { ...d.me, unreadNotifications: 0 }, notifications: d.notifications.map((n) => ({ ...n, read: true })) }));
-      if (session) await sb!.rpc("mark_notifications_read");
+    markNotificationsRead: async (except = []) => {
+      const stay = new Set(except), now = dataRef.current.notifications, left = now.filter((n) => !n.read && stay.has(n.id)).length;
+      set((d) => ({ ...d, me: { ...d.me, unreadNotifications: left }, notifications: d.notifications.map((n) => (stay.has(n.id) ? n : { ...n, read: true })) }));
+      if (!session) return;
+      if (!left) await sb!.rpc("mark_notifications_read"); else await sb!.rpc("set_notifications_read", { p_ids: now.filter((n) => !n.read && !stay.has(n.id)).map((n) => n.id), p_read: true });
+    },
+
+    clearNotifications: async (ids) => {
+      const before = data.notifications, gone = new Set(ids);
+      set((d) => ({ ...d, notifications: d.notifications.filter((n) => !gone.has(n.id)), me: { ...d.me, unreadNotifications: Math.max(0, d.me.unreadNotifications - before.filter((n) => gone.has(n.id) && !n.read).length) } }));
+      const { error } = await sb!.rpc("clear_notifications", { p_ids: ids });
+      if (error) { fail(error); set((d) => ({ ...d, notifications: before })); }
+    },
+    setNotificationRead: async (id, read) => {
+      const put = (to: boolean) => set((d) => ({ ...d, notifications: d.notifications.map((n) => (n.id === id ? { ...n, read: to } : n)), me: { ...d.me, unreadNotifications: Math.max(0, d.me.unreadNotifications + (to ? -1 : 1)) } }));
+      put(read);
+      const { error } = await sb!.rpc("set_notifications_read", { p_ids: [id], p_read: read });
+      if (error) { fail(error); put(!read); }
+    },
+    clearThreads: async (ids) => {
+      const before = data.threads;
+      set((d) => ({ ...d, threads: d.threads.filter((t) => !ids.includes(t.id)) }));
+      const { error } = await sb!.rpc("clear_threads", { p_ids: ids });
+      if (error) { fail(error); set((d) => ({ ...d, threads: before })); }
+    },
+    setThreadUnread: async (id, unreadNow) => {
+      const before = data.threads;
+      set((d) => ({ ...d, threads: d.threads.map((t) => (t.id === id ? { ...t, unread: unreadNow ? Math.max(1, t.unread) : 0 } : t)) }));
+      const { error } = await sb!.rpc("set_thread_unread", { p_thread: id, p_unread: unreadNow });
+      if (error) { fail(error); set((d) => ({ ...d, threads: before })); }
     },
 
     updatePrefs: async (p) => {

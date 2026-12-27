@@ -106,7 +106,7 @@ export function Row({
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className="-my-2 -mr-1 grid h-11 w-[70px] shrink-0 place-items-center disabled:opacity-45">
-      <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue shadow-[inset_0_1px_.5px_-.5px_rgba(255,255,255,.5)]" : "glass-ctl")}>
+      <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue" : "glass-ctl")}>
         <span className={clsx("absolute left-0 top-[2px] h-6 w-[38px] rounded-full bg-white shadow-sm transition-transform duration-300 ease-ios", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
       </span>
     </button>
@@ -122,7 +122,7 @@ export function Segmented<T extends string>({ options, value, onChange, label = 
   );
 }
 
-/** A glass pill with what is chosen and an arrow; the device's own menu opens on it. `shown` replaces the option's name on the pill. */
+/** A pill with what is chosen and an arrow; the device's own menu opens on it. `shown` replaces the option's name on the pill. */
 export function Dropdown<T extends string>({ label, value, options, onPick, shown, disabled, className }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; shown?: string; disabled?: boolean; className?: string }) {
   return (
     <label className={clsx("field-box glass-ctl relative inline-flex h-[46px] min-w-0 items-center justify-between gap-3 rounded-full pl-4 pr-3.5 text-body", className)}>

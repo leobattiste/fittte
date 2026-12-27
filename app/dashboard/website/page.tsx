@@ -17,7 +17,7 @@ export default function Website() {
   const [b, setB] = useState<BarberDetail | null>(null), [sharing, setSharing] = useState(false);
   useEffect(() => { if (me.id) void getBarber(me.id).then(setB).catch(() => {}); }, [me.id]);
   if (failed) return <LoadError text={t("We couldn't load your website. Check your connection and try again.")} onRetry={() => void load()} />;
-  if (site === null) return <Empty page title={t("Websites are for barbers")} text={t("Start your barber page and your website is made from it.")} action={<Link href="/apply" className={linkButton.filled}>{t("Join as a barber")}</Link>} />;
+  if (site === null) return <Empty page title={t("Websites are for barbers")} text={t("Start your barber page and your website is made from it.")} action={<Link href="/apply" className={linkButton.filled}>{t("Become a barber")}</Link>} />;
   if (!site) return <div className="px-4"><Skeleton className="h-[120px]" /><Skeleton className="mt-4 h-[420px]" /></div>;
   const url = `${SITE}/${me.username ?? ""}`, up = site.on && live && Boolean(me.username), said = up ? t("Everyone can see it.") : !me.username ? t("Add a username first. It becomes your address.") : live ? t("Only you can see it.") : t("It goes public with your page.");
   const text = (key: "headline" | "phone", label: string, max: number, placeholder: string, type = "text") => <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{label}</span><input type={type} maxLength={max} placeholder={placeholder} className="field" value={site[key]} onChange={(e) => change({ [key]: e.target.value })} /></label>;

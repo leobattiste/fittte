@@ -6,10 +6,11 @@ import { adminAppointments, adminBarbers, manageBarber, placeName, type AdminApp
 import { useApp } from "@/lib/store";
 import { Tabs } from "@/components/tabs";
 import { AccountsPanel, SettingsPanel, SuspendSheet, type Target } from "@/components/admin-tools";
-import { NavBar, Button, Empty, LoadError, Skeleton } from "@/components/ui";
+import { NavBar, Button, Empty, linkButton, LoadError, Skeleton } from "@/components/ui";
 
 type Tab = "barbers" | "drafts" | "appointments" | "reports" | "accounts" | "settings";
 const STATUS: Record<AdminBarber["status"], string> = { draft: "Draft", live: "Live", paused: "Paused by them", removed: "Taken down" };
+interface AdminFeedback { id: string; kind: "problem" | "idea"; body: string; created_at: string; name: string; user_id: string | null }
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 interface AdminReport {
   review: boolean;
@@ -22,6 +23,7 @@ export default function Admin() {
   const { showToast, me, ready } = useApp();
   const [tab, setTab] = useState<Tab>("barbers");
   const [reports, setReports] = useState<AdminReport[] | null>(null);
+  const [notes, setNotes] = useState<AdminFeedback[]>([]);
   const [failed, setFailed] = useState(false);
   const [barbers, setBarbers] = useState<AdminBarber[] | null>(null);
   const [visits, setVisits] = useState<AdminAppointment[] | null>(null);
@@ -39,7 +41,8 @@ export default function Admin() {
   const load = useCallback(async () => {
     if (!me.isAdmin) return;
     setFailed(false);
-    const [r, b, v] = await Promise.allSettled([sb!.rpc("admin_reports"), adminBarbers(), adminAppointments()]);
+    const [r, b, v, f] = await Promise.allSettled([sb!.rpc("admin_reports"), adminBarbers(), adminAppointments(), sb!.rpc("admin_feedback")]);
+    if (f.status === "fulfilled" && !f.value.error) setNotes((f.value.data ?? []) as AdminFeedback[]); else setFailed(true);
     if (r.status === "fulfilled" && !r.value.error) setReports((r.value.data ?? []) as AdminReport[]); else setFailed(true);
     if (b.status === "fulfilled") setBarbers(b.value); else setFailed(true);
     if (v.status === "fulfilled") setVisits(v.value); else setFailed(true);
@@ -75,7 +78,7 @@ export default function Admin() {
       <NavBar title="Admin" />
       <div className="mx-4"><Tabs id="admin" label="Admin" value={tab} onChange={setTab} options={[
         { value: "barbers", label: "Barbers" }, { value: "drafts", label: `Drafts${drafts.length ? ` (${drafts.length})` : ""}` }, { value: "appointments", label: "Appointments" },
-        { value: "reports", label: `Reports${reports?.length ? ` (${reports.length})` : ""}` }, { value: "accounts", label: "Accounts" }, { value: "settings", label: "Settings" },
+        { value: "reports", label: `Reports${(reports?.length ?? 0) + notes.length ? ` (${(reports?.length ?? 0) + notes.length})` : ""}` }, { value: "accounts", label: "Accounts" }, { value: "settings", label: "Settings" },
       ]} /></div>
       {failed && <LoadError text="Some of this couldn't load. Check your connection and try again." onRetry={() => void load()} />}
       <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
@@ -112,7 +115,9 @@ export default function Admin() {
 
       {tab !== "reports" ? null : (
         <div className="flex flex-col gap-3 px-4 pt-4">
-          {reports === null ? !failed && <Skeleton className="h-[160px] rounded-card" /> : !reports.length && <p className="text-subhead text-muted">No open reports.</p>}
+          {reports === null ? !failed && <Skeleton className="h-[160px] rounded-card" /> : !reports.length && !notes.length && <p className="text-subhead text-muted">No open reports.</p>}
+          {notes.map((n) => <article key={n.id} className="card p-4"><p className="text-footnote text-muted">{new Date(n.created_at).toLocaleString()} · from {n.name}</p><p className="mt-1 text-headline">{n.kind === "idea" ? "Idea" : "Problem"}</p><p className="mt-1 whitespace-pre-line text-body [overflow-wrap:anywhere]">{n.body}</p>
+            <div className="mt-3 flex gap-2">{n.user_id && n.user_id !== me.id && <Link href={`/messages/new?to=${n.user_id}&name=${encodeURIComponent(n.name)}`} className={`${linkButton.tinted} flex-1`}>Message</Link>}<Button className="flex-1" disabled={busyId === n.id} onClick={async () => { setBusyId(n.id); const { error } = await sb!.rpc("admin_close_feedback", { p_id: n.id }); setBusyId(null); if (error) showToast(errText(error)); else { showToast("Marked handled"); setNotes((l) => l.filter((x) => x.id !== n.id)); } }}>Mark handled</Button></div></article>)}
           {reports?.map((r) => (
             <article key={r.id} className="card p-4">
               <p className="text-footnote text-muted">{new Date(r.created_at).toLocaleString()} · from {r.reporter}</p>

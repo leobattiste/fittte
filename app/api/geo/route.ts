@@ -18,7 +18,8 @@ const fromGeoapify = (p: GeoapifyProps): Place => {
 type PhotonFeature = { geometry: { coordinates: [number, number] }; properties: { name?: string; housenumber?: string; street?: string; city?: string; district?: string; county?: string; state?: string; countrycode?: string; type?: string } };
 const fromPhoton = (f: PhotonFeature): Place => {
   const p = f.properties;
-  const city = (p.type === "city" || p.type === "locality" || p.type === "district" ? p.name : p.city ?? p.name) ?? null;
+  // A street or a building is never the city.
+  const city = (["city", "locality", "district"].includes(p.type ?? "") ? p.name : p.city ?? (["house", "street"].includes(p.type ?? "") ? p.district : p.name)) ?? null;
   const state = stateCode(p.state);
   const street = p.housenumber && p.street ? `${p.housenumber} ${p.street}` : null;
   return { label: [street, city, state].filter(Boolean).join(", "), street, city, state, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
     const r = await fetch(url, { headers: { "User-Agent": UA }, next: { revalidate: 86400 } });
     if (!r.ok) throw new Error(String(r.status));
     const data = (await r.json()) as { features?: PhotonFeature[] };
-    const places = (data.features ?? []).filter((f) => f.properties.countrycode === "US").map(fromPhoton);
+    const places = (data.features ?? []).filter((f) => f.properties.countrycode === "US").map(fromPhoton).filter((p) => p.city);
     return ok(places.filter((p, i) => places.findIndex((x) => x.label === p.label) === i).slice(0, 6));
   } catch {
     return Response.json({ places: [], error: "Location lookup isn't available right now." }, { status: 502 });

@@ -13,6 +13,7 @@ import { Camera, CaretLeft, CaretRight, CutOut, Plus, X } from "./icons";
 import { LocationInput } from "./location";
 import { CutOutSheet } from "./cut-out";
 import { WriteForMe } from "./write-for-me";
+import { far } from "@/lib/units";
 import { Dropdown, Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 
 /* The pieces of a barber's page. The application and Dashboard › Setup show the same ones. Each saves when you leave it. */
@@ -98,7 +99,7 @@ export function PlaceEditor({ e }: { e: Editor }) {
         {!mobile && <Save label={t("Street address")} value={b.address ?? ""} max={160} placeholder="1200 W Colonial Dr, Suite 4" onSave={(v) => locate(v)} />}
         <div><p className="px-4 pb-2 text-subhead text-muted">{mobile ? t("City you start from") : t("City")}</p><LocationInput label={t("City")} placeholder="Orlando" value={[b.city, b.state].filter(Boolean).join(", ")} onPick={(p) => { if (!p.city) return showToast(t("Pick a city from the list")); void locate(mobile ? "" : b.address ?? "", p); }} onError={showToast} /></div>
         {!mobile && <Save label={t("Additional directions, optional")} area max={300} value={b.directions} placeholder={t("Parking, which door, what floor")} hint={b.place === "studio" ? t("Shown with the address, once an appointment is confirmed.") : undefined} onSave={(directions) => save({ directions })} />}
-        {mobile && <div role="group" aria-label={t("How far you travel")}><p className="px-4 pb-2 text-subhead text-muted">{t("How far you travel")}</p><div className="flex flex-wrap gap-2">{MILES.map((n) => <button key={n} type="button" aria-pressed={b.travelMiles === n} onClick={() => void save({ travelMiles: n })} className={b.travelMiles === n ? "pick-on" : "pick"}>{t("{n} miles", { n })}</button>)}</div>
+        {mobile && <div role="group" aria-label={t("How far you travel")}><p className="px-4 pb-2 text-subhead text-muted">{t("How far you travel")}</p><div className="flex flex-wrap gap-2">{MILES.map((n) => <button key={n} type="button" aria-pressed={b.travelMiles === n} onClick={() => void save({ travelMiles: n })} className={b.travelMiles === n ? "pick-on" : "pick"}>{far(n)}</button>)}</div>
           <p className="px-4 pt-3 text-footnote text-muted">{b.state === "FL" ? t("Florida lets licensed barbers shampoo, cut and style hair outside a shop. Other services may have to be done in a registered shop.") : t("Check your state's rules for cutting hair outside a shop.")}</p></div>}
       </>}
     </div>
@@ -252,22 +253,23 @@ export function AvailabilityEditor({ e }: { e: Editor }) {
 }
 
 /** How a booking is confirmed and paid, and the rules clients agree to. The database holds both sides to them. */
-export function BookingEditor({ e }: { e: Editor }) {
+/** `part` shows half of it: how booking works, or the rules. */
+export function BookingEditor({ e, part }: { e: Editor; part?: "booking" | "policies" }) {
   const { b, save } = e;
   const [pays, setPays] = useState(b.payMethods); useEffect(() => { setPays(b.payMethods); }, [b.payMethods.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    <div className="px-4 pt-7 lg:max-w-[680px]"><p className="px-4 pb-2 text-subhead text-muted">{t("Confirmation")}</p>
+    {part !== "policies" && <><div className="px-4 pt-7 lg:max-w-[680px]"><p className="px-4 pb-2 text-subhead text-muted">{t("Confirmation")}</p>
       <Segmented label={t("Confirmation")} value={b.instant ? "now" : "ask"} onChange={(v) => void save({ instant: v === "now" })} options={[{ value: "now", label: t("Instant") }, { value: "ask", label: t("I approve each one") }]} />
       <p className="px-4 pt-2 text-footnote text-muted">{b.instant ? t("Clients get the time right away.") : t("You accept or decline each request. The time is held while you decide.")}</p></div>
     <div className="px-4 pt-6 lg:max-w-[680px]"><Picks label={t("How clients can pay you in person")} options={PAY_METHODS.map(([k, n]) => [k, t(n)])} value={pays} onChange={(payMethods) => { setPays(payMethods); void save({ payMethods }); }} /></div>
     <div className="px-4 pt-6 lg:max-w-[680px]"><p className="px-4 pb-2 text-subhead text-muted">{t("Deposit to book")}</p>
       <Segmented label={t("Deposit to book")} value={b.deposit} onChange={(deposit) => void save({ deposit })} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} />
-      <p className="px-4 pt-2 text-footnote text-muted">{b.deposit === "none" ? t("Clients pay everything in person.") : b.payouts ? t("Paid online when they book, for every service. You can change it for one service in Services.") : t("Paid online when they book. Starts once your payouts are set up. Until then, clients pay you in person.")}</p></div>
-    <Group header={t("Your policies")} footer={t("Clients see these before they book, and we apply them for both of you.")}>
+      <p className="px-4 pt-2 text-footnote text-muted">{b.deposit === "none" ? t("Clients pay everything in person.") : b.payouts ? t("Paid online when they book, for every service. You can change it for one service in Services.") : t("Paid online when they book. Starts once your payouts are set up. Until then, clients pay you in person.")}</p></div></>}
+    {part !== "booking" && <Group header={t("Your policies")} footer={t("Clients see these before they book, and we apply them for both of you.")}>
       <Choose label={t("Free cancelling until")} value={b.cancelHours} options={RULE_HOURS.map(hoursBefore)} onPick={(cancelHours) => void save({ cancelHours })} />
       <Choose label={t("Rescheduling until")} value={b.moveHours} options={RULE_HOURS.map(hoursBefore)} onPick={(moveHours) => void save({ moveHours })} />
       <Choose label={t("Late clients: you wait")} value={b.lateMin} options={[5, 10, 15, 20, 30].map((n): [number, string] => [n, lengthText(n)])} onPick={(lateMin) => void save({ lateMin })} />
       <Choose label={t("Missed visit")} value={b.noShow} options={[["keep", t("I keep the deposit")], ["refund", t("I give it back")]]} onPick={(noShow) => void save({ noShow })} />
-    </Group>
+    </Group>}
   </>;
 }

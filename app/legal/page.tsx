@@ -7,7 +7,8 @@ import { CaretRight } from "@/components/icons";
 const DOCS = [
   { href: "/legal/terms", label: "Terms of service" },
   { href: "/legal/privacy", label: "Privacy policy" },
-  { href: "/legal/guidelines", label: "Community rules" },
+  { href: "/legal/guidelines", label: "Community guidelines" },
+  { href: "/legal/cookies", label: "Cookie policy" },
 ];
 
 /** Legal index: Terms, privacy and rules. */

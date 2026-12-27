@@ -75,6 +75,12 @@ export const timeOf = (iso: string | number | Date, tz: string, l: Lang = curren
 /** "09:00" as people say it. */
 export const clockText = (v: string, l: Lang = current) => { const [h, m] = v.split(":").map(Number); return clock(h % 24, m, l); };
 
+/** For small places: "9 am", "9:30 am", "9 h". */
+export const shortClock = (h: number, min: number, l: Lang = current) => (l === "fr" ? clock(h, min, l) : `${h % 12 || 12}${min ? `:${String(min).padStart(2, "0")}` : ""}\u00a0${h % 24 < 12 ? "am" : "pm"}`);
+export const shortTime = (iso: string | number | Date, tz: string, l: Lang = current) => { const p = parts(iso, tz); return shortClock(p.h, p.min, l); };
+/** "Tue", "mar", "mar." */
+export const shortDay = (d: Day, l: Lang = current) => { const s = dayName(d, l).slice(0, 3); return l === "en" ? s : l === "fr" ? `${s.toLowerCase()}.` : s.toLowerCase(); };
+
 /** "Today", "Tomorrow", or "Saturday, January 3". */
 export function dayLabel(date: string, tz: string, l: Lang = current, short = false) {
   const today = dateIn(new Date(), tz);

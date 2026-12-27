@@ -1,5 +1,5 @@
 import { looksFor, plain, readSearch } from "./assist";
-import { count, addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
+import { count, addDays, dateIn, fullDay, LANGS, moment, shortDay, shortTime, t, translate, weekday, type Day } from "./i18n";
 import type { Plan } from "./plans";
 import { errText, getSupabase } from "./supabase";
 
@@ -59,7 +59,7 @@ export interface Barber {
   years: number | null; languages: string[]; instant: boolean; cancelHours: number; fromCents: number | null; categories: Category[];
   rating: number | null; reviews: number; miles: number | null; next: string | null; saved: boolean;
   hours?: Hours; /** When time off that covers this moment ends; "infinity" when it doesn't. */ awayUntil?: string | null;
-  /** The names of their services. */ offers?: string[]; /** An example page: an admin can try booking it, and nothing is ever charged. */ demo?: boolean;
+  /** The names of their services. */ offers?: string[]; /** False while they paused bookings; the page stays. */ taking?: boolean; /** An example page: an admin can try booking it, and nothing is ever charged. */ demo?: boolean;
 }
 export interface Review { id: string; rating: number; body: string; photoUrl: string | null; author: string; createdAt: string }
 /** Featured photos first, the same order as the card on the Barbers list. */
@@ -80,7 +80,7 @@ export interface Appointment {
   services: { id: string; name: string; priceCents: number; minutes: number }[]; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null;
   status: AppointmentStatus; holdUntil: string | null; place: PlaceType; /** False while the exact place is still hidden: then `shop` is only the area. */ exact: boolean; shop: string; directions: string; miles: number | null;
   note: string; photoUrl: string | null; cancelHours: number; moveHours: number; lateMin: number; noShow: "keep" | "refund"; cancelReason: string | null; cancelledByMe: boolean | null;
-  createdAt: string; reviewed: boolean; visits: number | null; refund?: boolean; demo?: boolean;
+  createdAt: string; reviewed: boolean; visits: number | null; /** The client's number, for the barber, once it's confirmed. */ phone?: string | null; refund?: boolean; demo?: boolean;
   peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
 }
 export interface TimeOff { id: string; startsAt: string; endsAt: string; note: string }
@@ -89,7 +89,7 @@ export interface MyBarber {
   years: number | null; hours: Hours; sameDay: boolean; instant: boolean; payMethods: string[]; deposit: "none" | "ten" | "full"; moveHours: number; lateMin: number; noShow: "keep" | "refund"; noticeMin: number; advanceDays: number; bufferMin: number; cancelHours: number;
   fullName: string | null; birthdate: string | null; phone: string | null; homeCity: string | null; homeState: string | null;
   /** They pressed Publish; the page goes live once a plan is started. */
-  ready: boolean; plan: Plan; missing: string[]; payouts: boolean;
+  ready: boolean; /** False while bookings are paused; the page stays up. */ taking: boolean; plan: Plan; missing: string[]; payouts: boolean;
   services: (Service & { active: boolean })[]; photos: Photo[]; timeOff: TimeOff[];
 }
 export interface AdminBarber {
@@ -152,6 +152,8 @@ export const addTimeOff = (from: string, to: string, note: string) => call<strin
 export const removeTimeOff = (id: string) => call<void>("remove_time_off", { p_id: id });
 /** Records both confirmations. Live now with a plan; otherwise picking one is next. */
 export const publishBarber = (terms: boolean, license: boolean) => call<{ live: boolean; missing: string[] }>("publish_barber", { p_terms: terms, p_license: license });
+/** Pausing bookings keeps the page up; `pauseBarber` takes it out of sight. */
+export const takeBookings = (on: boolean) => call<void>("take_bookings", { p_on: on });
 export const pauseBarber = (paused: boolean) => call<void>("pause_barber", { p_paused: paused });
 
 /* ───────── Their own website, and Studio ───────── */
@@ -219,7 +221,8 @@ export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "p
 
 /* ───────── Open or closed ───────── */
 /** "Open until 7:00 PM", "Opens at 9:00 AM" or "Opens Tuesday at 9:00 AM", on the barber's clock. Breaks and time off count as closed. */
-export function openText(b: Pick<Barber, "hours" | "awayUntil" | "timezone">, now = new Date()): { open: boolean; text: string } | null {
+export function openText(b: Pick<Barber, "hours" | "awayUntil" | "timezone"> & { taking?: boolean }, now = new Date()): { open: boolean; text: string } | null {
+  if (b.taking === false) return { open: false, text: t("Not taking bookings") };
   if (!b.hours) return null;
   const back = b.awayUntil ? Date.parse(b.awayUntil) : 0, from = new Date(Math.max(+now, back || 0)), closed = { open: false, text: t("Closed for now") };
   if (Number.isNaN(back)) return closed;
@@ -230,13 +233,13 @@ export function openText(b: Pick<Barber, "hours" | "awayUntil" | "timezone">, no
     // The day's open stretches, around its breaks.
     const breaks = [...h.breaks].sort((x, y) => x.from.localeCompare(y.from)), starts = [h.from, ...breaks.map((x) => x.to)], ends = [...breaks.map((x) => x.from), h.to];
     for (const [k, start] of starts.entries()) {
-      const s = +moment(date, start, b.timezone), e = +moment(date, ends[k], b.timezone);
-      if (e <= +from || e <= s) continue;
-      if (s <= +now && +from === +now) return { open: true, text: t("Open until {time}", { time: clockText(ends[k]) }) };
-      const time = s >= +from ? clockText(start) : timeOf(from, b.timezone);
-      if (date === today) return { open: false, text: t("Opens at {time}", { time }) };
-      if (date === addDays(today, 1)) return { open: false, text: t("Opens tomorrow at {time}", { time }) };
-      return { open: false, text: date < addDays(today, 7) ? t("Opens {day} at {time}", { day: dayName(weekday(date)), time }) : t("Opens {day}", { day: fullDay(date) }) };
+      const s = moment(date, start, b.timezone), e = moment(date, ends[k], b.timezone);
+      if (+e <= +from || +e <= +s) continue;
+      if (+s <= +now && +from === +now) return { open: true, text: t("Open until {time}", { time: shortTime(e, b.timezone) }) };
+      const time = shortTime(+s >= +from ? s : from, b.timezone);
+      // Today and tomorrow need no day: it's simply the next time they open.
+      if (date <= addDays(today, 1)) return { open: false, text: t("Opens {time}", { time }) };
+      return { open: false, text: date < addDays(today, 7) ? t("Opens {time} {day}", { day: shortDay(weekday(date)), time }) : t("Opens {day}", { day: fullDay(date, undefined, true) }) };
     }
   }
   return closed;
@@ -290,8 +293,11 @@ export const HALF_HOURS = Array.from({ length: 49 }, (_, i) => `${String(Math.fl
 
 export const mapsLink = (place: string) => `https://maps.apple.com/?q=${encodeURIComponent(place)}`;
 /** A calendar file for "Add to calendar". */
-export function calendarFile(a: Appointment, site: string) {
+export const calendarFile = (a: Appointment, site: string) => calendarOf([a], site);
+/** Several appointments as one calendar, for a calendar that follows the feed. */
+export function calendarOf(list: Appointment[], site: string, name?: string) {
   const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, ""), esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Frechcut//EN", "BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
-    `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Frechcut//EN", ...(name ? [`X-WR-CALNAME:${esc(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"] : []),
+    ...list.flatMap((a) => ["BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
+      `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
 }

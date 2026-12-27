@@ -28,13 +28,14 @@ export interface Me extends Person {
   barber: BarberStatus | null;
   /** Their Stripe account can take deposits. */
   payouts: boolean;
-  /** Messages from new people wait in Requests. */ newToRequests: boolean; isAdmin: boolean; lang: Lang; prefs: NotificationPrefs; unreadNotifications: number;
+  /** Messages from new people wait in Requests. */ newToRequests: boolean; /** Only people they booked or talked with can open their profile. */ isPrivate: boolean; phone: string; isAdmin: boolean; lang: Lang; prefs: NotificationPrefs; unreadNotifications: number;
 }
-export interface NotificationPrefs { requests: boolean; messages: boolean; email: boolean }
+/** Missing means on, except `offers`, which nobody gets without asking. */
+export interface NotificationPrefs { requests: boolean; messages: boolean; email: boolean; push?: boolean; reminders?: boolean; bookings?: boolean; reviews?: boolean; offers?: boolean }
 
 export interface AppNotification {
   id: string;
-  kind: "request" | "message" | "booking" | "review" | "report";
+  kind: "request" | "message" | "booking" | "review" | "report" | "feedback";
   createdAt: string;
   read: boolean;
   amountCents: number | null;

@@ -1,4 +1,5 @@
 "use client";
+import { far as farText } from "@/lib/units";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -52,7 +53,7 @@ function Book() {
 
   if (failed) return <LoadError text={t("We couldn't load this page. Check your connection and try again.")} onRetry={() => void load()} />;
   if (b === undefined) return <div className="px-4"><Skeleton className="h-[90px]" /><Skeleton className="mt-4 h-[320px]" /></div>;
-  if (!b) return <Empty page title={t("This barber isn't taking bookings right now")} text={t("Try again later, or find another barber near you.")} action={<Link href="/barbers" className={linkButton.filled}>{t("Find a barber")}</Link>} />;
+  if (!b || (b.taking === false && b.id !== me.id && !moveId)) return <Empty page title={t("This barber isn't taking bookings right now")} text={t("Try again later, or find another barber near you.")} action={<Link href="/barbers" className={linkButton.filled}>{t("Find a barber")}</Link>} />;
   if (b.id === me.id) return <Empty page title={t("This is your booking page")} text={t("Clients pick a service and a time here. To add someone yourself, use Add walk-in in your Dashboard.")} action={<Link href="/dashboard" className={linkButton.filled}>{t("Dashboard")}</Link>} />;
   if (done) return <AfterBooking first={done} moved={Boolean(moving)} />;
 
@@ -85,7 +86,7 @@ function Book() {
 
       {mobile && !moving && <section className="space-y-4 px-4 pt-7">
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Your address")}</p><LocationInput address label={t("Your address")} placeholder="1200 W Colonial Dr, Orlando" value={spot?.address ?? ""} onError={showToast} onClear={() => setSpot(null)} onPick={(p) => { if (!p.street) return showToast(t("Pick a full street address from the list")); setSpot({ address: p.label, city: p.city, lat: p.lat, lng: p.lng }); }} />
-          <p className={`px-4 pt-1.5 text-footnote ${far ? "text-danger" : "text-muted"}`} role="status">{far ? t("That address is outside the area this barber travels to") : t("{name} comes to you, up to {n} miles from {city}. They see your address once the appointment is confirmed.", { name: b.name, n: b.travelMiles ?? 0, city: b.city ?? "" })}</p></div>
+          <p className={`px-4 pt-1.5 text-footnote ${far ? "text-danger" : "text-muted"}`} role="status">{far ? t("That address is outside the area this barber travels to") : t("{name} comes to you, up to {far} from {city}. They see your address once the appointment is confirmed.", { name: b.name, far: farText(b.travelMiles ?? 0), city: b.city ?? "" })}</p></div>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Apartment or gate code, optional")}</span><input value={unit} onChange={(e) => setUnit(e.target.value.slice(0, 60))} className="field" /></label>
       </section>}
 

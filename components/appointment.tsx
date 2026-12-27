@@ -11,11 +11,13 @@ import { depositCheckout, sendRefund } from "@/lib/pay";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
 import { openPass, useWallet } from "@/lib/wallet-link";
-import { Dots } from "./icons";
+import { CalendarPlus, Chat, CheckCircle, Clock, Dots, Flag, MapPin, Phone, ReceiptIcon_, UserMinus, Wallet, XCircle } from "./icons";
+import { PopMenu, type PopItem } from "./pop-menu";
 import { MoveSheet } from "./barber-tools";
 import { ReportSheet } from "./report-sheet";
 import { ReviewSheet } from "./review-sheet";
-import { Avatar, Button, Group, linkButton, Row, Sheet } from "./ui";
+import { far } from "@/lib/units";
+import { Avatar, Button, linkButton, Sheet } from "./ui";
 
 export function saveCalendarFile(a: Appointment) {
   const url = URL.createObjectURL(new Blob([calendarFile(a, SITE)], { type: "text/calendar" }));
@@ -27,7 +29,7 @@ export function saveCalendarFile(a: Appointment) {
 export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange: () => void; on?: boolean }) {
   const { showToast } = useApp(), wallet = useWallet();
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<null | "more" | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
+  const [sheet, setSheet] = useState<null | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null), [demo, setDemo] = useState(false);
   const barber = a.side === "barber", now = Date.now(), started = Date.parse(a.startsAt) <= now, upcoming = isUpcoming(a, now), free = canCancelFree(a, now), movable = canMove(a, now), waited = now >= lateAt(a);
   const act = async (action: Parameters<typeof respond>[1], done: string, reason = "") => {
@@ -37,6 +39,20 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   };
   const pay = async () => { if (a.demo) { setDemo(true); return; } setBusy(true); try { setCheckout(await depositCheckout(a.id)); } catch (e) { showToast((e as Error).message); onChange(); } finally { setBusy(false); } };
   const name = a.peer.name, canFinish = barber && started && ["confirmed", "completed", "no_show"].includes(a.status) && Date.parse(a.endsAt) > now - 3 * 864e5;
+
+  const more: PopItem[] = [
+    ...(a.peer.id ? [{ label: t("Message"), icon: Chat, href: `/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}` }] : []),
+    ...(!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started ? [movable ? { label: t("Move to another time"), icon: Clock, href: bookHref(a.peer, `?move=${a.id}`) } : { label: t("Move to another time"), icon: Clock, sub: t("It's within {n} hours. Message your barber.", { n: a.moveHours }), disabled: true }] : []),
+    ...(upcoming && ["confirmed", "held"].includes(a.status) ? [{ label: t("Add to calendar"), icon: CalendarPlus, onClick: () => saveCalendarFile(a) }] : []),
+    ...(wallet && !barber && upcoming && a.status === "confirmed" ? [{ label: t("Add to Apple Wallet"), icon: Wallet, onClick: () => void openPass(a.id).catch((e) => showToast((e as Error).message)) }] : []),
+    ...(a.exact && a.shop && (barber ? a.place === "mobile" : a.place !== "mobile") ? [{ label: t("Directions"), icon: MapPin, href: mapsLink(a.shop) }] : []),
+    ...(barber && a.phone ? [{ label: t("Call"), icon: Phone, sub: a.phone, onClick: () => { location.href = `tel:${a.phone!.replace(/[^\d+]/g, "")}`; } }] : []),
+    { label: t("Receipt"), icon: ReceiptIcon_, onClick: () => setSheet("receipt") },
+    ...(canFinish && (a.status === "confirmed" || (a.status === "completed" && !a.reviewed)) ? [waited ? { label: t("They didn't show up"), icon: UserMinus, onClick: () => setSheet("noshow") } : { label: t("They didn't show up"), icon: UserMinus, sub: t("Your rule is to wait {n} minutes.", { n: a.lateMin }), disabled: true }] : []),
+    ...(canFinish && a.status === "no_show" ? [{ label: t("They did come: mark complete"), icon: CheckCircle, onClick: () => void act("complete", t("Marked complete")) }] : []),
+    ...(a.peer.id && started ? [{ label: t("Report a problem"), icon: Flag, onClick: () => setSheet("report") }] : []),
+    ...(["requested", "held", "confirmed"].includes(a.status) && (!started || barber) ? [{ label: a.status === "requested" && !barber ? t("Cancel request") : t("Cancel appointment"), icon: XCircle, danger: true, onClick: () => setSheet("cancel") }] : []),
+  ];
 
   return (
     <article id={`a-${a.id}`} className={clsx("card scroll-mt-24 p-4", on && "card-on")}>
@@ -51,7 +67,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       <p className="mt-3 text-subhead"><span className={clsx("font-semibold", a.status === "requested" && "text-warn")}>{statusText(a, now)}</span>{depositText(a, dollars) && <span className="text-muted tabular-nums"> · {depositText(a, dollars)}</span>}</p>
       {a.status === "held" && a.holdUntil && Date.parse(a.holdUntil) > now && <p className="mt-1 text-subhead text-muted">{barber ? t("Held for them until {time}.", { time: whenText(a.holdUntil, a.timezone) }) : t("We're holding this time for you until {time}.", { time: whenText(a.holdUntil, a.timezone) })}</p>}
       {barber && a.visits != null && !a.walkIn && upcoming && <p className="mt-1 text-subhead text-muted">{a.visits ? count(a.visits, "{n} visit before", "{n} visits before") : t("First visit")}</p>}
-      {a.place === "mobile" && barber && <p className="mt-1 text-subhead text-muted [overflow-wrap:anywhere]">{[a.shop, a.miles != null ? t("about {n} miles away", { n: a.miles }) : null].filter(Boolean).join(", ")}{!a.exact && upcoming ? `. ${t("You get the address once it's confirmed.")}` : ""}</p>}
+      {a.place === "mobile" && barber && <p className="mt-1 text-subhead text-muted [overflow-wrap:anywhere]">{[a.shop, a.miles != null ? t("about {far} away", { far: far(a.miles )}) : null].filter(Boolean).join(", ")}{!a.exact && upcoming ? `. ${t("You get the address once it's confirmed.")}` : ""}</p>}
       {!barber && upcoming && a.place === "studio" && !a.exact && <p className="mt-1 text-subhead text-muted">{t("You get the address once your appointment is confirmed.")}</p>}
       {!barber && upcoming && a.directions && <p className="mt-1 text-subhead text-muted [overflow-wrap:anywhere]">{a.directions}</p>}
       {a.note && <p className="mt-2 whitespace-pre-line rounded-[18px] bg-chip px-3 py-2 text-subhead [overflow-wrap:anywhere]">{a.note}</p>}
@@ -67,23 +83,9 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         {!barber && upcoming && a.status === "confirmed" && a.place !== "mobile" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
         {!barber && upcoming && a.status === "requested" && a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
         {barber && !started && a.status === "confirmed" && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Move")}</Button>}
-        <button type="button" aria-label={t("More")} onClick={() => setSheet("more")} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl"><Dots className="h-6 w-6" /></button>
+<PopMenu label={t("More")} items={more} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl"><Dots className="h-6 w-6" /></PopMenu>
       </div>
 
-      <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={name} detent="auto">
-        <Group className="!pt-1">
-          {a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className="block"><Row label={t("Message")} chevron /></Link>}
-          {!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started && (movable ? <Row label={t("Move to another time")} href={bookHref(a.peer, `?move=${a.id}`)} /> : <Row label={<span className="text-muted">{t("Move to another time")}</span>} sub={t("It's within {n} hours. Message your barber.", { n: a.moveHours })} />)}
-          {upcoming && ["confirmed", "held"].includes(a.status) && <Row label={t("Add to calendar")} onClick={() => { saveCalendarFile(a); setSheet(null); }} chevron />}
-          {wallet && !barber && upcoming && a.status === "confirmed" && <Row label={t("Add to Apple Wallet")} onClick={() => { setSheet(null); void openPass(a.id).catch((e) => showToast((e as Error).message)); }} chevron />}
-          {a.exact && a.shop && (barber ? a.place === "mobile" : a.place !== "mobile") && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} sub={a.shop} chevron /></a>}
-          <Row label={t("Receipt")} onClick={() => setSheet("receipt")} chevron />
-          {canFinish && (a.status === "confirmed" || (a.status === "completed" && !a.reviewed)) && (waited ? <Row label={t("They didn't show up")} onClick={() => setSheet("noshow")} chevron /> : <Row label={<span className="text-muted">{t("They didn't show up")}</span>} sub={t("Your rule is to wait {n} minutes.", { n: a.lateMin })} />)}
-          {canFinish && a.status === "no_show" && <Row label={t("They did come: mark complete")} onClick={() => void act("complete", t("Marked complete"))} chevron />}
-          {a.peer.id && started && <Row label={t("Report a problem")} onClick={() => setSheet("report")} chevron />}
-          {["requested", "held", "confirmed"].includes(a.status) && (!started || barber) && a.status !== "completed" && <Row destructive label={a.status === "requested" && !barber ? t("Cancel request") : t("Cancel appointment")} onClick={() => setSheet("cancel")} />}
-        </Group>
-      </Sheet>
       <Sheet open={sheet === "cancel"} onClose={() => setSheet(null)} title={t("Cancel appointment")} detent="auto">
         <div className="px-4"><p className="px-4 text-body">{a.deposit !== "paid" ? t("The time opens up for someone else.")
           : barber ? t("{name} gets the {amount} deposit back.", { name, amount: dollars(a.depositCents) })

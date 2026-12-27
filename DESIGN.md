@@ -16,8 +16,8 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
-2. **Controls are liquid glass** (the owner's rule, December 2026, from the Fellowsheap app): text boxes, buttons, choices, switches, dropdowns, tabs in a track. `.glass` floats over the page and blurs it (menu bar, back and close, buttons on the map); `.glass-ctl` sits on the page. The one main button on a page is solid `ink`, and so is a chosen answer. Cards, rows and messages are never glass.
-3. **Light first.** Light is the default for everyone; "Dark mode" is a switch in Profile, under Language, kept on the device (`lib/theme.ts`). Never `prefers-color-scheme` (the owner's rule, December 2026). Every color comes from the tokens in `app/globals.css`, which have both sets.
+2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): text boxes, buttons, choices, switches and dropdowns are one plain gray fill with no blur, rim or shadow. `.glass-ctl` is that fill on a page or card, `.glass` the same thing solid, for what floats (back, close, buttons on the map). Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
+3. **Light first.** Light is the default for everyone. Dark, or following the device, is in Settings, Preferences, Appearance, kept on the device (`lib/theme.ts`). Never follow the device unless they chose System. Every color comes from the tokens in `app/globals.css`.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
 6. **Plain words.** Sentence case, active voice. Buttons say what happens ("Book", "Mark complete").
@@ -67,7 +67,7 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 | Sheets and menus | 36px / 34px |
 | Photos inside cards | 16–18px |
 | Main and second buttons, fields | 50px tall, fully round |
-| Buttons inside cards, choices, round glass buttons | 44px (Apple's smallest target) |
+| Buttons inside cards, choices, round buttons | 44px (Apple's smallest target) |
 | Rows | at least 52px |
 | Icons | Phosphor, 24px, regular weight, filled for chosen or where you are (`components/icons.tsx`). The iPhone app uses the same ones. |
 
@@ -77,7 +77,7 @@ Semibold is the strongest weight. No all-caps, no eyebrows. `tabular-nums` on nu
 
 **No header with the name.** Phones: pages show no title (the `h1` is `sr-only`, for screen readers and search): the main pages start with their search box, tabs or content, and every other page has only a round back button (`components/back.tsx`) at the top left that scrolls away with the page: nothing is pinned at the top. A conversation puts it in one row with the person and ···. Desktop: back button left, the same five pages in a glass capsule in the middle, Sign in on the right for guests. The name appears on the homepage only.
 
-**Menu bar (phones and tablets):** a floating glass capsule with symbols only, the same as the iPhone app: Barbers (a group of people), Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
+**Menu bar (phones and tablets):** a floating Liquid Glass capsule with symbols only (the only glass anywhere), the same as the iPhone app: Barbers (a group of people), Appointments (Dashboard for a barber), Messages, Notifications, Profile. The page you're on has a filled icon on a soft pill; unread messages and new notifications show a blue number. Pages leave room for it (`tab-room`). It steps aside on pages with their own bottom bar: booking, a conversation, the application, signing in (`noBar` in `components/shell.tsx`).
 
 **Desktop (1024px+):** content in one of these widths. Shell picks the width from the route (`pageWidth()` in `components/shell.tsx`; the classes are in `globals.css`).
 
@@ -120,7 +120,7 @@ Shared pieces live in `components/`. Use them instead of rebuilding.
 Words only, 20px semibold and 16px apart, the chosen one in ink and the others gray. No underline, no pills. The chosen tab always scrolls into view. Never stack two rows of tabs: use `Segmented` for the second.
 
 ### Sheets (`Sheet`)
-The page's color over a dimmed page, 36px corners. A round glass close button on the left and the title in the middle; dragging the top bar down closes it. `large` nearly fills the screen, `auto` fits its content. Focus stays inside, Escape closes, and focus returns to the opener.
+The page's color over a dimmed page, 36px corners. A round flat close button on the left and the title in the middle; dragging the top bar down closes it. `large` nearly fills the screen, `auto` fits its content. Focus stays inside, Escape closes, and focus returns to the opener.
 
 ### Status
 Status is always in words. Unread is a blue dot with a label for screen readers.
@@ -129,13 +129,13 @@ Status is always in words. Unread is a blue dot with a label for screen readers.
 `.note-warn`: an orange tint, no outline. A paused page, what to change in an application, message warnings.
 
 ### Dropdown (`Dropdown` in `components/ui.tsx`)
-A glass pill with what is chosen and an arrow down; the device's own menu opens on it. Used for sorting, the reviews filter ("All reviews (12)", only answers that would find something) and settings in a row.
+A flat gray pill with what is chosen and an arrow down; the device's own menu opens on it. Used for sorting, the reviews filter ("All reviews (12)", only answers that would find something), what Notifications and Messages show, and settings in a row.
 
 ### Reviews (`components/reviews.tsx`)
 The filter, then each review with Report at its end. Reports go to Admin, where "Delete review" takes it down.
 
 ### Over photos
-`.glass-clear`: see-through on a 35% dim, white symbols.
+`.glass-clear`: on a 55% dim with no blur, white symbols, only over photos.
 
 ### Stripe
 Payout forms take the site's colors (`PAYOUT_LOOK` in `components/stripe-payouts.tsx`). Checkout is always drawn white by Stripe, so it sits on its own white card.
@@ -194,12 +194,13 @@ Rules:
 | Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and Map on the right. The map fills the screen (`/barbers?view=map`): Back, Filters and "Use my location" float on it, and every barber has a small card at the bottom to swipe through; a card and its pin choose each other; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small upright (2:3) photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
 | Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens every photo on its own page (`/@username/photos`). Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Four tabs in this order, open on Services: Details (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
-| Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
+| Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···, a menu that opens beside the button (`components/pop-menu.tsx`): an icon and plain-weight words on each line, red only for what removes something. Every ··· works this way, never as a sheet. |
 | Dashboard (`/dashboard`) | Barbers only. Today (requests first), Calendar (day or week, breaks and time off), Setup (the same pieces as the application, plus time off, payouts and pause), Earnings by month. |
-| Application (`/apply`) | Nine steps that save as you go: personal information, professional profile, where you work, portfolio, services, availability, booking preferences, payouts (optional), review and publish. A thin bar shows the step. The last step previews the page, lists what was entered, asks for both confirmations and takes the $50; the page is live right after. |
+| Application (`/apply`) | Nine steps that save as you go: personal information, professional profile, where you work, portfolio, services, availability, booking preferences, payouts (optional), review and publish. Every step is a tab by name at the top, in any order, with a check when nothing is missing there (`StepTabs`). The last step previews the page, lists what was entered, asks for both confirmations and takes the $50; the page is live right after. |
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
-| Messages, Notifications | Inbox / Requests. Tapping a message opens its options (react, copy, unsend); no buttons beside messages. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit; the gear opens their settings. |
-| Profile (`/profile`) | You, then Saved barbers and "Join as a barber" (a barber sees Your barber page instead), Settings (Notifications, Messages and blocked people, Language), Account (email, password), Help and legal, and last Sign out and Delete account. Every notification switch is inside Notifications. Signed out: sign in, Join as a barber, language, help and legal. |
+| Messages, Notifications | The first row (`components/list-top.tsx`): a dropdown on the left (All, Appointments, Messages, Reviews; or Inbox, Unread, Requests), then a broom that clears what is shown, after asking, and the gear. Swipe a line right for read or unread, left to clear or delete (`components/swipe-row.tsx`); with a mouse the same two buttons show on hover. Deleting a conversation hides it for that person only. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit, and one marked unread by hand stays unread. Tapping a message opens its options (react, copy, unsend). |
+| Profile (`/profile`) | You, then Bookmarks and "Become a barber", Settings (Account, Preferences, Notifications, Privacy, Payments, Integrations), For barbers (Business, Booking preferences, Appointment policies, Listing, Payouts, Membership, Professional tools, customer mode), More (Support, Legal, About, Share), and last Log out and Delete account. This page stays a short list: no switches, every line opens its own page. |
+| Settings (`/settings/…`) | One page per line, all in `components/settings.tsx` (`SETTINGS`). Only show an option that works today: no currency, gift cards, saved cards or promotional offers until they exist. |
 | Plan (`/dashboard/plan`) | What they pay and when, switch, update card, cancel, receipts. No plan yet: pick monthly or yearly, then Stripe's form in the page. |
 | Your website (`/dashboard/website`, public at `/username`) | On or off, style, background, one of eight colors, a line, what it shows. Everything else comes from the barber page, so nothing is typed twice. |
 | Studio (`/dashboard/studio`) | Eight designs filled in from the barber page (`lib/studio.ts` draws them, the screen and the file are the same drawing). Save as a picture, PDF or contact file. |
@@ -209,7 +210,7 @@ Rules:
 
 - Search takes plain words ("fade under $30 saturday"). What it understood shows in one gray line under the box, never as removable chips. The rules are in `lib/assist.ts`; service words match across the three languages.
 - "Write it for me" (`components/write-for-me.tsx`) opens a sheet with a draft made only from what the barber already entered. It never saves by itself: Use this, Another one, or close. On the website the drafts are rules, not AI, so don't call them AI.
-- Suggested replies are small glass pills above the message box. A tap puts the words in the box; it never sends.
+- Suggested replies are small gray pills above the message box. A tap puts the words in the box; it never sends.
 - The review summary says how many reviews agree on something, and shows only with enough reviews.
 - Changing a photo's background (`components/cut-out.tsx`) runs in the browser; the photo isn't sent anywhere for it. It saves as a new photo; the original stays.
 - Notifications in the browser are asked for only after a tap: in Welcome or in Profile, Notifications.
@@ -239,7 +240,7 @@ English, Spanish and French ("tú", neutral Latin American). The English sentenc
 - No focus rectangles or outlines anywhere (the owner's rule). A field shows a thin edge while you type in it.
 - Sheets trap focus and restore it on close.
 - Tap targets are at least 44px.
-- Text contrast is at least 4.5:1. Reduce Transparency turns glass solid; Increase Contrast strengthens lines and gray text.
+- Text contrast is at least 4.5:1. Reduce Transparency turns the menu bar solid; Increase Contrast strengthens lines and gray text.
 - Color is never the only signal (status pills have words, unread dots have `aria-label="Unread"`).
 - Images have `alt` text; decorative ones use `alt=""`.
 
@@ -262,8 +263,8 @@ Sign in with Apple is the first choice on both Create an account and Sign in, ab
 
 ## Navigation
 
-- Pages: Barbers, Appointments (Dashboard for a barber), Messages, Notifications, Profile. Settings, help and legal are in Profile; there is no separate menu.
-- The way in for barbers is one row in Profile, labeled by `barberCta()` in `lib/links.ts` (Join as a barber, Finish your page), and the barbers' section of the homepage. Nowhere else.
+- Pages: Barbers, Appointments (Dashboard for a barber), Messages, Notifications, Profile. Settings, support and legal are lists in Profile that open their own pages; there is no separate menu.
+- The way in for barbers is one row in Profile, labeled by `barberCta()` in `lib/links.ts` (Become a barber, Finish your page), and the barbers' section of the homepage. Nowhere else.
 - Tabs can be disabled (`disabled` on an option): faded, not focusable with arrow keys, no click.
 
 ## Visual change requirements

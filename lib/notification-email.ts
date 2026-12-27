@@ -21,8 +21,8 @@ export const EVENTS: Record<string, { title: string; text: string; to: "appointm
   unavailable: { title: "An appointment was cancelled", text: "{what}, {when}, can't go ahead because the other account was closed. A deposit you paid is refunded in full.", to: "appointment" },
   reminder: { title: "Your appointment is coming up", text: "{what} with {who}, {when}.", to: "appointment" },
   new_barber: { title: "New barber: {who}", text: "{who} just published their page. Have a look at it in Admin.", to: "admin" },
-  plan_trial: { title: "Your free days end soon", text: "Your plan starts {when} and your card is charged then. You can switch or cancel it in your Dashboard, under Plan.", to: "today" },
-  plan_ended: { title: "Your page is hidden", text: "Your plan has ended, so clients can't find you. Start it again in your Dashboard, under Plan. Your page, photos and reviews are still there.", to: "today" },
+  plan_trial: { title: "Your free days end soon", text: "Your plan starts {when} and your card is charged then. You can switch or cancel it in Profile, under Membership.", to: "today" },
+  plan_ended: { title: "Your page is hidden", text: "Your plan has ended, so clients can't find you. Start it again in Profile, under Membership. Your page, photos and reviews are still there.", to: "today" },
   live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
 };
 export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
@@ -36,6 +36,7 @@ export function composeNotificationEmail(n: EmailNotice): Composed | null {
   if (n.kind === "request" || n.kind === "message") return { subject: t(n.kind === "request" ? "{who} wants to message you" : "New message from {who}", { who }), text: t("{who} sent you a message.", { who }), link: `${SITE}/messages${n.thread_id ? `/${n.thread_id}` : ""}` };
   if (n.kind === "review") return { subject: t("{who} left you a review", { who }), text: t("{who} gave you {n} out of 5 stars.", { who, n: (n.body ?? "").split("|")[0] || "5" }), link: `${SITE}/dashboard?tab=setup` };
   if (n.kind === "report") { const [reason, about] = (n.body ?? "").split("|"); return { subject: `New report: ${reason || "no reason given"}`, text: `Someone reported ${about || "a member"} (${reason || "no reason given"}). Read it and decide what to do in Admin.`, link: `${SITE}/admin` }; }
+  if (n.kind === "feedback") { const [kind, said] = (n.body ?? "").split("|"); return { subject: `${kind === "idea" ? "New idea" : "Problem"} from ${who}`, text: said || "Read it in Admin.", link: `${SITE}/admin` }; }
   if (n.kind !== "booking") return null;
   const b = readBody(n.body), e = EVENTS[b.event];
   if (!e) return null;

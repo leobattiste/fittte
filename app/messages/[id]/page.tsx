@@ -15,7 +15,9 @@ import { HOST } from "@/lib/site";
 import { screenMessage } from "@/lib/format";
 import { dateIn, dayLabel as dayWords, t as say, timeOf as clockAt } from "@/lib/i18n";
 import type { Message, Person } from "@/lib/types";
-import { Avatar, Button, Empty, linkButton, LoadError, Sheet, Group, Row, Skeleton } from "@/components/ui";
+import { Avatar, Button, Empty, linkButton, LoadError, Sheet, Row, Skeleton } from "@/components/ui";
+import { ClearSheet } from "@/components/list-top";
+import { PopMenu } from "@/components/pop-menu";
 import { ReportSheet } from "@/components/report-sheet";
 
 const EMOJI = ["😀","😂","🥹","😊","😍","🥰","😎","🤗","🙏","👏","🙌","💪","👍","❤️","💛","💚","💙","🔥","✨","🎉","💈","✂️","☕","🍕","😮","😢","😅","🤞","✅","💯","👋","🤝"];
@@ -31,14 +33,14 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 function Chat({ id }: { id: string }) {
   const search = useSearchParams();
   const router = useRouter();
-  const { threads, sendMessage, openThread, respondThread, setBlocked, blocked, showToast, signedIn, ready, me, reactMessage, unsendMessage } = useApp();
+  const { threads, sendMessage, openThread, respondThread, setBlocked, blocked, clearThreads, showToast, signedIn, ready, me, reactMessage, unsendMessage } = useApp();
   const toId = search.get("to");
   const toName = search.get("name");
   const thread = id === "new" ? threads.find((t) => t.peer.id === toId) : threads.find((t) => t.id === id);
   const peer: Person | undefined = thread?.peer ?? (toId ? { id: toId, name: toName || say("Member"), username: null, avatarUrl: null } : undefined);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [sheet, setSheet] = useState<null | "menu" | "report">(null);
+  const [sheet, setSheet] = useState<null | "delete" | "report">(null);
   const [picked, setPicked] = useState<Message | null>(null); // message whose actions are open
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [peerTyping, setPeerTyping] = useState(false);
@@ -135,7 +137,12 @@ function Chat({ id }: { id: string }) {
             </span>
           </span>
         </Link>
-        <button onClick={() => setSheet("menu")} aria-label={say("More")} className="glass pressable grid h-11 w-11 shrink-0 place-items-center rounded-full"><Dots className="h-6 w-6" /></button>
+        <PopMenu label={say("More")} className="glass pressable grid h-11 w-11 shrink-0 place-items-center rounded-full" items={[
+          { label: say("See profile"), icon: User, href: profileHref },
+          ...(thread ? [{ label: say("Delete conversation"), icon: Trash, onClick: () => setSheet("delete") }] : []),
+          { label: say("Report"), icon: Flag, onClick: () => setSheet("report") },
+          { label: isBlocked ? say("Unblock") : say("Block"), icon: Prohibit, danger: !isBlocked, onClick: async () => { if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? say("Unblocked") : say("Blocked")); } },
+        ]}><Dots className="h-6 w-6" /></PopMenu>
       </div></div>
 
 
@@ -272,14 +279,7 @@ function Chat({ id }: { id: string }) {
         )}
       </div>
 
-      <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={first} detent="auto">
-        <Group className="!pt-0">
-          <Row icon={<User className="h-6 w-6" />} label={say("See profile")} href={profileHref} />
-          <Row icon={<Flag className="h-6 w-6" />} label={say("Report")} onClick={() => setSheet("report")} />
-          <Row icon={<Prohibit className="h-6 w-6" />} label={isBlocked ? say("Unblock") : say("Block")}
-            onClick={async () => { setSheet(null); if (await setBlocked(peer.id, !isBlocked)) showToast(isBlocked ? say("Unblocked") : say("Blocked")); }} />
-        </Group>
-      </Sheet>
+      <ClearSheet open={sheet === "delete"} onClose={() => setSheet(null)} title={say("Delete conversation")} word={say("Delete")} text={say("It's deleted for you only. If they write again, it starts fresh.")} onClear={() => { if (thread) { void clearThreads([thread.id]); router.replace("/messages"); } }} />
       <Sheet open={picked !== null} onClose={() => setPicked(null)} title={say("Message")} hideTitle detent="auto">
         {picked && thread && (() => {
           const mineR = (picked.reactions ?? []).find((r) => r.userId === me.id)?.emoji ?? null;

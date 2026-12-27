@@ -9,7 +9,7 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["What we check", "Barbers publish their own pages. Each one confirms they hold the license their state requires. We don't check identities or licenses, inspect shops or run background checks. We read every report and take down pages that break the rules."],
     ["How we make money", "Barbers pay for a plan: $14 a month or $140 a year. We take no commission on appointments. Clients pay nothing to book."],
   ] },
-  guidelines: { title: "Community rules", body: [
+  guidelines: { title: "Community guidelines", body: [
     ["Be on time", "Clients: cancel or move early if you can't come. Barbers: honor the times and prices you post."],
     ["Licensed work only", "Barbers work under their own current license, only where their state allows it, and post only photos of their own work. Ask before posting someone's face, and get a parent's OK for a child."],
     ["Respect everyone", "No harassment, threats, hate or sexual messages. Nobody is turned away because of race, color, religion, sex, national origin, disability, sexual orientation or gender identity."],
@@ -34,17 +34,24 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["Law and changes", "Florida law applies. If we change these terms in a way that matters, we'll tell you by email or in the app before it takes effect."],
   ] },
   privacy: { title: "Privacy policy", body: [
-    ["What we collect", "Your name, email, photo and language. Appointments, messages, reviews and reports. For barbers: full name, birth date, phone, city, where they work, services, hours and photos. For clients of barbers who travel: the address they give for the appointment. Basic device and error information."],
-    ["What others see", "A barber's page is public: name, photo, specialties, services, prices, hours, cuts, reviews and city. A barbershop's address is public. A private studio's address is shown only to people with a confirmed appointment. A mobile barber's page shows a city and how far they travel. Barbers' full names, birth dates and phones are seen only by our team. A client's name, photo, note and past visits are seen by the barbers they book, and their address by a mobile barber once the appointment is confirmed. Reviews show a first name."],
+    ["What we collect", "Your name, email, photo and language. Appointments, messages, reviews and reports. Your phone number, if you add it. For barbers: full name, birth date, phone, city, where they work, services, hours and photos. For clients of barbers who travel: the address they give for the appointment. Basic device and error information."],
+    ["What others see", "A barber's page is public: name, photo, specialties, services, prices, hours, cuts, reviews and city. A barbershop's address is public. A private studio's address is shown only to people with a confirmed appointment. A mobile barber's page shows a city and how far they travel. Barbers' full names, birth dates and phones are seen only by our team. A client's name, photo, note and past visits are seen by the barbers they book, and their phone, if they added it, and their address by a mobile barber once the appointment is confirmed. Reviews show a first name."],
     ["Location", "If you allow it, we use your location to show how far barbers are from you. It isn't saved."],
     ["Payments", "Stripe handles cards, deposits, refunds and payouts. We never see full card or bank numbers."],
     ["How we use it", "To run bookings, send reminders and messages, keep people safe and fix problems. We don't sell your information or use it for ads."],
     ["Who we share it with", "Companies that run parts of the service for us (hosting, database, email, payments, error tracking, maps), and authorities when the law requires it."],
-    ["Calendar and alerts", "The iPhone app adds an appointment to your calendar only when you tap the button, and never reads your calendar."],
+    ["Calendar and alerts", "The iPhone app adds an appointment to your calendar only when you tap the button, and never reads your calendar. If you connect a calendar in Integrations, it follows a private address with your appointments, and whoever has that address can read them. You can replace it at any time."],
     ["How long we keep it", "As long as you have an account. If you delete it, your page, photos and messages are removed. Past appointments stay with the other person, with your name and what was booked."],
-    ["Your choices", "Change or delete your information in Profile, turn off emails and alerts, or write to support@fittte.com to get a copy of what we have."],
+    ["Your choices", "Change or delete your information in Profile, turn off emails and alerts, or download a copy of what we have in Profile, Privacy, Data and permissions."],
     ["Children", "Accounts are for people 18 and older. If a photo of your child is here without your OK, write to us and we'll remove it."],
     ["Changes", "If we change this in a way that matters, we'll tell you by email or in the app before it takes effect."],
+  ] },
+  cookies: { title: "Cookie policy", body: [
+    ["In short", "We don't use advertising or tracking cookies, so there is no cookie banner to accept."],
+    ["What we keep in your browser", "What the site needs to work, in your browser's own storage: that you're signed in, your language, light or dark mode, miles or kilometers, and small choices such as notifications you marked unread. Signing out removes the sign-in."],
+    ["Stripe", "When you pay or set up payouts, Stripe, our payment company, sets its own cookies to prevent fraud and remember your card if you ask it to. Stripe's cookie policy covers those."],
+    ["Maps and Apple", "The map loads images from our map provider, and Sign in with Apple opens Apple's own window. They may use their own cookies under their own policies."],
+    ["Your control", "You can clear or block this storage in your browser's settings. If you do, you'll be signed out and your choices reset."],
   ] },
   safety: { title: "Trust and safety", body: [
     ["Licenses", "Every barber confirms they hold the license their state requires before their page goes live. We don't check it ourselves. You can ask to see it, and in Florida you can look it up at myfloridalicense.com. If you think someone isn't licensed, report them."],

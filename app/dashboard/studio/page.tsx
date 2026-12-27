@@ -13,7 +13,7 @@ export default function Studio() {
   const url = shop?.photos[Number(kit?.photo ?? 0)] ?? shop?.photos[0] ?? null, photo = usePhoto(url);
   const base = useMemo(() => (site && shop ? { shop, kit: site.kit, look: (site.kit.look ?? "light") as Look, accent: site.accent, photo } : null), [site, photo]); // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return <LoadError text={t("We couldn't load Studio. Check your connection and try again.")} onRetry={() => void load()} />;
-  if (site === null) return <Empty page title={t("Studio is for barbers")} text={t("Start your barber page and everything here fills itself in.")} action={<Link href="/apply" className={linkButton.filled}>{t("Join as a barber")}</Link>} />;
+  if (site === null) return <Empty page title={t("Studio is for barbers")} text={t("Start your barber page and everything here fills itself in.")} action={<Link href="/apply" className={linkButton.filled}>{t("Become a barber")}</Link>} />;
   if (!base) return <div className="grid grid-cols-2 gap-2.5 px-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[220px]" />)}</div>;
   return <><h1 className="sr-only">{t("Studio")}</h1><div className="grid grid-cols-2 gap-2.5 px-4 lg:grid-cols-4">{TOOLS.map((x) => <Tile key={x.kind} tool={x} base={base} />)}</div></>;
 }
