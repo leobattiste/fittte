@@ -13,7 +13,7 @@ test("appointment emails say what, who and when on the shop's clock, and open th
   assert.equal(composeNotificationEmail({ ...base, body: "weird|x|y" }), null);
 });
 test("every event fills all its blanks, in every language", () => {
-  for (const lang of ["en", "ht", "fr"]) for (const e of Object.keys(EVENTS)) { const m = composeNotificationEmail({ ...base, body: body(e), lang })!; assert.doesNotMatch(m.subject + m.text, /[{}]|undefined/, `${lang} ${e}`); }
+  for (const lang of ["en", "es", "fr"]) for (const e of Object.keys(EVENTS)) { const m = composeNotificationEmail({ ...base, body: body(e), lang })!; assert.doesNotMatch(m.subject + m.text, /[{}]|undefined/, `${lang} ${e}`); }
 });
 test("messages never include the message text", () => {
   const m = composeNotificationEmail({ ...base, kind: "message", body: "secret", thread_id: "t1" })!;

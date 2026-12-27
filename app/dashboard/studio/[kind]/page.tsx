@@ -6,13 +6,16 @@ import { Download, Share } from "@/components/icons";
 import { Swatches } from "@/components/swatches";
 import { Button, Empty, LoadError, Segmented, Skeleton } from "@/components/ui";
 import { t } from "@/lib/i18n";
+import { WriteForMe } from "@/components/write-for-me";
+import { draftPromo, factsOf } from "@/lib/assist";
+import { specialtyName } from "@/lib/barbers";
 import { useApp } from "@/lib/store";
 import { fileOf, LOOKS, pdfOf, picture, tenUp, toolOf, vcard, wordOf, type Design, type Look } from "@/lib/studio";
 import { useStudio } from "@/lib/use-studio";
 
 /** One design: how it looks, what it says, and the files to keep. */
 export default function Make() {
-  const tool = toolOf(String(useParams().kind)), { showToast } = useApp(), { site, shop, failed, load, change } = useStudio();
+  const tool = toolOf(String(useParams().kind)), { showToast, me } = useApp(), { site, shop, b, failed, load, change } = useStudio();
   const [at, setAt] = useState(0), [busy, setBusy] = useState(false);
   const kit = site?.kit ?? {}, n = Math.min(Number(kit.photo ?? 0) || 0, Math.max(0, (shop?.photos.length ?? 1) - 1)), look = (kit.look ?? "light") as Look;
   const photo = usePhoto(tool?.photo ? shop?.photos[n] ?? null : null);
@@ -44,7 +47,7 @@ export default function Make() {
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Look")}</p><Segmented label={t("Look")} value={look} onChange={(v) => set("look", v)} options={LOOKS.map(([value, label]) => ({ value, label: t(label) }))} /></div>
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Color")}</p><Swatches value={site!.accent} onPick={(accent) => change({ accent })} /></div>
         {tool.photo && shop.photos.length > 1 && <div><p className="px-4 pb-2 text-subhead text-muted">{t("Photo")}</p><div className="thumbs -mx-4">{shop.photos.slice(0, 20).map((u, i) => <button key={u} type="button" aria-label={t("Photo {n}", { n: i + 1 })} aria-pressed={i === n} onClick={() => set("photo", String(i))} className={`h-[96px] w-[64px] overflow-hidden rounded-[14px] bg-fill ${i === n ? "ring-2 ring-inset ring-ink" : ""}`}><img src={u} alt="" loading="lazy" className={`h-full w-full object-cover ${i === n ? "scale-[.9] rounded-[10px]" : ""}`} /></button>)}</div></div>}
-        {tool.fields.map((f) => <label key={f.key} className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t(f.label)}</span>{f.area ? <textarea rows={3} maxLength={f.max} className="field-area" value={wordOf(f, kit, shop)} onChange={(e) => set(f.key, e.target.value)} /> : <input maxLength={f.max} className="field" value={wordOf(f, kit, shop)} onChange={(e) => set(f.key, e.target.value)} />}</label>)}
+        {tool.fields.map((f) => <div key={f.key}><label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t(f.label)}</span>{f.area ? <textarea rows={3} maxLength={f.max} className="field-area" value={wordOf(f, kit, shop)} onChange={(e) => set(f.key, e.target.value)} /> : <input maxLength={f.max} className="field" value={wordOf(f, kit, shop)} onChange={(e) => set(f.key, e.target.value)} />}</label>{f.area && b && <WriteForMe title={t(f.label)} max={f.max} draft={(w, n) => draftPromo(factsOf(b, me, specialtyName), w, n)} onUse={(v) => set(f.key, v)} />}</div>)}
         <div className="grid gap-2.5">
           <Button disabled={busy} onClick={() => void png(true)}><Share className="h-5 w-5" />{busy ? t("One moment…") : t("Save or share picture")}</Button>
           {tool.kind === "contact" && <Button variant="tinted" disabled={busy} onClick={() => void make(() => give(new Blob([vcard(shop, { ...kit, tag: wordOf(tool.fields[0], kit, shop) })], { type: "text/vcard" }), "contact.vcf", true))}><Download className="h-5 w-5" />{t("Contact file")}</Button>}

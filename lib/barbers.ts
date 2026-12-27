@@ -1,3 +1,4 @@
+import { looksFor, plain, readSearch } from "./assist";
 import { count, addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
 import type { Plan } from "./plans";
 import { errText, getSupabase } from "./supabase";
@@ -28,7 +29,7 @@ export const offerOf = (name: string): string => known.get(name.trim().toLowerCa
 export const offerName = (name: string) => t(offerOf(name));
 /** Services under their categories, in the order of the list above. */
 export const byCategory = <T extends { category: Category }>(list: T[]): [Category, T[]][] => CATEGORIES.map(([k]) => [k, list.filter((s) => s.category === k)] as [Category, T[]]).filter(([, l]) => l.length);
-export const LANGUAGES = ["Haitian Creole", "English", "French", "Spanish"] as const;
+export const LANGUAGES = ["English", "Spanish", "French"] as const;
 /** What a new barber usually offers; one tap adds it, prices can be changed. */
 export const STARTERS: { name: string; category: Category; priceCents: number; minutes: number }[] = [
   { name: "Adult haircut", category: "haircuts", priceCents: 3500, minutes: 45 }, { name: "Haircut and beard", category: "packages", priceCents: 4500, minutes: 60 },
@@ -249,19 +250,19 @@ export const NO_FILTERS: Filters = { q: "", category: "", offer: "", today: fals
 export const filterCount = (f: Filters) => Number(Boolean(f.category)) + Number(f.today) + Number(Boolean(f.language)) + Number(f.maxCents != null);
 /** What the Sort button says. */
 export const sortText = (s: Filters["sort"]) => s === "near" ? t("Sorting by distance") : s === "price" ? t("Sorting by price") : s === "rating" ? t("Sorting by rating") : t("Sorting by recommended");
-const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
-  const words = plain(f.q).split(/[\s,]+/).filter(Boolean);
+  // "fade under $30 near me Saturday" narrows the list the same way the filters do.
+  const u = readSearch(f.q, now), sort = f.sort !== "recommended" ? f.sort : u.near && list.some((b) => b.miles != null) ? "near" : u.sort || f.sort;
   const out = list.filter((b) => {
-    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1]), ...(b.offers ?? []).flatMap((n) => [n, offerName(n)]), ...b.specialties.map((c) => SPECIALTIES.find(([k]) => k === c)?.[1])].filter(Boolean).join(" "));
-    return words.every((w) => text.includes(w)) && (!f.category || b.categories.includes(f.category)) && (!f.offer || (b.offers ?? []).some((n) => offerOf(n) === f.offer)) && (!f.language || b.languages.includes(f.language))
-      && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!f.today || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
+    const text = plain([b.name, b.username, b.shopName, b.city, b.state, ...b.categories.map((c) => CATEGORIES.find(([k]) => k === c)?.[1]), ...(b.offers ?? []).flatMap((n) => [n, offerName(n)]), ...b.specialties.flatMap((c) => { const n = SPECIALTIES.find(([k]) => k === c)?.[1]; return n ? [n, t(n)] : []; })].filter(Boolean).join(" "));
+    return u.words.every((w) => looksFor(text, w)) && (!u.category || b.categories.includes(u.category)) && (u.maxCents == null || (b.fromCents ?? 0) <= u.maxCents) && (!u.day || Boolean(b.hours?.[u.day])) && (!u.place || b.place === u.place) && (!u.language || b.languages.includes(u.language)) && (!f.category || b.categories.includes(f.category)) && (!f.offer || (b.offers ?? []).some((n) => offerOf(n) === f.offer)) && (!f.language || b.languages.includes(f.language))
+      && (f.maxCents == null || (b.fromCents ?? 0) <= f.maxCents) && (!(f.today || u.today) || (b.next != null && dateIn(b.next, b.timezone) === dateIn(now, b.timezone)));
   });
   // Recommended: barbers who can be booked, then the best rated (a few reviews count for less than many), then who's free first.
   const liked = (b: Barber) => (Number(b.rating ?? 0) * b.reviews + 4.5 * 3) / (b.reviews + 3);
   const far = Number.MAX_SAFE_INTEGER, soon = (b: Barber) => (b.next ? Date.parse(b.next) : far);
-  return out.sort((a, b) => (f.sort === "near" ? (a.miles ?? far) - (b.miles ?? far) : f.sort === "price" ? (a.fromCents ?? far) - (b.fromCents ?? far)
-    : f.sort === "rating" ? Number(b.rating ?? 0) - Number(a.rating ?? 0) || b.reviews - a.reviews : Number(b.next != null) - Number(a.next != null) || liked(b) - liked(a)) || soon(a) - soon(b));
+  return out.sort((a, b) => (sort === "near" ? (a.miles ?? far) - (b.miles ?? far) : sort === "price" ? (a.fromCents ?? far) - (b.fromCents ?? far)
+    : sort === "rating" ? Number(b.rating ?? 0) - Number(a.rating ?? 0) || b.reviews - a.reviews : Number(b.next != null) - Number(a.next != null) || liked(b) - liked(a)) || soon(a) - soon(b));
 }
 
 /* ───────── Application ───────── */

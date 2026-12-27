@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabase, errText } from "@/lib/supabase";
+import { post } from "@/lib/pay";
 import { useApp } from "@/lib/store";
 import { profileHref } from "@/lib/links";
 import { Button, LoadError, Sheet, Skeleton } from "@/components/ui";
@@ -106,12 +107,40 @@ export function SettingsPanel() {
   };
   if (failed) return <LoadError text="This couldn't load. Check your connection and try again." onRetry={() => void load()} />;
   if (saved === null) return <Skeleton className="mx-4 mt-7 h-[110px]" />;
-  return (
+  return (<>
     <form className="px-4 pt-7" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label htmlFor="store-url" className="mb-2 block px-4 text-subhead text-muted">App Store address</label>
       <input id="store-url" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://apps.apple.com/…" className="field" />
       <p className="px-4 pt-2 text-footnote text-muted">Adds a “Get the iPhone app” button to the homepage.</p>
       <Button type="submit" className="mt-3" disabled={url.trim() === saved}>Save</Button>
     </form>
+    <WalletSetup />
+  </>);
+}
+
+type WalletState = { state: "none" | "asked" | "ready"; passType?: string; expires?: string; expired?: boolean; asked?: boolean };
+/** Turns on "Add to Apple Wallet": download our request file, give it to Apple, add the certificate Apple answers with. */
+function WalletSetup() {
+  const { showToast } = useApp(), [w, setW] = useState<WalletState | null>(null), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
+  const load = useCallback(async () => {
+    const { data } = await getSupabase()!.auth.getSession(), r = await fetch("/api/admin/wallet", { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
+    if (r?.ok) setW((await r.json()) as WalletState);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { showToast((e as Error).message); } finally { setBusy(false); } };
+  const ask = () => run(async () => {
+    const r = await post<{ file: string }>("/api/admin/wallet", { action: "request" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([r.file], { type: "application/octet-stream" })); a.download = "frechcut.certSigningRequest"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); await load();
+  });
+  const add = (f: File) => run(async () => { const bytes = new Uint8Array(await f.arrayBuffer()); if (bytes.length > 14000) throw new Error("That file isn't a certificate. Choose pass.cer, the file Apple gave you."); setW(await post<WalletState>("/api/admin/wallet", { action: "certificate", file: btoa(String.fromCharCode(...bytes)) })); showToast("Wallet is on"); });
+  if (!w) return null;
+  return (
+    <section className="px-4 pb-6 pt-10">
+      <h2 className="px-4 text-headline">Apple Wallet</h2>
+      <p className="px-4 pt-1 text-subhead text-muted">{w.state === "ready" ? `On. Renew it before ${new Date(w.expires!).toLocaleDateString()} with the same steps.` : w.expired ? "The certificate has expired. Do the steps again." : "Off. Three steps turn on Add to Apple Wallet for clients."}</p>
+      <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>Download the request file below.</li><li>In <a className="underline underline-offset-4" href="https://developer.apple.com/account/resources/identifiers/list/passTypeId" target="_blank" rel="noopener noreferrer">Apple’s developer site</a>, make a Pass Type ID named pass.com.fittte.appointment, choose Create Certificate and upload the file.</li><li>Download pass.cer from Apple and add it here.</li></ol>
+      <div className="flex flex-wrap gap-2 pt-4"><Button small variant="tinted" disabled={busy} onClick={() => { if (!w.asked && w.state !== "asked" || window.confirm("Make a new request file? The last one stops working.")) void ask(); }}>Download request file</Button><Button small disabled={busy || (w.state !== "asked" && !w.asked)} onClick={() => file.current?.click()}>Add certificate</Button></div>
+      <input ref={file} type="file" accept=".cer,.pem,.crt,application/x-x509-ca-cert,application/pkix-cert" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f); }} />
+    </section>
   );
 }

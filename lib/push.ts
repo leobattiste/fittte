@@ -22,12 +22,12 @@ function token(now = Date.now()) {
 }
 
 export type Device = { token: string; environment: "production" | "development" };
-export type Push = { title: string; body?: string; data: Record<string, string>; thread: string; id: string };
+export type Push = { title: string; body?: string; data: Record<string, string>; thread: string; id: string; /** Which buttons the notification has; the app names them (expo/lib/push.ts). */ category?: string };
 
 /** Sends to every device of one member. Answers the devices Apple says are gone, so they can be forgotten. */
 export async function sendPush(devices: Device[], push: Push): Promise<{ sent: number; gone: string[] }> {
   const gone: string[] = []; let sent = 0;
-  const payload = JSON.stringify({ aps: { alert: { title: push.title, ...(push.body ? { body: push.body } : {}) }, sound: "default", "thread-id": push.thread }, ...push.data });
+  const payload = JSON.stringify({ aps: { alert: { title: push.title, ...(push.body ? { body: push.body } : {}) }, sound: "default", "thread-id": push.thread, ...(push.category ? { category: push.category } : {}) }, ...push.data });
   for (const environment of ["production", "development"] as const) {
     const list = devices.filter((d) => d.environment === environment);
     if (!list.length) continue;

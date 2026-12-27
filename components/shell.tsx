@@ -24,7 +24,7 @@ const tabsFor = (me: Me, unread: number): { href: string; label: string; Icon: I
 const OPEN = ["/appointments", "/messages", "/notifications", "/profile"];
 const PRIVATE = ["/messages", "/profile", "/notifications", "/appointments", "/dashboard", "/admin"];
 /** Pages with their own buttons or a box to type in at the bottom, where the menu bar would be in the way. */
-const noBar = (path: string) => /^\/(book\/|apply|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
+const noBar = (path: string) => /^\/(book\/|apply|welcome|sign-in|reset-password|messages\/.|profile\/account)/.test(path);
 
 /** Pages whose own bottom bar already ends at the edge of the screen. */
 const noRoom = (path: string) => /^\/messages\/./.test(path);
@@ -76,7 +76,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className={clsx("relative z-40 lg:sticky lg:top-0 shrink-0 pt-[calc(var(--safe-top)+12px)]", (root || chat) && "hidden lg:block")}>
         <div className="header-fade hidden lg:block" aria-hidden />
         <div className="header-inner relative grid grid-cols-[1fr_auto_1fr] items-center px-4">
-          <div>{!root && !chat && <BackButton home={path.match(/^(\/(?:@|u\/)[^/]+)\/photos$/)?.[1] ?? PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
+          <div>{!root && !chat && path !== "/welcome" && <BackButton home={path.match(/^(\/(?:@|u\/)[^/]+)\/photos$/)?.[1] ?? PRIVATE.find((p) => path.startsWith(p + "/")) ?? "/barbers"} />}</div>
           <nav className="glass hidden h-[50px] items-center rounded-full p-1 lg:flex" aria-label={t("Main")}>
             {tabs.map(({ href, label, Icon, n }) => {
               const on = path === href || path.startsWith(href + "/");
@@ -117,8 +117,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <Toast text={toast} />
-      <Sheet open={auth !== null && path !== "/sign-in"} onClose={() => setAuth(null)} title={t("Sign in")} hideTitle>
-        {auth && <SignInModalBody key={auth} next={path} startMode={auth} />}
+      <Sheet open={auth !== null && !(path === "/sign-in" && /[?&](next|mode)=/.test(location.search))} onClose={() => setAuth(null)} title={t("Sign in")} hideTitle>
+        {auth && <SignInModalBody key={auth} next={path === "/sign-in" ? "/" : path} startMode={auth} />}
       </Sheet>
     </div>
   );

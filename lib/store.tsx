@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { keepAlerts, turnOffAlerts } from "./device-alerts";
 import { isLang, setLang, t as say, type Lang } from "./i18n";
 import { downscale, errText, getSupabase } from "./supabase";
 import type { AppNotification, Me, Message, NotificationPrefs, Reaction, Person, PublicProfile, Thread, SocialLinks } from "./types";
@@ -182,6 +183,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const { data: sub } = sb.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (!first && (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED")) loadAccount(s);
+      if (event === "SIGNED_IN") void keepAlerts();
     });
     return () => sub.subscription.unsubscribe();
   }, [loadAccount]);
@@ -425,7 +427,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
 
-    signOut: async () => { await sb?.auth.signOut(); setSession(null); setData(emptyData()); },
+    signOut: async () => { await turnOffAlerts().catch(() => {}); await sb?.auth.signOut(); setSession(null); setData(emptyData()); },
   }), [data, session, signedIn, ready, toast, unread, language, applyLang, showToast, requireAccount, refresh, sb, set, fail, loadAccount]);
 
   // Actions keep one identity for the whole session (they always run the latest version), so pages that load data in

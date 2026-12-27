@@ -17,11 +17,11 @@ const nextConfig = {
   // /@username is served by the profile page in app/u/[username]
   async rewrites() {
     // A barber's own website is at /username, for any address no page of ours answers (lib/profile-fields.ts keeps the names apart).
-    return { beforeFiles: [], afterFiles: [{ source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }], fallback: [{ source: "/:who([a-zA-Z0-9_]{3,20})", destination: "/site/:who" }] };
+    return { beforeFiles: [], afterFiles: [{ source: "/.well-known/apple-app-site-association", destination: "/api/app/links" }, { source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }], fallback: [{ source: "/:who([a-zA-Z0-9_]{3,20})", destination: "/site/:who" }] };
   },
   async redirects() {
     // Links people may still have from fittte.
-    const gone = ["/partners", "/students", "/explore", "/discover", "/saved", "/categories", "/posts", "/feed", "/p/:id*", "/service/:id*", "/welcome"];
+    const gone = ["/partners", "/students", "/explore", "/discover", "/saved", "/categories", "/posts", "/feed", "/p/:id*", "/service/:id*"];
     return [
       ...gone.map((source) => ({ source, destination: "/barbers", permanent: false })),
       { source: "/bookings", destination: "/appointments", permanent: false },

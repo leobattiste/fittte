@@ -8,7 +8,7 @@ import { THEME_SCRIPT } from "@/lib/theme-script";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: NAME, template: `%s | ${NAME}` },
-  description: "Find and book Haitian barbers.",
+  description: "Find and book your barber.",
   openGraph: { siteName: NAME, type: "website", images: ["/og.png"] },
   appleWebApp: { capable: true, statusBarStyle: "default", title: NAME },
   manifest: "/manifest.webmanifest",

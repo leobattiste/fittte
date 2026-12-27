@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 // DRAFT. Have a Florida lawyer review these before launch. English only, so there is one version that counts.
 const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   about: { title: "About us", body: [
-    ["What we do", "Frechcut helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
+    ["What we do", "Frechcut helps people find and book licensed barbers, starting in Orlando, Florida."],
     ["Who the barbers are", "Independent barbers who work in a barbershop, in a private studio or at their clients' homes. They set their own prices, hours and rules. Every licensed barber who serves the community is welcome, whatever their background."],
     ["What we check", "Barbers publish their own pages. Each one confirms they hold the license their state requires. We don't check identities or licenses, inspect shops or run background checks. We read every report and take down pages that break the rules."],
     ["How we make money", "Barbers pay for a plan: $14 a month or $140 a year. We take no commission on appointments. Clients pay nothing to book."],

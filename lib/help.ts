@@ -17,7 +17,7 @@ export const HELP: [string, [string, string][]][] = [
     ["Do I pay the rest here?", "No. You pay the rest in person, the way your barber prefers. Their page says what they take. Tips too."],
   ]],
   ["For barbers", [
-    ["Who can join?", "Barbers 18 or older who hold the license their state requires, in a barbershop, a private studio or going to clients. Every licensed barber who serves the community is welcome."],
+    ["Who can join?", "Barbers 18 or older who hold the license their state requires, in a barbershop, a private studio or going to clients. Every licensed barber is welcome."],
     ["What does it cost?", "$14 a month or $140 a year, after 7 days free. That's your page, bookings, website and Studio. No commission on your appointments, and you can cancel anytime."],
     ["How long until I'm live?", "Right after you start your free days and publish. Nobody reviews your page first. Filling it in takes about 15 minutes, and it saves as you go."],
     ["How do I cancel my plan?", "In Dashboard, Setup, Plan. Cancel in the free days and you pay nothing. Later, you keep everything until the time you paid for ends, and then your page is hidden. Nothing is deleted, so you can come back."],
@@ -31,7 +31,7 @@ export const HELP: [string, [string, string][]][] = [
   ["Account and safety", [
     ["Are the barbers licensed?", "Every barber confirms they hold the license their state requires. We don't check it ourselves, so feel free to ask to see it, and report anyone who isn't licensed."],
     ["How do I report a problem?", "Open the appointment, tap More, then Report a problem. For a person, use the menu on their page. We read every report."],
-    ["Can I change the language?", "Yes, in Profile: English, Kreyòl ayisyen, Français or Español. Emails and alerts follow it."],
+    ["Can I change the language?", "Yes, in Profile: English, Español or Français. Emails and alerts follow it."],
     ["How do I delete my account?", "In Profile, choose Delete account. Cancel appointments that are still ahead first."],
   ]],
 ];

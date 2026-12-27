@@ -18,7 +18,7 @@ type Props = { params: Promise<{ who: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const b = await load((await params).who); if (!b) return { title: "Not found", robots: { index: false } };
-  const where = [b.city, b.state].filter(Boolean).join(", "), description = b.site.headline || `${b.name}, Haitian barber${where ? ` in ${where}` : ""}. See prices and photos, and book online.`, image = b.photos[0]?.url ?? b.avatarUrl;
+  const where = [b.city, b.state].filter(Boolean).join(", "), description = b.site.headline || `${b.name}, barber${where ? ` in ${where}` : ""}. See prices and photos, and book online.`, image = b.photos[0]?.url ?? b.avatarUrl;
   return { title: { absolute: `${b.name}${where ? ` | Barber in ${where}` : ""}` }, description, alternates: { canonical: `${SITE}/${b.username}` }, openGraph: { title: b.name, description, url: `${SITE}/${b.username}`, type: "website", ...(image ? { images: [image] } : {}) }, robots: b.demo ? { index: false } : undefined };
 }
 

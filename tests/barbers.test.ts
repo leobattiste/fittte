@@ -11,11 +11,11 @@ test("times are shown on the shop's clock, also when daylight saving changes", (
 });
 test("dates read right in all three languages", () => {
   const at = "2026-12-26T19:30:00Z";
-  assert.equal(exactWhen(at, NY, "en"), "Saturday, December 26 at 2:30\u00a0PM"); assert.match(exactWhen(at, NY, "ht"), /Samdi 26 desanm/); assert.match(exactWhen(at, NY, "fr"), /Samedi 26 décembre.*14\u00a0h\u00a030/);
-  assert.equal(clock(0, 0, "en"), "12:00\u00a0AM"); assert.equal(clock(12, 5, "en"), "12:05\u00a0PM"); assert.equal(lengthText(75, "en"), "1 h 15 min"); assert.equal(dayLabel(parts(Date.now(), NY).date, NY, "en"), "Today");
+  assert.equal(exactWhen(at, NY, "en"), "Saturday, December 26 at 2:30\u00a0PM"); assert.match(exactWhen(at, NY, "fr"), /Samedi 26 décembre.*14\u00a0h\u00a030/);
+  assert.equal(clock(0, 0, "en"), "12:00\u00a0AM"); assert.equal(clock(12, 5, "en"), "12:05\u00a0PM"); assert.equal(lengthText(75), "1 h 15 min"); assert.equal(dayLabel(parts(Date.now(), NY).date, NY, "en"), "Today");
 });
-test("fills blanks, and shows English when a translation is missing", () => { assert.equal(translate("ht", "zz {n} zz", { n: 3 }), "zz 3 zz"); });
-const barber = (o: Partial<Barber>): Barber => ({ id: "1", name: "Jean Baptiste", username: "jb", avatarUrl: null, coverUrl: null, status: "live", place: "shop", travelMiles: null, specialties: ["fades"], shopName: "Kay Coiffure", address: null, city: "Orlando", state: "FL", lat: null, lng: null, timezone: NY, years: 1, languages: ["Haitian Creole"], instant: true, cancelHours: 24, fromCents: 3000, categories: ["haircuts"], rating: null, reviews: 0, miles: null, next: null, saved: false, ...o });
+test("fills blanks, and shows English when a translation is missing", () => { assert.equal(translate("es", "zz {n} zz", { n: 3 }), "zz 3 zz"); });
+const barber = (o: Partial<Barber>): Barber => ({ id: "1", name: "Jean Baptiste", username: "jb", avatarUrl: null, coverUrl: null, status: "live", place: "shop", travelMiles: null, specialties: ["fades"], shopName: "Kay Coiffure", address: null, city: "Orlando", state: "FL", lat: null, lng: null, timezone: NY, years: 1, languages: ["Spanish"], instant: true, cancelHours: 24, fromCents: 3000, categories: ["haircuts"], rating: null, reviews: 0, miles: null, next: null, saved: false, ...o });
 test("search ignores accents and case, and filters combine", () => {
   const l = [barber({ id: "a", name: "Hervé Désir", next: "2026-12-26T15:00:00Z", miles: 9, rating: 4 }), barber({ id: "b", fromCents: 5000, city: "Kissimmee", miles: 2, next: "2026-12-28T15:00:00Z", rating: 5 })], ids = (f: object) => findBarbers(l, { ...NO_FILTERS, ...f }, new Date("2026-12-26T14:00:00Z")).map((b) => b.id).join("");
   assert.equal(ids({ q: "herve desir" }), "a"); assert.equal(ids({ q: "orlando, haircuts" }), "a"); assert.equal(ids({ today: true }), "a"); assert.equal(ids({ q: "fades" }), "ab"); assert.equal(ids({ maxCents: 3000 }), "a"); assert.equal(ids({ sort: "near" }), "ba"); assert.equal(ids({ sort: "rating" }), "ba"); assert.equal(ids({ sort: "price" }), "ab"); assert.equal(ids({ category: "locs" }), "");

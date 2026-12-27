@@ -7,6 +7,7 @@ import { MapIcon, Search, Sliders, X } from "@/components/icons";
 import { mayLocate, useMyLocation } from "@/components/location";
 import { Button, Dropdown, Empty, Group, LoadError, Row, Sheet, Skeleton, Switch } from "@/components/ui";
 import { browseBarbers, CATEGORIES, categoryName, filterCount, findBarbers, LANGUAGES, NO_FILTERS, servicesIn, sortText, type Barber, type Category, type Filters } from "@/lib/barbers";
+import { readSearch, understoodText } from "@/lib/assist";
 import { count, t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 
@@ -48,6 +49,9 @@ function Barbers() {
   useEffect(() => { if (params.get("near") === "1") { router.replace("/barbers"); nearMe(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (list ? findBarbers(list, f) : null), [list, f]);
+  // What the search was read as, shown under the box. "near me" asks for the location once.
+  const read = useMemo(() => readSearch(f.q), [f.q]), said = understoodText(read, categoryName), asked = useRef(false);
+  useEffect(() => { if (!read.near || near || asked.current) return; const wait = setTimeout(() => { asked.current = true; void find(false); }, 900); return () => clearTimeout(wait); }, [read.near, near, find]);
   const close = Boolean(near) && f.sort === "near", n = filterCount(f) + Number(close);
   const clear = () => setF({ ...NO_FILTERS, q: f.q });
   const sorts: [Filters["sort"], string][] = [["recommended", t("Recommended")], ["near", t("Distance")], ["price", t("Price")], ["rating", t("Rated")]];
@@ -59,7 +63,7 @@ function Barbers() {
         <div className="flex gap-2">
           <label className="field-box flex h-[50px] min-w-0 flex-1 items-center gap-2.5 rounded-full glass-ctl px-4">
             <Search className="h-6 w-6 shrink-0 text-muted" />
-            <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder={t("City, name or shop")} aria-label={t("City, name or shop")} className="min-w-0 flex-1 bg-transparent text-body outline-none [&::-webkit-search-cancel-button]:hidden" />
+            <input type="search" value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder={t("Try “fade under $30”")} aria-label={t("Search by name, city, service, price or day")} className="min-w-0 flex-1 bg-transparent text-body outline-none [&::-webkit-search-cancel-button]:hidden" />
             {f.q && <button type="button" aria-label={t("Clear")} onClick={() => set({ q: "" })} className="-mr-2 grid h-11 w-9 place-items-center"><X className="h-5 w-5 text-muted" /></button>}
           </label>
           <button type="button" onClick={() => setSheet(true)} aria-label={n ? t("Filters, {n} on", { n }) : t("Filters")} className={`pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full ${n ? "bg-ink text-paper" : "glass-ctl"}`}><Sliders className="h-6 w-6" /></button>
@@ -68,6 +72,7 @@ function Barbers() {
           <Dropdown label={t("Sort by")} value={f.sort} disabled={busy} shown={busy ? t("Finding you…") : sortText(f.sort)} options={sorts} onPick={(sort) => { if (sort === "near" && !near) nearMe(); else set({ sort }); }} />
           <button type="button" onClick={openMap} className="glass-ctl pressable inline-flex h-[46px] shrink-0 items-center gap-2 rounded-full px-4 text-body"><MapIcon className="h-5 w-5" />{t("Map")}</button>
         </div>
+        {said.length > 0 && <p className="-mt-1 px-4 pb-3 text-subhead text-muted">{said.join(" · ")}</p>}
         <p className="sr-only" role="status">{shown ? count(shown.length, "{n} barber", "{n} barbers") : ""}</p>
       </div>
 

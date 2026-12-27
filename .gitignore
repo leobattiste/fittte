@@ -9,3 +9,6 @@ next-env.d.ts
 
 supabase/.temp/
 supabase/auth-email-backup.local.json
+
+# copied from node_modules by scripts/copy-vision.mjs
+public/vision/

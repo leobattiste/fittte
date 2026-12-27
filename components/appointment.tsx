@@ -10,6 +10,7 @@ import { bookHref, profileHref } from "@/lib/links";
 import { depositCheckout, sendRefund } from "@/lib/pay";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
+import { openPass, useWallet } from "@/lib/wallet-link";
 import { Dots } from "./icons";
 import { MoveSheet } from "./barber-tools";
 import { ReportSheet } from "./report-sheet";
@@ -24,7 +25,7 @@ export function saveCalendarFile(a: Appointment) {
 
 /** One appointment as a card. `short` leaves out the actions (used inside the day's schedule). */
 export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange: () => void; on?: boolean }) {
-  const { showToast } = useApp();
+  const { showToast } = useApp(), wallet = useWallet();
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | "more" | "cancel" | "receipt" | "review" | "report" | "move" | "noshow">(null);
   const [checkout, setCheckout] = useState<CheckoutSession | null>(null), [demo, setDemo] = useState(false);
@@ -74,6 +75,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
           {a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className="block"><Row label={t("Message")} chevron /></Link>}
           {!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started && (movable ? <Row label={t("Move to another time")} href={bookHref(a.peer, `?move=${a.id}`)} /> : <Row label={<span className="text-muted">{t("Move to another time")}</span>} sub={t("It's within {n} hours. Message your barber.", { n: a.moveHours })} />)}
           {upcoming && ["confirmed", "held"].includes(a.status) && <Row label={t("Add to calendar")} onClick={() => { saveCalendarFile(a); setSheet(null); }} chevron />}
+          {wallet && !barber && upcoming && a.status === "confirmed" && <Row label={t("Add to Apple Wallet")} onClick={() => { setSheet(null); void openPass(a.id).catch((e) => showToast((e as Error).message)); }} chevron />}
           {a.exact && a.shop && (barber ? a.place === "mobile" : a.place !== "mobile") && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} sub={a.shop} chevron /></a>}
           <Row label={t("Receipt")} onClick={() => setSheet("receipt")} chevron />
           {canFinish && (a.status === "confirmed" || (a.status === "completed" && !a.reviewed)) && (waited ? <Row label={t("They didn't show up")} onClick={() => setSheet("noshow")} chevron /> : <Row label={<span className="text-muted">{t("They didn't show up")}</span>} sub={t("Your rule is to wait {n} minutes.", { n: a.lateMin })} />)}
@@ -134,7 +136,7 @@ const Line = ({ l, v, strong }: { l: string; v: string; strong?: boolean }) => <
 
 /** The page right after booking. When a deposit was just paid, it waits for Stripe to confirm. */
 export function AfterBooking({ first, moved }: { first: Appointment; moved: boolean }) {
-  const [a, setA] = useState(first);
+  const [a, setA] = useState(first), wallet = useWallet(), { showToast } = useApp();
   const check = useCallback(async () => { const x = (await myAppointments().catch(() => [])).find((y) => y.id === first.id); if (x) setA(x); return x; }, [first.id]);
   useEffect(() => {
     if (first.status !== "held") return;
@@ -148,7 +150,7 @@ export function AfterBooking({ first, moved }: { first: Appointment; moved: bool
       <div className="px-4"><h1 className="text-title3 font-semibold">{title}</h1><p className="mt-1 text-body text-muted" role="status">{text}</p></div>
       <div className="px-4 pt-5"><AppointmentCard a={a} onChange={() => void check()} /></div>
       {a.status !== "held" && Date.parse(freeUntil(a)) > Date.now() && <p className="px-8 pt-3 text-footnote text-muted">{t("Free to cancel until {when}.", { when: exactWhen(freeUntil(a), a.timezone) })}</p>}
-      <div className="flex gap-2 px-4 pt-6">{a.status === "confirmed" && <Button variant="tinted" className="flex-1" onClick={() => saveCalendarFile(a)}>{t("Add to calendar")}</Button>}<Link href="/appointments" className={`${linkButton.filled} flex-1`}>{t("Appointments")}</Link></div>
+      <div className="flex gap-2 px-4 pt-6">{a.status === "confirmed" && <Button variant="tinted" className="flex-1" onClick={() => saveCalendarFile(a)}>{t("Add to calendar")}</Button>}{wallet && a.status === "confirmed" && <Button variant="tinted" className="flex-1" onClick={() => void openPass(a.id).catch((e) => showToast((e as Error).message))}>{t("Apple Wallet")}</Button>}<Link href="/appointments" className={`${linkButton.filled} flex-1`}>{t("Appointments")}</Link></div>
     </>
   );
 }

@@ -39,7 +39,7 @@ function Apply() {
         <Row label={t("3. Start 7 days free and publish")} sub={t("Then $14 a month or $140 a year. You're live right away.")} />
       </Group>
       <Group header={t("You need")}><Row label={t("The barber license your state requires")} /><Row label={t("At least 3 photos of your cuts")} /><Row label={t("To be 18 or older")} /></Group>
-      <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={async () => { if (!requireAccount()) return; await start(); await refresh(); go(1); }}>{t("Start")}</Button><p className="px-4 pt-3 text-footnote text-muted">{t("Every licensed barber who serves the community is welcome.")}</p></div>
+      <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={async () => { if (!requireAccount()) return; await start(); await refresh(); go(1); }}>{t("Start")}</Button><p className="px-4 pt-3 text-footnote text-muted">{t("Every licensed barber is welcome.")}</p></div>
     </>
   );
   if (isBarber({ barber: b.status })) return <Done title={t("Your page is live")} text={t("Everything else is in your Dashboard.")}><Link href="/dashboard" className={linkButton.filled}>{t("Dashboard")}</Link><Link href={profileHref(me)} className={linkButton.tinted}>{t("See your page")}</Link></Done>;

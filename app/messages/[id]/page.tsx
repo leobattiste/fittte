@@ -8,6 +8,10 @@ import { ArrowUp, Copy, Dots, Flag, Prohibit, Smiley, Trash, User, Warning } fro
 import { getSupabase } from "@/lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useApp, REACTIONS } from "@/lib/store";
+import { openers, replyIdeas } from "@/lib/assist";
+import { myBarber, type MyBarber } from "@/lib/barbers";
+import { isBarber } from "@/lib/links";
+import { HOST } from "@/lib/site";
 import { screenMessage } from "@/lib/format";
 import { dateIn, dayLabel as dayWords, t as say, timeOf as clockAt } from "@/lib/i18n";
 import type { Message, Person } from "@/lib/types";
@@ -46,6 +50,8 @@ function Chat({ id }: { id: string }) {
   const warning = useMemo(() => screenMessage(text), [text]);
   const isBlocked = peer ? blocked.includes(peer.id) : false;
 
+  const [shop, setShop] = useState<MyBarber | null>(null);
+  useEffect(() => { if (isBarber(me)) void myBarber().then(setShop).catch(() => {}); }, [me.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [failed, setFailed] = useState(false);
   const load = async (t: string) => { setFailed(false); if (!(await openThread(t))) setFailed(true); };
   useEffect(() => { if (thread && (!thread.loaded || thread.unread)) void load(thread.id); }, [thread?.id, thread?.loaded, thread?.unread, openThread]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,6 +114,9 @@ function Chat({ id }: { id: string }) {
     else if (id === "new") router.replace(`/messages/${tid}`);
   };
 
+  // Answers to pick from, only when the last word is theirs. They go in the box, to read and change before sending.
+  const last = thread?.messages.at(-1);
+  const ideas = last && !last.fromMe && !incomingRequest ? replyIdeas(last.text, { barber: Boolean(shop), link: shop && me.username ? `${HOST}/@${me.username}` : undefined }) : [];
   let lastDay = "";
   const lastMineId = thread?.messages.filter((m) => m.fromMe).at(-1)?.id;
   return (
@@ -142,7 +151,7 @@ function Chat({ id }: { id: string }) {
             <h2 className="text-title3 font-semibold">{say("Message {name}", { name: first })}</h2>
             <p className="mt-1 max-w-[460px] text-subhead text-muted">{say("Ask about a style, a price or a time.")}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {[say("Hi! Do you have time this week?"), say("Do you do this style?"), say("Do you cut kids' hair?")].map((t) => (
+              {openers().map((t) => (
                 <button key={t} onClick={() => setText(t)} className="pick pressable text-subhead">{t}</button>
               ))}
             </div>
@@ -227,6 +236,7 @@ function Chat({ id }: { id: string }) {
                 <Warning className="mt-0.5 h-6 w-6 shrink-0" /> {warning}
               </div>
             )}
+            {ideas.length > 0 && !text && <div className="no-scrollbar -mx-4 mb-2 flex gap-2 overflow-x-auto px-4" role="group" aria-label={say("Suggested replies")}>{ideas.map((x) => <button key={x} type="button" onClick={() => { setText(x); box.current?.focus(); }} className="pick pressable shrink-0 whitespace-nowrap text-subhead">{x}</button>)}</div>}
             <form className="glass rounded-[27px]" onSubmit={(e) => { e.preventDefault(); send(); }}>
               {emojiOpen && (
                 <div className="grid grid-cols-8 gap-1 border-b border-[var(--chip)] p-2" role="listbox" aria-label={say("Emoji")}>

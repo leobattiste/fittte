@@ -2,7 +2,7 @@
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Frechcut (written "frechcut" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+Frechcut (written "frechcut" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
 
 ---
 
@@ -11,7 +11,7 @@ Frechcut (written "frechcut" in the logo; an "f" on the icon; at fittte.com unti
 The same tokens, cards and buttons as the rest of the site, in `components/landing.tsx`. The header stays at the top with the page fading under it.
 
 - Sections in order: headline with a search box and an example booking card (marked "Example"), Next open times (real barbers, hidden while there are none), How booking works (three numbered steps), the card for barbers, Questions, footer with the language choice.
-- No stock photos. Pictures are real barbers' own cuts.
+- No stock photos. Pictures are real barbers' own cuts. The one exception is the photo on the first screen (`WELCOME_PHOTO` in `lib/site.ts`), chosen by the owner.
 
 ## 1. Principles
 
@@ -189,6 +189,8 @@ Rules:
 
 | Page | Notes |
 |---|---|
+| First screen (`/sign-in` with nothing after it) | The iPhone app's: the photo across the whole window at every size, the logo in white, Create an account, Sign in, Look around first, legal links. Sent there to finish something (`?next=`), it's the form right away. |
+| Welcome (`/welcome`) | Once, after making an account: what they came for, how it works, location, notifications. A step the browser was already asked about is left out. |
 | Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and Map on the right. The map fills the screen (`/barbers?view=map`): Back, Filters and "Use my location" float on it, and every barber has a small card at the bottom to swipe through; a card and its pin choose each other; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small upright (2:3) photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
 | Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens every photo on its own page (`/@username/photos`). Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Four tabs in this order, open on Services: Details (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
@@ -202,6 +204,16 @@ Rules:
 | Your website (`/dashboard/website`, public at `/username`) | On or off, style, background, one of eight colors, a line, what it shows. Everything else comes from the barber page, so nothing is typed twice. |
 | Studio (`/dashboard/studio`) | Eight designs filled in from the barber page (`lib/studio.ts` draws them, the screen and the file are the same drawing). Save as a picture, PDF or contact file. |
 | Admin (`/admin`) | English only. Barbers (take down, put back, give a plan for free), Drafts, Appointments, Reports, Accounts, Settings. |
+
+### Help with words and photos
+
+- Search takes plain words ("fade under $30 saturday"). What it understood shows in one gray line under the box, never as removable chips. The rules are in `lib/assist.ts`; service words match across the three languages.
+- "Write it for me" (`components/write-for-me.tsx`) opens a sheet with a draft made only from what the barber already entered. It never saves by itself: Use this, Another one, or close. On the website the drafts are rules, not AI, so don't call them AI.
+- Suggested replies are small glass pills above the message box. A tap puts the words in the box; it never sends.
+- The review summary says how many reviews agree on something, and shows only with enough reviews.
+- Changing a photo's background (`components/cut-out.tsx`) runs in the browser; the photo isn't sent anywhere for it. It saves as a new photo; the original stays.
+- Notifications in the browser are asked for only after a tap: in Welcome or in Profile, Notifications.
+- "Add to Apple Wallet" shows on a confirmed appointment on Apple devices, once Wallet is set up in Admin, Settings.
 
 ---
 
@@ -218,7 +230,7 @@ Rules:
 
 ## Three languages
 
-English, Haitian Creole, French and Spanish ("tú", neutral Latin American). The English sentence is the key: `t("Pick a time")`, `t("From {price}", { price })`, `count(n, "{n} photo", "{n} photos")`. Translations are in `lib/words/ht.ts`, `fr.ts` and `es.ts`; `tests/words.test.ts` fails when one is missing. Never build a sentence out of pieces. Leave room: French runs about a third longer than English, so check buttons in French at 390px. Admin and the legal pages are English only.
+English, Spanish and French ("tú", neutral Latin American). The English sentence is the key: `t("Pick a time")`, `t("From {price}", { price })`, `count(n, "{n} photo", "{n} photos")`. Translations are in `lib/words/fr.ts` and `es.ts`; `tests/words.test.ts` fails when one is missing. Never build a sentence out of pieces. Leave room: French runs about a third longer than English, so check buttons in French at 390px. Admin and the legal pages are English only.
 
 ---
 

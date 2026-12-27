@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { filterReviews, reviewFilters, type Review, type ReviewFilter } from "@/lib/barbers";
+import { reviewSummary } from "@/lib/assist";
 import { shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
@@ -14,8 +15,10 @@ export function Reviews({ list, barberId }: { list: Review[]; barberId: string }
   const [f, setF] = useState<ReviewFilter>("all");
   const [reporting, setReporting] = useState<Review | null>(null);
   if (!list.length) return <p className="px-4 pt-4 text-subhead text-muted">{t("No reviews yet. Only people who had an appointment can leave one.")}</p>;
+  const sum = reviewSummary(list);
   return (
     <>
+      {sum && <p className="px-8 pt-5 text-body">{sum}</p>}
       <div className="px-4 pt-4"><Dropdown label={t("Show")} value={f} onPick={setF} options={reviewFilters(list)} /></div>
       <Group className="!pt-3">{filterReviews(list, f).map((r) => { const name = r.author.split(" ")[0]; return (
         <div key={r.id} className="p-4">

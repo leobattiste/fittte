@@ -40,7 +40,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-paper focus:p-3">{t("Skip to content")}</a>
       <header className="sticky top-0 z-40 pt-[var(--safe-top)]"><div className="header-fade" aria-hidden />
         <div className={`${wrap} relative flex min-h-[72px] items-center justify-between gap-3`}>
-          <Logo />
+          <Logo spray />
           <nav aria-label={t("Main")} className="flex items-center gap-5">
             <Link href={isBarber(me) ? "/dashboard" : "#for-barbers"} className="hidden min-h-[44px] items-center text-body sm:flex">{isBarber(me) ? t("Dashboard") : t("For barbers")}</Link>
             <Link href={signedIn ? "/barbers" : "/sign-in"} className="glass pressable inline-flex h-11 items-center whitespace-nowrap rounded-full px-5 text-body">{signedIn ? t("Open") : t("Sign in")}</Link>
@@ -51,10 +51,10 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
       <main id="main">
         <section className={`${wrap} grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16`}>
           <div className="min-w-0">
-            <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[56px]">{t("Your Haitian barber, booked in a minute.")}</h1>
+            <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[56px]">{t("Your barber, booked in a minute.")}</h1>
             <p className="mt-4 max-w-[540px] text-[17px] leading-[1.55] text-muted">{t("See real cuts, real prices and the next open time. Pick yours. No calls, no waiting around.")}</p>
             <form className="mt-7 flex max-w-[540px] gap-2" role="search" onSubmit={(e) => { e.preventDefault(); router.push(`/barbers${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`); }}>
-              <label className="field-box flex h-[54px] min-w-0 flex-1 items-center gap-2.5 rounded-full glass-ctl px-4"><Search className="h-6 w-6 shrink-0 text-muted" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("City, name or shop")} aria-label={t("City, name or shop")} className="min-w-0 flex-1 bg-transparent text-body outline-none" /></label>
+              <label className="field-box flex h-[54px] min-w-0 flex-1 items-center gap-2.5 rounded-full glass-ctl px-4"><Search className="h-6 w-6 shrink-0 text-muted" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Try “fade under $30”")} aria-label={t("Search by name, city, service, price or day")} className="min-w-0 flex-1 bg-transparent text-body outline-none" /></label>
               <button type="submit" className="pressable h-[54px] shrink-0 rounded-full bg-ink px-6 text-body text-paper">{t("Find")}</button>
             </form>
             <Link href="/barbers?near=1" className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-body"><MapPin className="h-5 w-5" />{t("Barbers near me")}</Link>
@@ -81,7 +81,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
               <Link href={barberHref(me)} className={`${linkButton.filled} mt-6`}>{barberCta(me)}</Link>
             </div>
             <dl className="hairlines">
-              {[[t("7 days free"), t("Then $14 a month or $140 a year. Cancel anytime. No commission.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your website and Studio"), t("Your own site in a minute, and business cards, menus, flyers and signs ready to print.")], [t("Your language"), t("Kreyòl, English, French or Spanish, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
+              {[[t("7 days free"), t("Then $14 a month or $140 a year. Cancel anytime. No commission.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your website and Studio"), t("Your own site in a minute, and business cards, menus, flyers and signs ready to print.")], [t("Your language"), t("English, Spanish or French, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
             </dl>
           </div>
         </section>
@@ -91,7 +91,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
 
       <footer className="mt-10 bg-card">
         <div className={`${wrap} grid gap-10 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}>
-          <div><Logo /><p className="mt-3 max-w-[360px] text-body text-muted">{t("Find and book Haitian barbers.")}</p>
+          <div><Logo /><p className="mt-3 max-w-[360px] text-body text-muted">{t("Find and book your barber.")}</p>
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={t("Language")}>{LANGS.map(([k, l]) => <button key={k} type="button" lang={k} aria-pressed={now === k} onClick={() => changeLang(k)} className={now === k ? "pick-on" : "pick"}>{l}</button>)}</div>
             {appStore && <a href={appStore} className={`${linkButton.tinted} mt-5`}>{t("Get the iPhone app")}</a>}</div>
           <nav aria-label={t("Footer")} className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">{footer.map(([title, links]) => <div key={title}><h2 className="text-subhead text-muted">{title}</h2><ul className="mt-2">{links.map(([l, h]) => <li key={h}><Link href={h} className="inline-flex min-h-[44px] items-center text-body hover:underline">{l}</Link></li>)}</ul></div>)}</nav>

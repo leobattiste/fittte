@@ -1,21 +1,20 @@
-import { ht } from "./words/ht";
 import { es } from "./words/es";
 import { fr } from "./words/fr";
 
 /*
- * English, Haitian Creole, French and Spanish. The English sentence is the key, so the code reads like the page, and a missing
+ * English, Spanish and French. The English sentence is the key, so the code reads like the page, and a missing
  * translation shows English instead of nothing. tests/words.test.ts fails when a sentence has no translation.
  * The same files are in the iPhone app (expo/lib); change both.
  */
-export type Lang = "en" | "ht" | "fr" | "es";
-export const LANGS: [Lang, string][] = [["en", "English"], ["ht", "Kreyòl ayisyen"], ["fr", "Français"], ["es", "Español"]];
-const WORDS: Record<Lang, Record<string, string>> = { en: {}, ht, fr, es };
+export type Lang = "en" | "es" | "fr";
+export const LANGS: [Lang, string][] = [["en", "English"], ["es", "Español"], ["fr", "Français"]];
+const WORDS: Record<Lang, Record<string, string>> = { en: {}, es, fr };
 
 let current: Lang = "en";
 export const lang = () => current;
 /** The whole page redraws when this changes (see Words in lib/store.tsx), so components can call t() directly. */
 export const setLang = (l: Lang) => { current = l; };
-export const isLang = (v: unknown): v is Lang => v === "en" || v === "ht" || v === "fr" || v === "es";
+export const isLang = (v: unknown): v is Lang => v === "en" || v === "es" || v === "fr";
 
 type Vars = Record<string, string | number>;
 export const translate = (l: Lang, text: string, vars?: Vars) => {
@@ -23,25 +22,22 @@ export const translate = (l: Lang, text: string, vars?: Vars) => {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 };
 export const t = (text: string, vars?: Vars) => translate(current, text, vars);
-/** "1 review" or "3 reviews". Creole doesn't change the noun, so its two sentences can be the same. */
+/** "1 review" or "3 reviews". */
 export const count = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
 
 /* ───────── Dates and times, always on the shop's clock ───────── */
 const DAYS: Record<Lang, string[]> = {
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-  ht: ["Dimanch", "Lendi", "Madi", "Mèkredi", "Jedi", "Vandredi", "Samdi"],
   fr: ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"],
   es: ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"],
 };
 const MONTHS: Record<Lang, string[]> = {
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-  ht: ["janvye", "fevriye", "mas", "avril", "me", "jen", "jiyè", "out", "septanm", "oktòb", "novanm", "desanm"],
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
   es: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
 };
 const SHORT: Record<Lang, string[]> = {
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  ht: ["jan", "fev", "mas", "avr", "me", "jen", "jiy", "out", "sep", "okt", "nov", "des"],
   fr: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
 };
@@ -94,7 +90,7 @@ export function fullDay(date: string, l: Lang = current, short = false) {
 export const whenText = (iso: string, tz: string, l: Lang = current, short = false) => translate(l, "{day} at {time}", { day: dayLabel(dateIn(iso, tz), tz, l, short), time: timeOf(iso, tz, l) });
 /** For receipts and emails, where "tomorrow" would go stale. */
 export const exactWhen = (iso: string, tz: string, l: Lang = current) => translate(l, "{day} at {time}", { day: fullDay(dateIn(iso, tz), l), time: timeOf(iso, tz, l) });
-export const lengthText = (minutes: number, l: Lang = current) => {
+export const lengthText = (minutes: number) => {
   const h = Math.floor(minutes / 60), m = minutes % 60;
-  return [h ? `${h} ${l === "ht" ? "è" : "h"}` : "", m || !h ? `${m} min` : ""].filter(Boolean).join(" ");
+  return [h ? `${h} h` : "", m || !h ? `${m} min` : ""].filter(Boolean).join(" ");
 };

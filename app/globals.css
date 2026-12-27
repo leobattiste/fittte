@@ -204,6 +204,9 @@ body {
 .typing-dot:nth-child(2) { animation-delay: .15s; }
 .typing-dot:nth-child(3) { animation-delay: .3s; }
 
+/* The logo sprayed on: each letter arrives as a loose mist and tightens. */
+@keyframes spray { from { opacity: 0; filter: blur(7px); transform: scale(1.35); } 45% { opacity: .75; } to { opacity: 1; filter: blur(0); transform: none; } }
+.spray { display: inline-block; animation: spray .42s cubic-bezier(.23,1,.32,1) both; }
 @keyframes toast-in { 0% { transform: translateY(16px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes shimmer { 0% { opacity: .55; } 50% { opacity: 1; } 100% { opacity: .55; } }
 .animate-toast { animation: toast-in .3s cubic-bezier(.32,.72,0,1); }

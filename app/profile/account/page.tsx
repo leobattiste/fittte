@@ -17,7 +17,7 @@ function SetupProfile() {
   if (!setup || !ready || !signedIn) return null;
   return (
     <>
-      <ProfileForm setup next={safePath(params.get("next")) ?? undefined} />
+      <ProfileForm setup next={safePath(params.get("next")) ?? "/welcome"} />
     </>
   );
 }

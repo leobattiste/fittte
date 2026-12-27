@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import {
   ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
   EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
-  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
+  MagicWandIcon, DeviceMobileIcon, SelectionBackgroundIcon, WalletIcon, StorefrontIcon, QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
@@ -15,6 +15,11 @@ const mk = (Drawing: PhosphorIcon, weight: "regular" | "bold" = "regular"): Icon
 
 export const ArrowUp = mk(ArrowUpIcon);
 export const Bell = mk(BellIcon);
+export const MagicWand = mk(MagicWandIcon);
+export const Phone_ = mk(DeviceMobileIcon);
+export const CutOut = mk(SelectionBackgroundIcon);
+export const Wallet = mk(WalletIcon);
+export const Storefront = mk(StorefrontIcon);
 export const Bookmark = mk(BookmarkSimpleIcon);
 export const Calendar = mk(CalendarBlankIcon);
 export const Camera = mk(CameraIcon);

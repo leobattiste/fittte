@@ -5,11 +5,14 @@ import { dollars } from "@/lib/format";
 import type { Place } from "@/lib/geo";
 import { addDays, clockText, count, dateIn, DAY_KEYS, dayName, fullDay, lengthText, parts, t, timeOf, type Day } from "@/lib/i18n";
 import { RESERVED_USERNAMES } from "@/lib/profile-fields";
+import { draftBio, draftService, factsOf } from "@/lib/assist";
 import { useApp } from "@/lib/store";
 import type { Editor } from "@/lib/use-my-barber";
 import { TimeOffSheet } from "./barber-tools";
-import { Camera, CaretLeft, CaretRight, Plus, X } from "./icons";
+import { Camera, CaretLeft, CaretRight, CutOut, Plus, X } from "./icons";
 import { LocationInput } from "./location";
+import { CutOutSheet } from "./cut-out";
+import { WriteForMe } from "./write-for-me";
 import { Dropdown, Avatar, Button, Group, Row, Segmented, Sheet, Switch } from "./ui";
 
 /* The pieces of a barber's page. The application and Dashboard › Setup show the same ones. Each saves when you leave it. */
@@ -57,7 +60,8 @@ export function ProfileEditor({ e }: { e: Editor }) {
       </div>
       <Save label={t("Professional name")} value={me.name} max={60} placeholder="Wolf Cuts" hint={t("The name clients see.")} onSave={(name) => (name.trim() ? set({ name }) : showToast(t("Add your name")))} />
       <Save label={t("Username")} value={me.username ?? ""} max={20} clean={(v) => v.toLowerCase().replace(/[^a-z0-9_]/g, "")} hint={t("Your booking link: fittte.com/@{name}", { name: me.username || t("username") })} onSave={(username) => (/^[a-z0-9_]{3,20}$/.test(username) && !RESERVED_USERNAMES.has(username) ? set({ username }) : showToast(t("Usernames are 3 to 20 letters, numbers or _")))} />
-      <Save label={t("Biography")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
+      <div><Save label={t("Biography")} area max={600} value={me.bio} placeholder={t("What you're known for, how long you've been cutting, what people should know")} onSave={(bio) => set({ bio })} />
+        <WriteForMe title={t("Biography")} max={600} draft={(w, n) => draftBio(factsOf(b, me, specialtyName), w, n)} onUse={(bio) => void set({ bio })} /></div>
       <Save label={t("Years of experience")} inputMode="numeric" max={2} clean={(v) => v.replace(/\D/g, "")} value={b.years == null ? "" : String(b.years)} onSave={(v) => save({ years: v === "" ? "" : Math.min(Number(v), 70) })} />
       <Picks label={t("Specialties, up to 6")} options={SPECIALTIES.map(([k]) => [k, specialtyName(k)])} value={known} onChange={(specialties) => { if (specialties.length > 6) return showToast(t("Pick up to {n}", { n: 6 })); setKnown(specialties); void save({ specialties }); }} />
       <p className="px-4 pt-3 text-headline">{t("Social links, optional")}</p>
@@ -136,7 +140,8 @@ function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClo
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Price")}</span><span className="field-box flex h-[50px] items-center gap-1 rounded-full glass-ctl px-4 text-body">$<input value={price} inputMode="decimal" onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="min-w-0 flex-1 bg-transparent outline-none" /></span></label>
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Length")}</span><select value={minutes} onChange={(x) => setMinutes(Number(x.target.value))} className="field">{(LENGTHS.includes(minutes) ? LENGTHS : [...LENGTHS, minutes].sort((a, b) => a - b)).map((m) => <option key={m} value={m}>{lengthText(m)}</option>)}</select></label>
         </div>
-        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Description, optional")}</span><textarea rows={2} value={desc} onChange={(x) => setDesc(x.target.value.slice(0, 300))} className="field-area" /></label>
+        <div><label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Description, optional")}</span><textarea rows={3} value={desc} onChange={(x) => setDesc(x.target.value.slice(0, 300))} className="field-area" /></label>
+          <WriteForMe title={t("Description")} max={300} draft={(w, n) => draftService(name, category, lengthText(minutes), w, n)} onUse={setDesc} /></div>
         <div><p className="px-4 pb-2 text-subhead text-muted">{t("Deposit to book")}</p>
           <Segmented label={t("Deposit to book")} value={dep} onChange={setDep} options={[{ value: "none", label: t("None") }, { value: "ten", label: "$10" }, { value: "full", label: t("Full price") }]} />
           {dep !== "none" && !e.b.payouts && <p className="px-4 pt-2 text-footnote text-muted">{t("Starts once your payouts are set up. Until then, clients pay you in person.")}</p>}</div>
@@ -180,7 +185,7 @@ export function HoursEditor({ e }: { e: Editor }) {
 
 export function PhotosEditor({ e, min }: { e: Editor; min?: boolean }) {
   const { uploadPhoto } = useApp(), { b, run } = e;
-  const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(0), [open, setOpen] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(0), [open, setOpen] = useState<string | null>(null), [cut, setCut] = useState<string | null>(null);
   const add = async (files: FileList | null) => {
     const list = [...(files ?? [])].slice(0, 12); setBusy(list.length);
     for (const f of list) { const url = await uploadPhoto(f); if (url) await run(() => addPhoto(url)); setBusy((n) => n - 1); }
@@ -205,7 +210,9 @@ export function PhotosEditor({ e, min }: { e: Editor; min?: boolean }) {
         <div className="mt-3 flex items-center justify-between gap-3"><button type="button" aria-label={t("Move earlier")} disabled={e.busy || !canSwap(at - 1)} onClick={() => swap(at - 1)} className={round}><CaretLeft className="h-5 w-5" /></button><span className="text-subhead text-muted">{t("Photo {n} of {all}", { n: at + 1, all: b.photos.length })}</span><button type="button" aria-label={t("Move later")} disabled={e.busy || !canSwap(at + 1)} onClick={() => swap(at + 1)} className={round}><CaretRight className="h-5 w-5" /></button></div>
         <div className="mt-4"><Save key={chosen.id} label={t("Description, optional")} max={120} value={chosen.caption} placeholder={t("Low taper with a design")} onSave={(caption) => run(() => savePhoto(chosen.id, { caption }))} /></div>
         <div className="panel mt-4"><Row label={t("Feature this photo")} sub={t("Shown first. Up to 6.")} right={<Switch label={t("Feature this photo")} checked={Boolean(chosen.featured)} onChange={(on) => { if (!on || featured < 6) void run(() => savePhoto(chosen.id, { featured: on })); else e.say(t("You can feature up to 6 photos")); }} />} /></div>
+        <Button variant="tinted" className="mt-4 w-full" disabled={e.busy} onClick={() => { setCut(chosen.url); setOpen(null); }}><CutOut className="h-5 w-5" />{t("Change the background")}</Button>
         <button type="button" disabled={e.busy} onClick={async () => { await run(() => removePhoto(chosen.id), t("Removed")); setOpen(null); }} className="mt-2 min-h-[44px] w-full text-body text-danger">{t("Remove photo")}</button></div>}</Sheet>
+      {cut && <CutOutSheet url={cut} onClose={() => setCut(null)} onKeep={async (f) => { const url = await uploadPhoto(f); if (url && await run(() => addPhoto(url), t("Added as a new photo"))) setCut(null); }} />}
     </div>
   );
 }

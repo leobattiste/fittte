@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACCENT_NAMES, APPLY_STEPS, CATEGORIES, LANGUAGES, MISSING, PAY_METHODS, PLACES, SITE_LAYOUTS, SITE_SECTIONS, SPECIALTIES, STARTERS } from "../lib/barbers";
+import { THEME_NAMES } from "../lib/assist";
+import { BACKDROPS } from "../lib/cut-out";
 import { HELP } from "../lib/help";
 import { EVENTS } from "../lib/notification-email";
 import { LOOKS, TOOLS } from "../lib/studio";
 import { es } from "../lib/words/es";
 import { fr } from "../lib/words/fr";
-import { ht } from "../lib/words/ht";
 
 const root = join(import.meta.dirname, "..");
 const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => /^(words|admin.*|api)$/.test(e.name.replace(/\.tsx?$/, "")) ? [] : e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []);
@@ -29,20 +30,21 @@ export function sentences(): string[] {
   Object.values(EVENTS).forEach((e) => { out.add(e.title); out.add(e.text); });
   CATEGORIES.forEach(([, n, names]) => [n, ...names].forEach((s) => out.add(s))); LANGUAGES.forEach((l) => out.add(l)); STARTERS.forEach((s) => out.add(s.name)); APPLY_STEPS.forEach((s) => { out.add(s.title); out.add(s.about); }); [...SPECIALTIES, ...PLACES, ...PAY_METHODS].forEach(([, n]) => out.add(n)); Object.values(MISSING).forEach((s) => out.add(s));
   Object.values(ACCENT_NAMES).forEach((s) => out.add(s)); [...SITE_LAYOUTS, ...SITE_SECTIONS, ...LOOKS].forEach(([, n]) => out.add(n)); TOOLS.forEach((x) => [x.title, x.about, ...x.sides.map((d) => d.label), ...x.fields.map((f) => f.label)].forEach((s) => out.add(s)));
+  [...THEME_NAMES, ...BACKDROPS.map(([, n]) => n), "This request can't be answered from here anymore.", "This appointment can't go in Wallet right now.", "This link has expired"].forEach((x) => out.add(x));
   ["Your card was declined. Try another card.", "We couldn't update your plan. Try again shortly."].forEach((s) => out.add(s));
   block("components/landing.tsx", "HOME_FAQS: [string, string][] = [", "\n];").forEach((s) => out.add(s));
   block("components/report-sheet.tsx", "const VISIT = [", "/** Report").forEach((s) => out.add(s));
   block("app/dashboard/payouts/page.tsx", "const payoutStatus: Record<string, string> = {", "export default").filter((s) => /^[A-Z]/.test(s)).forEach((s) => out.add(s));
   // Problems the server and the database answer with.
   for (const f of ["lib/deposits.ts", "lib/barber-plan.ts", "app/api/geo/route.ts", "app/api/app/open/route.ts"]) for (const m of read(f).matchAll(/(?:fail\(|error: )"((?:[^"\\]|\\.)*)"/g)) out.add(m[1]);
-  for (const m of ["041325_haitian_barbers_tables", "041445_haitian_barbers_booking", "041525_haitian_barbers_server", "065714_barber_self_publish", "125756_barber_card_gallery", "161916_barber_card_hours", "174517_categories_requests_demo", "210157_fast_list_review_reports", "234056_owner_test_accounts", "20261227002023_plan_site_studio"].map((f) => read(`supabase/migrations/${/^2026/.test(f) ? f : `20261226${f}`}.sql`)).join("").matchAll(/raise exception '((?:[^']|'')+)'|cancel_reason = (?:case when [^']*'held' then )?'((?:[^']|'')+)'(?: else '((?:[^']|'')+)')?/g)) for (const s of m.slice(1)) if (s && !/ changed$|^Nothing to change|^Admins only$|''[^']*\.''/.test(s) && s !== "held") out.add(s.replace(/''/g, "'"));
+  for (const m of ["041325_haitian_barbers_tables", "041445_haitian_barbers_booking", "041525_haitian_barbers_server", "065714_barber_self_publish", "125756_barber_card_gallery", "161916_barber_card_hours", "174517_categories_requests_demo", "210157_fast_list_review_reports", "234056_owner_test_accounts", "20261227002023_plan_site_studio", "20261227012026_for_everyone"].map((f) => read(`supabase/migrations/${/^2026/.test(f) ? f : `20261226${f}`}.sql`)).join("").matchAll(/raise exception '((?:[^']|'')+)'|cancel_reason = (?:case when [^']*'held' then )?'((?:[^']|'')+)'(?: else '((?:[^']|'')+)')?/g)) for (const s of m.slice(1)) if (s && !/ changed$|^Nothing to change|^Admins only$|''[^']*\.''/.test(s) && s !== "held") out.add(s.replace(/''/g, "'"));
   ["This is a demo profile, so it can't be booked", "This is a demo profile, so it can't get messages", "You started a lot of conversations today. Try again tomorrow.", "You have appointments coming up. Cancel them first, then delete your account."].forEach((s) => out.add(s));
   // Names of columns and constraints are matched, never shown.
   return [...out].filter((s) => !/^[a-z_]+$/.test(s) || ["request", "username", "confirm"].includes(s));
 }
 const marks = (s: string) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join();
 
-for (const [name, words] of [["Haitian Creole", ht], ["French", fr], ["Spanish", es]] as const) {
+for (const [name, words] of [["French", fr], ["Spanish", es]] as const) {
   test(`every sentence has a ${name} translation`, () => { assert.deepEqual(sentences().filter((s) => !(s in words)), []); });
   test(`${name} keeps every {name} and {amount}`, () => { assert.deepEqual(Object.entries(words).filter(([en, x]) => !x.trim() || marks(en) !== marks(x)).map(([en]) => en), []); });
 }

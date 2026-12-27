@@ -65,7 +65,7 @@ function SignIn({ nextOverride, modeOverride }: { nextOverride?: string; modeOve
   const routeAfter = async (userId: string | undefined, isNew: boolean) => {
     const target = safePath(next);
     if (isNew) return router.replace(setupPath(target));
-    if (target) return router.replace(target);
+    if (target && target !== "/") return router.replace(target);
     const sb = getSupabase();
     if (sb && userId) {
       const { data } = await sb.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
