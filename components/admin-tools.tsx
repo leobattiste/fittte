@@ -121,14 +121,15 @@ export function SettingsPanel() {
 
 /** Whether barbers can connect their own web address yet, and the one thing that turns it on. */
 function AddressSetup() {
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => { void ownDomain("check").then((d) => setOn(d.on)).catch(() => {}); }, []);
-  if (on === null) return null;
+  const [d, setD] = useState<{ on: boolean; works?: boolean } | null>(null);
+  useEffect(() => { void ownDomain("test").then(setD).catch(() => {}); }, []);
+  if (!d) return null;
+  const on = d.on && d.works;
   return (
     <section className="px-4 pb-6 pt-6">
       <h2 className="px-4 text-headline">Barbers’ own web addresses</h2>
-      <p className="px-4 pt-1 text-subhead text-muted">{on ? "On. Barbers connect theirs in Your website." : "Off, and hidden from barbers. Three steps turn it on."}</p>
-      {!on && <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>In Vercel, open Account Settings, Tokens, and make a token for your team.</li><li>In this project’s Settings, Environment Variables, add it for Production as <span className="break-all">VERCEL_DOMAINS_TOKEN</span>. Mark it Sensitive.</li><li>Redeploy. When the token has an end date, put a new one in before it.</li></ol>}
+      <p className="px-4 pt-1 text-subhead text-muted">{on ? "On. Barbers connect theirs in Your website." : d.on ? "Vercel doesn’t accept the token. Make a new one for your team and replace FRECH_DOMAIN with it." : "Off, and hidden from barbers. Three steps turn it on."}</p>
+      {!on && <ol className="list-decimal space-y-2 px-9 pt-3 text-body"><li>In Vercel, open Account Settings, Tokens, and make a token for your team.</li><li>In this project’s Settings, Environment Variables, add it for Production as <span className="break-all">FRECH_DOMAIN</span>. Mark it Sensitive.</li><li>Redeploy. When the token has an end date, put a new one in before it.</li></ol>}
     </section>
   );
 }

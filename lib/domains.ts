@@ -5,8 +5,10 @@ import { HOST } from "@/lib/site";
 
 /*
  * A barber's own address (kaycuts.com) for their website. They own it already; we add it to our Vercel project, show the two lines to
- * paste at the company they bought it from, and check. Off, and hidden everywhere, until VERCEL_DOMAINS_TOKEN is set in Vercel.
+ * paste at the company they bought it from, and check. Off, and hidden everywhere, until a Vercel token for the team is set there, as FRECH_DOMAIN
+ * (the owner's name for it) or VERCEL_DOMAINS_TOKEN.
  */
+const token = () => (process.env.FRECH_DOMAIN || process.env.VERCEL_DOMAINS_TOKEN || "").trim();
 const PROJECT = process.env.VERCEL_PROJECT_ID || "prj_Ieb7lraU71XQHMCYumEieXElstFC", TEAM = "team_ACdcW4I1h5M3hwWr8sgxKkRr";
 export interface DnsLine { type: string; name: string; value: string }
 export interface DomainState { on: boolean; username: string | null; domain: string | null; live: boolean; lines: DnsLine[] }
@@ -55,6 +57,8 @@ export function createDomains(d: DomainDeps) {
   return {
     async act(user: string, body: { action?: unknown; domain?: unknown }): Promise<Response> {
       if (!d.on()) return json({ on: false, username: null, domain: null, live: false, lines: [] } satisfies DomainState);
+      // For Admin: does Vercel take the token, and does it reach this project?
+      if (body.action === "test") return json({ on: true, works: (await d.vercel("GET", `/v9/projects/${PROJECT}/domains?limit=1`)).status === 200 });
       if (body.action === "check") return json(await state(user));
       const s = await rpc<{ username: string | null; domain: string | null } | null>("server_domain", { p_user: user });
       if (!s) return fail("Your barber page isn't live yet", 409);
@@ -88,9 +92,9 @@ export function createDomains(d: DomainDeps) {
   };
 }
 const service = createDomains({
-  on: () => Boolean(process.env.VERCEL_DOMAINS_TOKEN), rpc: (n, a) => db().rpc(n, a), secret: () => SECRET, report: (e) => Sentry.captureException(e, { tags: { area: "domains" } }),
+  on: () => Boolean(token()), rpc: (n, a) => db().rpc(n, a), secret: () => SECRET, report: (e) => Sentry.captureException(e, { tags: { area: "domains" } }),
   vercel: async (method, path, body) => {
-    const r = await fetch(`https://api.vercel.com${path}${path.includes("?") ? "&" : "?"}teamId=${TEAM}`, { method, headers: { Authorization: `Bearer ${process.env.VERCEL_DOMAINS_TOKEN}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`https://api.vercel.com${path}${path.includes("?") ? "&" : "?"}teamId=${TEAM}`, { method, headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
     return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   },
 });

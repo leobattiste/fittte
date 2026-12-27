@@ -123,6 +123,7 @@ test("an address is added with www, and shows what's still to paste until it wor
 });
 test("off without a token, let go when refused or removed", async () => {
   const off = domainSetup({ on: false }); assert.equal((await off.act({ action: "add", domain: "kay.com" })).on, false); assert.equal(off.calls.length, 0);
+  assert.equal((await domainSetup().act({ action: "test" })).works, true); assert.equal((await off.act({ action: "test" })).on, false);
   const no = domainSetup({ add: 409 }); assert.equal((await no.act({ action: "add", domain: "kay.com" })).status, 409); assert.equal(no.now(), null);
   const out = domainSetup({ domain: "kay.com" }); await out.act({ action: "remove" }); assert.equal(out.now(), null); assert.deepEqual(out.calls, ["DELETE /v9/projects/P/domains/www.kay.com", "DELETE /v9/projects/P/domains/kay.com"]);
 });

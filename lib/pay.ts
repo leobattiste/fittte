@@ -30,8 +30,8 @@ export const cardOver = (c: SavedCard, now = new Date()) => c.year * 12 + c.mont
 export const startGift = (g: { barber: string; cents: number; name: string; email: string; message: string }) => post<{ id: string }>("/api/gifts", { action: "start", ...g });
 export const refundGift = (id: string) => post("/api/gifts", { action: "refund", id });
 /** A barber's own address for their website. */
-export interface DomainState { /** False until it's set up on our side. */ on: boolean; username: string | null; domain: string | null; live: boolean; lines: { type: string; name: string; value: string }[] }
-export const ownDomain = (action: "check" | "add" | "remove", domain?: string) => post<DomainState>("/api/barber/domain", { action, domain });
+export interface DomainState { /** Only for "test": Vercel accepts the token. */ works?: boolean; /** False until it's set up on our side. */ on: boolean; username: string | null; domain: string | null; live: boolean; lines: { type: string; name: string; value: string }[] }
+export const ownDomain = (action: "check" | "add" | "remove" | "test", domain?: string) => post<DomainState>("/api/barber/domain", { action, domain });
 /** Starts the refund now. If this fails, the daily job sends it. */
 export const sendRefund = (id: string) => post("/api/appointments/refund", { id }).catch(() => {});
 export type PlanStart = Partial<CheckoutSession> & { session?: string; done?: boolean };
