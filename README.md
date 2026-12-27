@@ -2,7 +2,7 @@
 
 Find and book your barber, starting in Orlando. Clients book an open time for free. Barbers build their own page in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish it, and get their own page, calendar and optional deposits. No commission. The repository is still named fittte, which this grew out of; the tag `fittte-final` is the last version of that site.
 
-The iPhone app is in github.com/leobattiste/fittte-app and uses the same accounts and database.
+The iPhone app is in github.com/leobattiste/fittte-on-ios and uses the same accounts and database.
 
 ## Where things are
 
