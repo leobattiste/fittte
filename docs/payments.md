@@ -2,7 +2,7 @@
 
 Three things move money. Amounts always come from the database, never from the page.
 
-**The $50 application fee** (`lib/barber-fee.ts`, `/api/barber/fee`). Paid once to the platform account, at the last step, once every part is filled in and both confirmations are on. Stripe's event puts the page live. Nobody reviews it. A refund or chargeback takes it down. An admin can waive it.
+**The barber plan** (`lib/barber-plan.ts`, `/api/barber/plan`, `/dashboard/plan`). $14 a month or $140 a year on the platform account, 7 days free the first time. A page is public while the plan runs (`private.hb_plan_ok`). Stripe's checkout event, the return from the form and a daily check all keep our copy right; add `customer.subscription.updated` and `customer.subscription.deleted` to the live webhook to hear about changes at once.
 
 **Deposits** (`lib/deposits.ts`, `/api/appointments/pay`). A direct charge on the barber's own Stripe account, so the money is theirs and Stripe's card fee (2.9% + 30¢) comes out of it. We take nothing. Each service has none, $10 or the full price.
 - A time with a deposit is `held` until it's paid. The hold runs out by itself and the time opens again.

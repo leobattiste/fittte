@@ -4,10 +4,10 @@ import type { Metadata } from "next";
 // DRAFT. Have a Florida lawyer review these before launch. English only, so there is one version that counts.
 const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   about: { title: "About us", body: [
-    ["What we do", "koupe helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
+    ["What we do", "Frechcut helps people find and book barbers who serve the Haitian community, starting in Orlando, Florida."],
     ["Who the barbers are", "Independent barbers who work in a barbershop, in a private studio or at their clients' homes. They set their own prices, hours and rules. Every licensed barber who serves the community is welcome, whatever their background."],
     ["What we check", "Barbers publish their own pages. Each one confirms they hold the license their state requires. We don't check identities or licenses, inspect shops or run background checks. We read every report and take down pages that break the rules."],
-    ["How we make money", "Barbers pay a one-time $50 application fee when they publish their page. We take no commission on appointments. Clients pay nothing to book."],
+    ["How we make money", "Barbers pay for a plan: $14 a month or $140 a year. We take no commission on appointments. Clients pay nothing to book."],
   ] },
   guidelines: { title: "Community rules", body: [
     ["Be on time", "Clients: cancel or move early if you can't come. Barbers: honor the times and prices you post."],
@@ -18,10 +18,11 @@ const DOCS: Record<string, { title: string; body: [string, string][] }> = {
     ["If someone breaks these rules", "We may remove a review or photo, take down a page, cancel appointments or close an account."],
   ] },
   terms: { title: "Terms of service", body: [
-    ["Agreement", "By using koupe you agree to these terms and the community rules. You must be 18 or older to have an account. You can book for a child you're responsible for."],
+    ["Agreement", "By using Frechcut you agree to these terms and the community rules. You must be 18 or older to have an account. You can book for a child you're responsible for."],
     ["Our role", "We provide the booking service. Barbers are independent businesses, not our employees or agents. The haircut is an agreement between you and the barber, and the barber is responsible for it, for their license, the place they work in and their taxes. We don't check barbers' identities, licenses or shops, and we don't promise that what a barber says is true."],
     ["Barbers", "By publishing a page you confirm that you are 18 or older, that you hold every license your state requires for the services you offer and the place you offer them in, and that what you entered is true. Keep your page accurate: services, prices, length, hours, place and photos. If your license is suspended or expires, pause your page until it's valid again. We may ask you to show it, and we may take your page down if you can't."],
-    ["Application fee", "The one-time $50 fee is due when you publish your page, and your page goes live right after. It isn't refundable, including if we take your page down for breaking these terms. If it's refunded or charged back, your page is taken down. We take no commission. If we ever add a paid plan, we'll tell you at least 30 days before, and it will be your choice."],
+    ["The barber plan", "A public barber page needs a plan: $14 a month or $140 a year. The first 7 days are free, once per person, and need a card. The plan renews by itself at the same price, on the card you gave, until you cancel. We remind you before the free days end. Cancel anytime in Dashboard, Plan: in the free days you pay nothing, and later you keep everything until the time you paid for ends. We don't refund part of a month or year, except where the law says so. If a payment fails we try again, and after two weeks your page is hidden. If we take your page down for breaking these terms, the plan stops renewing. We'll tell you at least 30 days before a price changes. We take no commission."],
+    ["Your website and Studio", "Your website shows what is on your page, and it is public while it's turned on and your plan runs. You're responsible for what you put on it and on anything you make in Studio."],
     ["Bookings", "Some barbers confirm right away and others approve each request. A time is yours when the appointment says Confirmed."],
     ["Deposits", "A barber may ask for a deposit. It's paid by card through Stripe straight to the barber, and it comes off your price. We never hold it."],
     ["Cancelling", "Clients can cancel for free, and move, until the limits shown on the appointment, 24 hours before the start unless the barber chose another. After that the barber keeps the deposit. If you don't come within the time the barber waits, they can mark the visit as missed, and their rule, shown before you book, says whether they keep the deposit or give it back. If the barber cancels, you get the deposit back in full. Refunds go to the card you used, usually in 5 to 10 days."],

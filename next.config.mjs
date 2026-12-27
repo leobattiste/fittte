@@ -16,7 +16,8 @@ const nextConfig = {
   },
   // /@username is served by the profile page in app/u/[username]
   async rewrites() {
-    return [{ source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }];
+    // A barber's own website is at /username, for any address no page of ours answers (lib/profile-fields.ts keeps the names apart).
+    return { beforeFiles: [], afterFiles: [{ source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }], fallback: [{ source: "/:who([a-zA-Z0-9_]{3,20})", destination: "/site/:who" }] };
   },
   async redirects() {
     // Links people may still have from fittte.

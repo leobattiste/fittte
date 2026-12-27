@@ -15,12 +15,14 @@ export const EVENTS: Record<string, { title: string; text: string; to: "appointm
   declined: { title: "{who} can't take your appointment", text: "{what}, {when}. Pick another time or another barber.", to: "appointment" },
   cancelled: { title: "{who} cancelled an appointment", text: "{what}, {when}.", to: "appointment" },
   moved: { title: "{who} moved an appointment", text: "{what} is now {when}.", to: "appointment" },
-  completed: { title: "How was your cut?", text: "{what} with {who} is done. Leave a review to help others find a good barber.", to: "appointment" },
+  completed: { title: "How was your cut?", text: "{what} with {who} is done. Rate it to help others find a good barber.", to: "appointment" },
   no_show: { title: "You missed an appointment", text: "{who} marked {what}, {when}, as missed.", to: "appointment" },
   refunded: { title: "Your deposit was refunded", text: "{amount} for {what} is on its way back to your card. Banks take 5 to 10 days.", to: "appointment" },
   unavailable: { title: "An appointment was cancelled", text: "{what}, {when}, can't go ahead because the other account was closed. A deposit you paid is refunded in full.", to: "appointment" },
   reminder: { title: "Your appointment is coming up", text: "{what} with {who}, {when}.", to: "appointment" },
   new_barber: { title: "New barber: {who}", text: "{who} just published their page. Have a look at it in Admin.", to: "admin" },
+  plan_trial: { title: "Your free days end soon", text: "Your plan starts {when} and your card is charged then. You can switch or cancel it in your Dashboard, under Plan.", to: "today" },
+  plan_ended: { title: "Your page is hidden", text: "Your plan has ended, so clients can't find you. Start it again in your Dashboard, under Plan. Your page, photos and reviews are still there.", to: "today" },
   live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
 };
 export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
@@ -51,7 +53,7 @@ export function notificationHtml(name: string | null, text: string, link: string
 <p style="font-size:20px;font-weight:600;margin:0 0 24px">${NAME}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 8px">${esc(name ? t("Hi {name},", { name }) : t("Hi,"))}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 24px">${esc(text)}</p>
-<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(t("Open koupe"))}</a>
+<a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(t("Open Frechcut"))}</a>
 <p style="font-size:13px;line-height:1.5;color:#6b6b6b;margin:32px 0 0">${esc(t("You're getting this because of activity on your account. Turn off emails in Profile, Notifications."))}</p>
 </div></body></html>`;
 }

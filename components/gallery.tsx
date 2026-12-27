@@ -33,16 +33,16 @@ export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start =
   );
 }
 
-/** Small square photos in one row that scrolls sideways. Each one opens `href`. */
+/** Small upright photos (2:3) in one row that scrolls sideways. Each one opens `href`. */
 export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt: string; href: string; className?: string }) {
   return (
     <div className={clsx("thumbs", className)} role="group" aria-label={t("Photos")}>
-      {photos.map((url, i) => <Link key={url + i} href={href} tabIndex={-1} className="block h-[104px] w-[104px] overflow-hidden rounded-[18px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></Link>)}
+      {photos.map((url, i) => <Link key={url + i} href={href} tabIndex={-1} className="block h-[156px] w-[104px] overflow-hidden rounded-[18px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></Link>)}
     </div>
   );
 }
 
-/** Every photo in a grid, three across. */
-export function PhotoGrid({ photos, alt, onOpen }: { photos: string[]; alt: string; onOpen: (i: number) => void }) {
-  return <div className="grid grid-cols-3 gap-1.5 px-4 md:grid-cols-4 lg:grid-cols-5" role="group" aria-label={t("Photos")}>{photos.map((url, i) => <button key={url + i} type="button" onClick={() => onOpen(i)} className="aspect-square overflow-hidden rounded-[14px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></button>)}</div>;
+/** Every photo in its own shape: one under the other on phones, three across on a desktop. */
+export function PhotoWall({ photos, alt, onOpen }: { photos: { url: string; caption: string }[]; alt: string; onOpen: (i: number) => void }) {
+  return <div className="photo-wall" role="group" aria-label={t("Photos")}>{photos.map((p, i) => <button key={p.url + i} type="button" onClick={() => onOpen(i)}><img src={p.url} alt={`${p.caption || alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading={i > 2 ? "lazy" : undefined} draggable={false} /></button>)}</div>;
 }

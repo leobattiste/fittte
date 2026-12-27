@@ -6,11 +6,13 @@ import { Suspense, useEffect, useState } from "react";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor } from "@/components/barber-editors";
 import { Check } from "@/components/icons";
 import { InAppCheckout, type CheckoutSession } from "@/components/in-app-checkout";
+import { PlanPicker, planTerms } from "@/components/plan-picker";
 import { Button, Group, linkButton, LoadError, Row, Skeleton, Switch } from "@/components/ui";
-import { APPLY_STEPS, FEE, MISSING, payNames, placeName, publishBarber, specialtyName, whereText, type MyBarber } from "@/lib/barbers";
+import { APPLY_STEPS, MISSING, payNames, placeName, publishBarber, specialtyName, whereText, type MyBarber } from "@/lib/barbers";
 import { count, t } from "@/lib/i18n";
 import { isBarber, profileHref } from "@/lib/links";
-import { feeCheckout } from "@/lib/pay";
+import { planAction } from "@/lib/pay";
+import type { Every } from "@/lib/plans";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
 import { useMyBarber, type Editor } from "@/lib/use-my-barber";
@@ -18,7 +20,7 @@ import { useMyBarber, type Editor } from "@/lib/use-my-barber";
 const StripePayouts = dynamic(() => import("@/components/stripe-payouts").then((m) => m.StripePayouts), { ssr: false });
 export default function Page() { return <Suspense><Apply /></Suspense>; }
 
-/** Nine steps, saved as they go. Nobody reviews it: the last step takes the fee and the page is live. */
+/** Nine steps, saved as they go. Nobody reviews it: the last step starts the plan and the page is live. */
 function Apply() {
   const { me, ready, signedIn, requireAccount, refresh } = useApp();
   const { b, failed, load, editor, start, busy } = useMyBarber();
@@ -30,11 +32,11 @@ function Apply() {
 
   if (!b || !editor) return (
     <>
-      <div className="px-4"><h1 className="sr-only">{t("Join as a barber")}</h1><p className="text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission and no monthly fee today.")}</p></div>
+      <div className="px-4"><h1 className="sr-only">{t("Join as a barber")}</h1><p className="text-body text-muted">{t("Your own booking page, a calendar that fills itself, and deposits so people show up. No commission.")}</p></div>
       <Group header={t("How it works")}>
         <Row label={t("1. Build your page")} sub={t("Nine short steps, about 15 minutes. It saves as you go.")} />
         <Row label={t("2. See it before anyone else")} sub={t("Preview your page exactly as clients will see it.")} />
-        <Row label={t("3. Pay {fee} once and publish", { fee: FEE })} sub={t("You're live right away. No waiting for approval.")} />
+        <Row label={t("3. Start 7 days free and publish")} sub={t("Then $14 a month or $140 a year. You're live right away.")} />
       </Group>
       <Group header={t("You need")}><Row label={t("The barber license your state requires")} /><Row label={t("At least 3 photos of your cuts")} /><Row label={t("To be 18 or older")} /></Group>
       <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={async () => { if (!requireAccount()) return; await start(); await refresh(); go(1); }}>{t("Start")}</Button><p className="px-4 pt-3 text-footnote text-muted">{t("Every licensed barber who serves the community is welcome.")}</p></div>
@@ -52,6 +54,7 @@ function Apply() {
         <Group>{APPLY_STEPS.map((s, i) => { const n = left(i).map((x) => t(MISSING[x])).join(", "), last = i === all - 1, optional = s.key === "payouts";
           return <Row key={s.key} label={`${i + 1}. ${t(s.title)}`} sub={n || (last ? b.missing.length ? t("After the other steps") : t("Ready") : optional ? b.payouts ? t("Ready") : t("Optional") : t("Done"))} right={!n && !last && (!optional || b.payouts) ? <Check className="h-5 w-5" aria-hidden /> : undefined} onClick={() => go(i + 1)} chevron />; })}</Group>
         <div className="px-4 pt-6"><Button className="w-full" onClick={() => go(next < 0 ? all : next + 1)}>{next < 0 ? t("Review and publish") : t("Continue")}</Button></div>
+        <Group header={t("Also yours")} footer={t("Try them now. Clients see your website once your page is live.")}><Row label={t("Your website")} sub={t("Made from your page, with your own link.")} href="/dashboard/website" /><Row label={t("Studio")} sub={t("Cards, menus, flyers, posts and signs.")} href="/dashboard/studio" /></Group>
       </>
     );
   }
@@ -99,20 +102,21 @@ function PayoutsStep({ e }: { e: Editor }) {
 
 function PublishStep({ b, load, go }: { b: MyBarber; load: () => Promise<void>; go: (n: number) => void }) {
   const { me, showToast, refresh } = useApp(), router = useRouter();
-  const [terms, setTerms] = useState(b.ready), [license, setLicense] = useState(b.ready), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false), [checkout, setCheckout] = useState<CheckoutSession | null>(null);
+  const [every, setEvery] = useState<Every>("month"), trial = !b.plan.trialUsed;
+  const [terms, setTerms] = useState(b.ready), [license, setLicense] = useState(b.ready), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false), [checkout, setCheckout] = useState<(CheckoutSession & { session?: string }) | null>(null);
   const live = async () => { await refresh(); showToast(t("Your page is live")); router.replace("/dashboard"); };
-  // After paying, Stripe tells our server; the page follows as soon as it knows.
+  // Our server asks Stripe as soon as checkout closes, and Stripe tells it too; the page follows either one.
   useEffect(() => { if (!confirming) return; const timer = setInterval(() => void load(), 2000); return () => clearInterval(timer); }, [confirming, load]);
   useEffect(() => { if (b.status === "live" && confirming) { setConfirming(false); void live(); } }, [b.status, confirming]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settled = b.feePaid || b.feeWaived, open = Object.keys(b.hours).length, on = b.services.filter((s) => s.active).length;
+  const settled = b.plan.ok, open = Object.keys(b.hours).length, on = b.services.filter((s) => s.active).length;
   const publish = async () => {
     setBusy(true);
     try {
       const r = await publishBarber(terms, license);
       if (r.live) return await live();
       if (r.missing.length) return await load();
-      const c = await feeCheckout();
-      if (c.paid || c.confirming) setConfirming(true); else setCheckout(c as CheckoutSession);
+      const c = await planAction("start", { every });
+      if (c.done) setConfirming(true); else setCheckout(c as CheckoutSession);
     } catch (x) { showToast((x as Error).message); } finally { setBusy(false); }
   };
   const said: Record<string, string> = {
@@ -124,19 +128,19 @@ function PublishStep({ b, load, go }: { b: MyBarber; load: () => Promise<void>; 
     booking: [b.instant ? t("Books instantly") : t("You approve each request"), payNames(b.payMethods), t("free until {n} h before", { n: b.cancelHours })].filter(Boolean).join(" · "),
     payouts: b.payouts ? t("Ready. Deposits go to your bank.") : t("Not set up. Clients pay you in person."),
   };
-  if (confirming) return <p className="px-4 pt-6 text-body" role="status">{t("Your payment went through. Your page goes live in a moment.")}</p>;
+  if (confirming) return <p className="px-4 pt-6 text-body" role="status">{t("Your plan is on. Your page goes live in a moment.")}</p>;
   return (
     <>
       <Group footer={t("Only you can see it until you publish.")}><Row label={t("Preview your page")} href={profileHref(me)} /></Group>
       <Group header={t("What you entered")}>{APPLY_STEPS.slice(0, -1).map((s, i) => { const miss = s.needs.filter((x) => b.missing.includes(x)).map((x) => t(MISSING[x])).join(", "); return <Row key={s.key} label={t(s.title)} sub={miss ? <span className="text-warn">{t("Still needed")}: {miss}</span> : said[s.key]} onClick={() => go(i + 1)} chevron />; })}</Group>
-      <Group header={t("Before you publish")} footer={<>{t("We don't check identities or licenses, so this is your word. Pages that break the rules are taken down, and the fee isn't refunded.")} <Link href="/legal/terms" className="underline underline-offset-4">{t("Terms of service")}</Link></>}>
+      <Group header={t("Before you publish")} footer={<>{t("We don't check identities or licenses, so this is your word. Pages that break the rules are taken down.")} <Link href="/legal/terms" className="underline underline-offset-4">{t("Terms of service")}</Link></>}>
         <Row label={t("I accept the terms of service")} right={<Switch label={t("I accept the terms of service")} checked={terms} onChange={setTerms} />} />
         <Row label={t("I hold every license my state requires for this work")} right={<Switch label={t("I hold every license my state requires for this work")} checked={license} onChange={setLicense} />} />
       </Group>
-      <Group header={t("Application fee")}><Row label={t("One time, no commission")} detail={<span className="tabular-nums">{settled ? b.feeWaived ? t("Waived") : t("Paid") : FEE}</span>} /></Group>
-      <div className="flex gap-2 px-4 pt-6"><Button variant="tinted" onClick={() => go(APPLY_STEPS.length - 1)}>{t("Back")}</Button><Button className="flex-1" disabled={busy || b.missing.length > 0 || !terms || !license} onClick={() => void publish()}>{busy ? t("One moment…") : settled ? t("Publish") : t("Pay {fee} and publish", { fee: FEE })}</Button></div>
+      {settled ? <Group header={t("Your plan")}><Row label={b.plan.free ? t("Free plan") : b.plan.every === "year" ? t("Yearly") : t("Monthly")} detail={t("On")} /></Group> : <PlanPicker every={every} onPick={setEvery} footer={planTerms(every, trial)} />}
+      <div className="flex gap-2 px-4 pt-6"><Button variant="tinted" onClick={() => go(APPLY_STEPS.length - 1)}>{t("Back")}</Button><Button className="flex-1" disabled={busy || b.missing.length > 0 || !terms || !license} onClick={() => void publish()}>{busy ? t("One moment…") : settled ? t("Publish") : trial ? t("Start free and publish") : t("Start plan and publish")}</Button></div>
       <p className="px-8 pt-3 text-footnote text-muted" role="status">{b.missing.length ? t("Finish the steps marked above first.") : !terms || !license ? t("Turn on both confirmations to publish.") : t("You go live right away, and you can change anything later.")}</p>
-      <InAppCheckout session={checkout} title={t("Application fee")} onClose={() => { setCheckout(null); void load(); }} onComplete={() => { setTimeout(() => { setCheckout(null); setConfirming(true); }, 900); }} />
+      <InAppCheckout session={checkout} title={t("Your plan")} onClose={() => { setCheckout(null); void load(); }} onComplete={() => { const session = checkout?.session; void planAction("finish", { session }).catch(() => {}); setTimeout(() => { setCheckout(null); setConfirming(true); }, 900); }} />
     </>
   );
 }

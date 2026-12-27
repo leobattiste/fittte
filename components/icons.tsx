@@ -1,8 +1,8 @@
 import type { ComponentType } from "react";
 import {
   ArrowUpIcon, BellIcon, BookmarkSimpleIcon, CalendarBlankIcon, CameraIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatCircleIcon, ChatsCircleIcon, CheckIcon, CopyIcon, CrosshairIcon, DotsThreeIcon,
-  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, PlusIcon, ProhibitIcon,
-  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
+  EnvelopeSimpleIcon, ExportIcon, EyeIcon, EyeSlashIcon, FileTextIcon, FlagIcon, GaugeIcon, GearSixIcon, HandPalmIcon, IdentificationCardIcon, LockSimpleIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MoonIcon, PlusIcon, ProhibitIcon,
+  QuestionIcon, ScissorsIcon, ShieldCheckIcon, SignOutIcon, SlidersHorizontalIcon, SmileyIcon, SquaresFourIcon, StarIcon, TranslateIcon, TrashIcon, GlobeSimpleIcon, PaletteIcon, CreditCardIcon, DownloadSimpleIcon, PhoneIcon, UserCircleIcon, UserIcon, UsersIcon, UsersThreeIcon, WarningIcon, XIcon,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
@@ -59,3 +59,9 @@ export const Users = mk(UsersIcon);
 export const UsersThree = mk(UsersThreeIcon);
 export const Warning = mk(WarningIcon);
 export const X = mk(XIcon);
+export const Moon = mk(MoonIcon);
+export const Globe = mk(GlobeSimpleIcon);
+export const Palette = mk(PaletteIcon);
+export const Card = mk(CreditCardIcon);
+export const Download = mk(DownloadSimpleIcon);
+export const Phone = mk(PhoneIcon);

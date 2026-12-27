@@ -1,4 +1,5 @@
 import { count, addDays, clockText, dateIn, dayName, fullDay, LANGS, moment, t, timeOf, translate, weekday, type Day } from "./i18n";
+import type { Plan } from "./plans";
 import { errText, getSupabase } from "./supabase";
 
 /*
@@ -34,7 +35,6 @@ export const STARTERS: { name: string; category: Category; priceCents: number; m
   { name: "Beard trim and shaping", category: "beard", priceCents: 1500, minutes: 20 }, { name: "Hairline line-up", category: "lineups", priceCents: 1500, minutes: 20 },
   { name: "Kids haircut", category: "haircuts", priceCents: 2500, minutes: 30 }, { name: "Loc maintenance", category: "braids", priceCents: 9000, minutes: 90 },
 ];
-export const FEE = "$50";
 /** What a barber is known for, up to six. */
 export const SPECIALTIES = [["fades", "Fades"], ["tapers", "Tapers"], ["lineups", "Lineups"], ["scissor", "Scissor cuts"], ["beard", "Beard shaping"], ["razor", "Razor shaves"], ["afro", "Afro shaping"], ["waves", "360 waves"], ["locs", "Locs"], ["designs", "Designs"], ["kids", "Kids' haircuts"], ["color", "Hair coloring"]] as const;
 export const specialtyName = (k: string) => t(SPECIALTIES.find(([x]) => x === k)?.[1] ?? k);
@@ -87,13 +87,13 @@ export interface MyBarber {
   userId: string; status: BarberStatus; place: PlaceType | null; travelMiles: number | null; directions: string; specialties: string[]; shopName: string | null; address: string | null; city: string | null; state: string | null; lat: number | null; lng: number | null; timezone: string;
   years: number | null; hours: Hours; sameDay: boolean; instant: boolean; payMethods: string[]; deposit: "none" | "ten" | "full"; moveHours: number; lateMin: number; noShow: "keep" | "refund"; noticeMin: number; advanceDays: number; bufferMin: number; cancelHours: number;
   fullName: string | null; birthdate: string | null; phone: string | null; homeCity: string | null; homeState: string | null;
-  /** They pressed Publish; the page goes live once the fee is settled. */
-  ready: boolean; feePaid: boolean; feeWaived: boolean; missing: string[]; payouts: boolean;
+  /** They pressed Publish; the page goes live once a plan is started. */
+  ready: boolean; plan: Plan; missing: string[]; payouts: boolean;
   services: (Service & { active: boolean })[]; photos: Photo[]; timeOff: TimeOff[];
 }
 export interface AdminBarber {
   id: string; name: string; username: string | null; avatarUrl: string | null; email: string; status: BarberStatus; fullName: string | null; birthdate: string | null; phone: string | null; place: PlaceType | null; travelMiles: number | null; shop: string;
-  /** When they confirmed they hold the license their state requires. */ licenseAt: string | null; liveAt: string | null; feePaid: boolean; feeLive: boolean | null; feeWaived: boolean; missing: number; payouts: boolean; photos: string[];
+  /** When they confirmed they hold the license their state requires. */ licenseAt: string | null; liveAt: string | null; plan: Plan; missing: number; payouts: boolean; photos: string[];
 }
 export interface AdminAppointment { id: string; barber: string; client: string; startsAt: string; status: AppointmentStatus; priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null; paymentIntent: string | null; live: boolean | null; services: string }
 
@@ -107,6 +107,13 @@ export async function call<T>(name: string, args: Record<string, unknown> = {}):
   const { data, error } = await getSupabase()!.rpc(name, args);
   if (error) throw new Error(/fetch|network/i.test(error.message) ? t("Check your connection and try again.") : t(errText(error)));
   return camel(data) as T;
+}
+
+/** Like `call`, for an answer whose own words must stay as they were typed (`kit`). */
+async function callRaw(name: string, args: Record<string, unknown> = {}): Promise<MySite | null> {
+  const { data, error } = await getSupabase()!.rpc(name, args);
+  if (error) throw new Error(/fetch|network/i.test(error.message) ? t("Check your connection and try again.") : t(errText(error)));
+  return data ? { ...(camel({ ...data, kit: undefined }) as BarberSite), kit: ((data as { kit?: Kit }).kit ?? {}) } : null;
 }
 
 /* ───────── Reading ───────── */
@@ -142,9 +149,24 @@ export const orderPhotos = (ids: string[]) => call<void>("order_barber_photos", 
 export const removePhoto = (id: string) => call<void>("remove_barber_photo", { p_id: id });
 export const addTimeOff = (from: string, to: string, note: string) => call<string>("add_time_off", { p_from: from, p_to: to, p_note: note });
 export const removeTimeOff = (id: string) => call<void>("remove_time_off", { p_id: id });
-/** Records both confirmations. Live now when the fee is settled; otherwise the fee is next. */
+/** Records both confirmations. Live now with a plan; otherwise picking one is next. */
 export const publishBarber = (terms: boolean, license: boolean) => call<{ live: boolean; missing: string[] }>("publish_barber", { p_terms: terms, p_license: license });
 export const pauseBarber = (paused: boolean) => call<void>("pause_barber", { p_paused: paused });
+
+/* ───────── Their own website, and Studio ───────── */
+export const ACCENTS = { ink: null, red: "#C62F36", blue: "#1F6FD0", green: "#1A7A42", gold: "#9A6B12", orange: "#C2500C", purple: "#7440C4", pink: "#C22F78" } as const;
+export type Accent = keyof typeof ACCENTS;
+export const ACCENT_NAMES: Record<Accent, string> = { ink: "Black", red: "Red", blue: "Blue", green: "Green", gold: "Gold", orange: "Orange", purple: "Purple", pink: "Pink" };
+export const SITE_SECTIONS = [["about", "About"], ["services", "Services"], ["photos", "Photos"], ["reviews", "Reviews"], ["visit", "Hours and location"]] as const;
+export type SiteSection = (typeof SITE_SECTIONS)[number][0];
+export const SITE_LAYOUTS = [["photo", "Big photo"], ["classic", "Classic"], ["simple", "Simple"]] as const;
+export interface BarberSite { on: boolean; headline: string; layout: (typeof SITE_LAYOUTS)[number][0]; dark: boolean; accent: Accent; sections: SiteSection[]; phone: string; showPhone: boolean }
+/** What a barber typed in Studio, kept so the next design starts from it. */
+export type Kit = Partial<Record<string, string>>;
+export type MySite = BarberSite & { kit: Kit };
+export const mySite = () => callRaw("my_site");
+export const saveSite = (p: Partial<MySite>) => callRaw("save_site", { p: { ...snake({ ...p, kit: undefined }), ...(p.kit ? { kit: p.kit } : {}) } });
+export const barberSite = (who: string) => call<(BarberDetail & { site: BarberSite }) | null>("barber_site", { p_who: who });
 
 /* ───────── Admin ───────── */
 export const adminBarbers = () => call<AdminBarber[]>("admin_barbers");
@@ -243,7 +265,7 @@ export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barbe
 }
 
 /* ───────── Application ───────── */
-/** Nine steps, in order. The last one shows everything, takes the fee and publishes. */
+/** Nine steps, in order. The last one shows everything, starts the plan and publishes. */
 export const APPLY_STEPS: { key: "personal" | "profile" | "place" | "photos" | "services" | "hours" | "booking" | "payouts" | "publish"; title: string; about: string; needs: string[] }[] = [
   { key: "personal", title: "Personal information", about: "Clients never see your full name, birth date or phone.", needs: ["full_name", "birthdate", "phone", "home", "languages"] },
   { key: "profile", title: "Professional profile", about: "This is what clients see first.", needs: ["avatar", "username", "bio", "years", "specialties"] },
@@ -253,7 +275,7 @@ export const APPLY_STEPS: { key: "personal" | "profile" | "place" | "photos" | "
   { key: "hours", title: "Availability", about: "Clients can only book inside these hours.", needs: ["hours"] },
   { key: "booking", title: "Booking preferences", about: "Clients see these rules before they book.", needs: ["pay_methods"] },
   { key: "payouts", title: "Payouts", about: "Optional. Only needed to take deposits online.", needs: [] },
-  { key: "publish", title: "Review and publish", about: "Check everything, pay the fee and go live.", needs: [] },
+  { key: "publish", title: "Review and publish", about: "Check everything, pick a plan and go live.", needs: [] },
 ];
 export const MISSING: Record<string, string> = {
   full_name: "Your full name", birthdate: "Your birth date (18 or older)", phone: "Your phone number", home: "Your city", languages: "The languages you speak",
@@ -269,6 +291,6 @@ export const mapsLink = (place: string) => `https://maps.apple.com/?q=${encodeUR
 /** A calendar file for "Add to calendar". */
 export function calendarFile(a: Appointment, site: string) {
   const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, ""), esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//koupe//EN", "BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Frechcut//EN", "BEGIN:VEVENT", `UID:${a.id}@fittte.com`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(a.startsAt)}`, `DTEND:${z(a.endsAt)}`,
     `SUMMARY:${esc(`${serviceNames(a)}, ${a.peer.name}`)}`, `LOCATION:${esc(a.shop)}`, `URL:${site}/appointments?a=${a.id}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }

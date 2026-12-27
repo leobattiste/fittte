@@ -2,12 +2,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { EditProfileSheet } from "@/components/edit-profile-sheet";
-import { Bell, Bookmark, Calendar, CaretRight, Chat, Envelope, FileText, Gauge, Lock, Question, Scissors, Shield, SignOut, Sliders, Translate, Trash, UserCircle, Users } from "@/components/icons";
-import { Avatar, Button, Empty, Group, Row, Sheet, Skeleton } from "@/components/ui";
+import { Moon, Bell, Bookmark, Calendar, CaretRight, Chat, Envelope, FileText, Gauge, Lock, Question, Scissors, Shield, SignOut, Sliders, Translate, Trash, UserCircle, Users } from "@/components/icons";
+import { Avatar, Button, Empty, Group, Row, Sheet, Skeleton, Switch } from "@/components/ui";
 import { LANGS, t } from "@/lib/i18n";
 import { barberCta, isBarber, profileHref } from "@/lib/links";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { useApp } from "@/lib/store";
+import { setTheme, useTheme } from "@/lib/theme";
 
 export default function Page() { return <Suspense><Profile /></Suspense>; }
 
@@ -18,7 +19,11 @@ function Profile() {
   const [sheet, setSheet] = useState<null | "edit" | "lang" | "delete">(null), [typed, setTyped] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { if (params.get("edit") === "1") { setSheet("edit"); router.replace("/profile"); } }, [params, router]);
   const icon = "h-6 w-6", word = t("DELETE");
-  const language = <Row icon={<Translate className={icon} />} label={t("Language")} detail={LANGS.find(([k]) => k === lang)?.[1]} onClick={() => setSheet("lang")} chevron />;
+  const dark = useTheme() === "dark";
+  const language = <>
+    <Row icon={<Translate className={icon} />} label={t("Language")} detail={LANGS.find(([k]) => k === lang)?.[1]} onClick={() => setSheet("lang")} chevron />
+    <Row icon={<Moon filled={dark} className={icon} />} label={t("Dark mode")} right={<Switch label={t("Dark mode")} checked={dark} onChange={(on) => setTheme(on ? "dark" : "light")} />} />
+  </>;
   const join = <Row icon={<Scissors className={icon} />} label={barberCta(me)} sub={me.barber === "draft" ? t("Pick up where you left off.") : t("Your own page with your cuts, prices and hours.")} href="/apply" />;
   return (
     <>

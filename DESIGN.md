@@ -1,8 +1,8 @@
-# koupe design guide
+# Frechcut design guide
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-koupe (always lowercase; "cut" in Haitian Creole; a "k" on the icon; at fittte.com until it has its own domain) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, pay $50 once and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+Frechcut (written "frechcut" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a Haitian barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
 
 ---
 
@@ -17,7 +17,7 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
 2. **Controls are liquid glass** (the owner's rule, December 2026, from the Fellowsheap app): text boxes, buttons, choices, switches, dropdowns, tabs in a track. `.glass` floats over the page and blurs it (menu bar, back and close, buttons on the map); `.glass-ctl` sits on the page. The one main button on a page is solid `ink`, and so is a chosen answer. Cards, rows and messages are never glass.
-3. **Dark only.** One dark look for everyone, whatever the device is set to (the owner's rule, December 2026). No light values, no `prefers-color-scheme`.
+3. **Light first.** Light is the default for everyone; "Dark mode" is a switch in Profile, under Language, kept on the device (`lib/theme.ts`). Never `prefers-color-scheme` (the owner's rule, December 2026). Every color comes from the tokens in `app/globals.css`, which have both sets.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
 6. **Plain words.** Sentence case, active voice. Buttons say what happens ("Book", "Mark complete").
@@ -44,7 +44,7 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 
 ### Type
 
-The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Vampiro One, "koupe", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
+The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Rubik Spray Paint, "frechcut", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
 
 | Class | Size / line | Use |
 |---|---|---|
@@ -189,7 +189,7 @@ Rules:
 
 | Page | Notes |
 |---|---|
-| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and Map on the right. The map fills the screen (`/barbers?view=map`): Back, Filters and "Use my location" float on it, and every barber has a small card at the bottom to swipe through; a card and its pin choose each other; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small square photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
+| Barbers (`/barbers`) | Search (city, name or shop) and one Filters button; every filter is inside its sheet (Near me, Open today, service and the names under it, starting price, language). Under them, a Sort dropdown on the left that reads "Sorting by recommended" (Recommended, Distance, Price, Rated) and Map on the right. The map fills the screen (`/barbers?view=map`): Back, Filters and "Use my location" float on it, and every barber has a small card at the bottom to swipe through; a card and its pin choose each other; no count of barbers. Recommended puts barbers who can be booked first, then the best rated (weighed by how many reviews), then who's free first. Each barber is a card (`BarberRow`): photo, name (18px) and address (the area unless it's a barbershop); small upright (2:3) photos to scroll; then open or closed (`openText`), stars once there's a review, and the lowest price. The browser is asked for the location once, on the first visit; with it every card shows miles, which doesn't count as a filter. The map has Full screen and Use my location at the top right, a blue dot for where you are, and the chosen barber's small card without cuts (`BarberMini`) over its bottom edge. |
 | Barber (`/@username`) | Six photos with a look at the next one 10px away (`Gallery`); the sixth is blurred and says "View all photos", which opens every photo on its own page (`/@username/photos`). Then photo, name, stars once there's a review, years and place; Book (with the price once something is picked), Message and ··· (Save, Share, Report, Block) in the page, not pinned. Four tabs in this order, open on Services: Details (about first, then where, open or closed, next opening, the week's hours), Services (grouped by category; tap to pick; Book repeats at the end once something is picked), Photos (a grid), Rules, Reviews. No specialties here; search still finds them. The menu bar stays. Only a barbershop shows its address; a private studio shows its city, a mobile barber the city and how far they travel. Demo barbers (`barbers.demo`) say "(Demo)" and take no bookings or messages for the public; an admin sees them without the labels and can book them, up to a greyed-out Pay button. |
 | Booking (`/book/[who]`) | One page: services, a strip of days, that day's open times, a note with an example photo, then Review with every price and the barber's rules before the button. A mobile barber's page asks for the client's address first. `?move=` moves an appointment, `?s=` repeats one. |
 | Appointments (`/appointments`) | What you booked: Upcoming, Completed, Cancelled. One card for both sides of the chair (`components/appointment.tsx`): at most two buttons, the rest under ···. |
@@ -198,7 +198,10 @@ Rules:
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
 | Messages, Notifications | Inbox / Requests. Tapping a message opens its options (react, copy, unsend); no buttons beside messages. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit; the gear opens their settings. |
 | Profile (`/profile`) | You, then Saved barbers and "Join as a barber" (a barber sees Your barber page instead), Settings (Notifications, Messages and blocked people, Language), Account (email, password), Help and legal, and last Sign out and Delete account. Every notification switch is inside Notifications. Signed out: sign in, Join as a barber, language, help and legal. |
-| Admin (`/admin`) | English only. Barbers (take down, put back, waive the fee), Drafts, Appointments, Reports, Accounts, Settings. |
+| Plan (`/dashboard/plan`) | What they pay and when, switch, update card, cancel, receipts. No plan yet: pick monthly or yearly, then Stripe's form in the page. |
+| Your website (`/dashboard/website`, public at `/username`) | On or off, style, background, one of eight colors, a line, what it shows. Everything else comes from the barber page, so nothing is typed twice. |
+| Studio (`/dashboard/studio`) | Eight designs filled in from the barber page (`lib/studio.ts` draws them, the screen and the file are the same drawing). Save as a picture, PDF or contact file. |
+| Admin (`/admin`) | English only. Barbers (take down, put back, give a plan for free), Drafts, Appointments, Reports, Accounts, Settings. |
 
 ---
 
@@ -206,7 +209,7 @@ Rules:
 
 - Sentence case everywhere. No exclamation marks in the UI.
 - Errors say what happened and what to do: "You're offline. Reconnect and try the upload again."
-- Never say "free forever" about barbers: "no monthly fee today".
+- Never say "free forever" about barbers: say the price: 7 days free, then $14 a month or $140 a year, no commission.
 - Keep an action's name the same through the flow: "Mark complete" leads to "Marked complete".
 - Money: `$1,234` with no cents unless the amount has them (`dollars()` in `lib/format.ts`).
 - Say barber, client, appointment, deposit, shop. Never partner, session or trainer.
@@ -215,7 +218,7 @@ Rules:
 
 ## Three languages
 
-English, Haitian Creole and French. The English sentence is the key: `t("Pick a time")`, `t("From {price}", { price })`, `count(n, "{n} photo", "{n} photos")`. Translations are in `lib/words/ht.ts` and `fr.ts`; `tests/words.test.ts` fails when one is missing. Never build a sentence out of pieces. Leave room: French runs about a third longer than English, so check buttons in French at 390px. Admin and the legal pages are English only.
+English, Haitian Creole, French and Spanish ("tú", neutral Latin American). The English sentence is the key: `t("Pick a time")`, `t("From {price}", { price })`, `count(n, "{n} photo", "{n} photos")`. Translations are in `lib/words/ht.ts`, `fr.ts` and `es.ts`; `tests/words.test.ts` fails when one is missing. Never build a sentence out of pieces. Leave room: French runs about a third longer than English, so check buttons in French at 390px. Admin and the legal pages are English only.
 
 ---
 

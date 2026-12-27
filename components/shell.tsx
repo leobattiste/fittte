@@ -1,7 +1,7 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackButton, pageOpened } from "@/components/back";
 import { Bell, Calendar, Chats, Grid, UserCircle, UsersThree, type Icon as IconType } from "@/components/icons";
@@ -32,7 +32,7 @@ const Count = ({ n }: { n: number }) => <span aria-hidden className="grid h-[18p
 
 /** Desktop width for each page. See DESIGN.md › Layout. */
 function pageWidth(path: string) {
-  if (path === "/barbers" || path === "/dashboard" || path.startsWith("/@") || path.startsWith("/u/")) return "page-wide";
+  if (path === "/barbers" || path === "/dashboard" || path === "/dashboard/website" || path.startsWith("/dashboard/studio") || path.startsWith("/@") || path.startsWith("/u/")) return "page-wide";
   if (path.startsWith("/dashboard/")) return "page-form";
   if (path.startsWith("/messages")) return "page-pane";
   return "page-narrow";
@@ -45,7 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     on(); window.addEventListener("online", on); window.addEventListener("offline", on);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); };
   }, []);
-  const path = usePathname();
+  const path = usePathname(), own = useSelectedLayoutSegment() === "site";
   const router = useRouter();
   const { toast, unread, ready, me, signedIn } = useApp();
 
@@ -67,8 +67,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     // Come back to the same page (say, a booking linked from an email) after signing in.
     if (PRIVATE.some((p) => path === p || path.startsWith(p + "/"))) router.replace(`/sign-in?next=${encodeURIComponent(path + location.search)}`);
   }, [ready, signedIn, path, router]);
-  // The landing page has its own frame; /app pages show inside the iPhone app.
-  if (path === "/" || path.startsWith("/app/")) return <>{children}<Toast text={toast} /></>;
+  // The landing page and a barber's own website have their own frame; /app pages show inside the iPhone app.
+  if (path === "/" || own || path.startsWith("/app/")) return <>{children}<Toast text={toast} /></>;
 
   return (
     <div className="app-frame flex flex-col">
@@ -88,7 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <div className="hidden justify-self-end lg:block">{ready && !signedIn && <button type="button" onClick={() => setAuth("in")} className="glass pressable h-11 whitespace-nowrap rounded-full px-4 text-body">{t("Sign in")}</button>}</div>
+          <div className="flex items-center gap-2 justify-self-end col-start-3">{/* A page puts its own button here, on the back button's line (HeaderSlot). */}<div id="header-slot" />{ready && !signedIn && <button type="button" onClick={() => setAuth("in")} className="glass pressable hidden h-11 whitespace-nowrap rounded-full px-4 text-body lg:block">{t("Sign in")}</button>}</div>
         </div>
       </header>
       <main ref={scrollRef} className={clsx("app-scroll no-scrollbar lg:pt-[26px]", chat ? "pt-0" : root ? "pt-[calc(env(safe-area-inset-top,0px)+16px)]" : "pt-4", bar ? "tab-room" : noRoom(path) ? "" : "pb-[calc(24px+var(--safe-bottom))]")}>

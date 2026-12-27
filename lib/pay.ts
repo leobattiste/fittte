@@ -1,6 +1,7 @@
 "use client";
 import { getSupabase } from "./supabase";
 import { t } from "./i18n";
+import type { Every } from "./plans";
 import type { CheckoutSession } from "@/components/in-app-checkout";
 
 /** Calls one of our own server routes as the signed-in member. */
@@ -16,4 +17,6 @@ export async function post<T>(path: string, body: unknown = {}): Promise<T> {
 export const depositCheckout = (id: string) => post<CheckoutSession>("/api/appointments/pay", { id });
 /** Starts the refund now. If this fails, the daily job sends it. */
 export const sendRefund = (id: string) => post("/api/appointments/refund", { id }).catch(() => {});
-export const feeCheckout = () => post<Partial<CheckoutSession> & { paid?: boolean; confirming?: boolean }>("/api/barber/fee");
+export type PlanStart = Partial<CheckoutSession> & { session?: string; done?: boolean };
+/** Everything a barber does with their plan. Opening checkout gives a form to show; the rest is done when it answers. */
+export const planAction = <T = PlanStart>(action: "start" | "finish" | "refresh" | "cancel" | "resume" | "switch" | "card" | "receipts", more: { every?: Every; session?: string } = {}) => post<T>("/api/barber/plan", { action, ...more });

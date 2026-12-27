@@ -35,7 +35,7 @@ if (!report[0].passed) {
       identity: { country: "US", entity_type: "individual" },
       configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
       defaults: { currency: "usd", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
-        profile: { product_description: "Barber appointments on koupe", business_url: "https://www.fittte.com" } },
+        profile: { product_description: "Barber appointments on Frechcut", business_url: "https://www.fittte.com" } },
       metadata: { fellowsheap_test: "launch_smoke_20261209" },
     }, { idempotencyKey: "fellowsheap-launch-smoke-20261209-account-v1" });
     assert.equal(account.livemode, false);

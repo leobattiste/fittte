@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { loadConnectAndInitialize, type StripeConnectInstance } from "@stripe/connect-js/pure";
 import { ConnectBalances, ConnectDocuments, ConnectAccountManagement, ConnectAccountOnboarding, ConnectComponentsProvider, ConnectNotificationBanner, ConnectPayments, ConnectPayouts } from "@stripe/react-connect-js";
 import { getSupabase } from "@/lib/supabase";
+import { themeNow } from "@/lib/theme";
 import { requestEmailCode, verifyEmailCode } from "@/lib/email-codes";
 import { t } from "@/lib/i18n";
 import { Button, Skeleton } from "./ui";
@@ -18,10 +19,12 @@ const destinations = { notification_banner: ConnectNotificationBanner, account_m
 
 type Props = { destination?: keyof typeof destinations; userId: string; onboarding: boolean; onExit: () => void };
 /** Stripe's forms in the site's colors. */
-const PAYOUT_LOOK = { overlays: "dialog" as const, variables: {
-  colorPrimary: "#EFEFEF", buttonPrimaryColorText: "#191919", colorBackground: "#202020", colorText: "#EFEFEF", colorSecondaryText: "#A2A2A2", colorBorder: "#3A3A3A", colorDanger: "#FF6961",
+/** Stripe draws its own forms: these colors match ours, light or dark. */
+const look = (dark: boolean) => ({ overlays: "dialog" as const, variables: {
+  ...(dark ? { colorPrimary: "#EFEFEF", buttonPrimaryColorText: "#191919", colorBackground: "#202020", colorText: "#EFEFEF", colorSecondaryText: "#A2A2A2", colorBorder: "#3A3A3A", colorDanger: "#FF6961" }
+    : { colorPrimary: "#191919", buttonPrimaryColorText: "#FFFFFF", colorBackground: "#FFFFFF", colorText: "#191919", colorSecondaryText: "#656565", colorBorder: "#E2E2E2", colorDanger: "#B42318" }),
   borderRadius: "20px", buttonBorderRadius: "999px", formBorderRadius: "16px", fontFamily: "-apple-system, system-ui, sans-serif", fontSizeBase: "16px",
-} };
+} });
 
 export function StripePayouts({ userId, onboarding, onExit, destination }: Props) {
   const [challenge, setChallenge] = useState(false);
@@ -88,7 +91,7 @@ export function StripePayouts({ userId, onboarding, onExit, destination }: Props
             throw e;
           }
         },
-        appearance: PAYOUT_LOOK,
+        appearance: look(themeNow() === "dark"),
       });
       setInstance(current);
     }).catch((e) => {

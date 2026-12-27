@@ -13,6 +13,7 @@ import { dollars } from "@/lib/format";
 import { addDays, count, dateIn, dayLabel, fullDay, monthName, t, timeOf } from "@/lib/i18n";
 import { isBarber, profileHref } from "@/lib/links";
 import { HOST, SITE } from "@/lib/site";
+import { planLine } from "@/lib/plans";
 import { useApp } from "@/lib/store";
 import { useAppointments } from "@/lib/use-appointments";
 import { useMyBarber, type Editor } from "@/lib/use-my-barber";
@@ -119,6 +120,7 @@ function Setup({ e }: { e: Editor }) {
     <>
       <Group>{rows.map(([k, l, s]) => <Row key={k} label={l} sub={s} onClick={() => setPart(k)} chevron />)}</Group>
       <Group footer={b.payouts ? undefined : t("Needed only if you want to take deposits. Without it, clients pay you in person.")}><Row label={t("Payouts")} sub={b.payouts ? t("Ready. Deposits go to your bank.") : t("Set up")} href="/dashboard/payouts" /></Group>
+      <Group><Row label={t("Your website")} sub={t("Made from your page, with your own link.")} href="/dashboard/website" /><Row label={t("Studio")} sub={t("Cards, menus, flyers, posts and signs.")} href="/dashboard/studio" /><Row label={t("Plan")} sub={planLine(b.plan)} href="/dashboard/plan" /></Group>
       <Group footer={b.status === "live" ? t("Pausing hides your page. Appointments you already have stay.") : undefined}><Row label={b.status === "live" ? t("Pause my page") : t("Go live again")} onClick={() => void run(() => pauseBarber(b.status === "live"), b.status === "live" ? t("Your page is paused") : t("Your page is live"))} /></Group>
       <Sheet open={part !== null} onClose={() => { setPart(null); router.refresh(); }} title={rows.find(([k]) => k === part)?.[1] ?? ""}>
         {part === "page" && <ProfileEditor e={e} />}{part === "me" && <PersonalEditor e={e} />}{part === "place" && <PlaceEditor e={e} />}{part === "services" && <ServicesEditor e={e} />}{part === "hours" && <AvailabilityEditor e={e} />}{part === "off" && <TimeOffEditor e={e} />}{part === "photos" && <PhotosEditor e={e} />}{part === "rules" && <BookingEditor e={e} />}

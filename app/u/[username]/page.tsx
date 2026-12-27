@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Rating, useSaved } from "@/components/barber-bits";
 import { Gallery } from "@/components/gallery";
 import { Check, Dots, Share } from "@/components/icons";
+import { HeaderSlot } from "@/components/back";
 import { MemberMenu } from "@/components/report-sheet";
+import { ShareSheet } from "@/components/share-sheet";
 import { Reviews } from "@/components/reviews";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
@@ -39,18 +41,14 @@ export default function ProfilePage() {
 type Tab = "details" | "services" | "rules" | "reviews";
 /** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, the rules, and what people say. All photos have their own page. */
 function BarberPage({ b }: { b: BarberDetail }) {
-  const { me, showToast, requireAccount } = useApp();
+  const { me, requireAccount } = useApp();
   const router = useRouter();
   const [menu, setMenu] = useState(false), [tab, setTab] = useState<Tab>("services");
   const [photo, setPhoto] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
   const mine = b.id === me.id, live = b.status === "live", city = [b.city, b.state].filter(Boolean).join(", "), address = [b.shopName, b.address, city].filter(Boolean).join(", ");
-  const share = async () => {
-    const url = `${SITE}/@${b.username ?? b.id}`;
-    if (navigator.share) { await navigator.share({ title: b.name, url }).catch(() => {}); return; }
-    await navigator.clipboard.writeText(url).then(() => showToast(t("Link copied"))).catch(() => showToast(url));
-  };
+  const [sharing, setSharing] = useState(false);
   const total = b.services.filter((s) => picked.includes(s.id)), price = total.reduce((n, s) => n + s.priceCents, 0);
   const today = weekday(dateIn(new Date(), b.timezone)), hoursOf = (d: (typeof DAY_KEYS)[number]) => { const h = b.hours[d]; return h ? `${clockText(h.from)} – ${clockText(h.to)}` : t("Closed"); };
   const photos = photosOf(b), open = photo === null ? null : photos[photo];
@@ -61,6 +59,8 @@ function BarberPage({ b }: { b: BarberDetail }) {
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <HeaderSlot><button type="button" onClick={() => setSharing(true)} aria-label={t("Share {name}", { name: b.name })} className="glass pressable grid h-11 w-11 place-items-center rounded-full"><Share className="h-6 w-6" /></button></HeaderSlot>
+      <ShareSheet open={sharing} onClose={() => setSharing(false)} name={b.name} url={`${SITE}/@${b.username ?? b.id}`} />
       <div className="lg:sticky lg:top-[92px]">{photos.length ? <Gallery photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} onOpen={setPhoto} onAll={() => router.push(`${profileHref(b)}/photos`)} photoClass="aspect-square" /> : <div className="panel mx-4 p-4 text-subhead text-muted">{t("No photos yet.")}</div>}</div>
       <div className="min-w-0">
         <header className="px-4 pt-5 lg:pt-0">
@@ -74,7 +74,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
           </div>
           {!live && <p className="note-warn mt-4 text-subhead" role="status">{mine ? b.status === "paused" ? t("Your page is paused. Only you can see it.") : t("Only you can see this page until it's live.") : t("This barber isn't taking bookings right now.")}</p>}
           <div className="mt-4 flex gap-2">
-            {mine ? <><Link href="/dashboard?tab=setup" className={`${linkButton.filled} flex-1`}>{t("Edit your page")}</Link><button type="button" aria-label={t("Share")} onClick={() => void share()} className={round}><Share className="h-6 w-6" /></button></> : <>
+            {mine ? <><Link href="/dashboard?tab=setup" className={`${linkButton.filled} flex-1`}>{t("Edit your page")}</Link></> : <>
               {live && bookButton("min-w-0 flex-1")}
               <Button variant="tinted" className="min-w-0 flex-1" onClick={() => { if (requireAccount()) router.push(`/messages/new?to=${b.id}`); }}>{t("Message")}</Button>
               <button type="button" aria-label={t("More")} onClick={() => setMenu(true)} className={round}><Dots className="h-6 w-6" /></button></>}
@@ -118,7 +118,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
         </TabPanel>
       </div>
       <Sheet open={Boolean(open)} onClose={() => setPhoto(null)} title={open?.caption || b.name}>{open && <Gallery key={photo} start={photo!} photos={photos.map((p) => p.url)} alt={t("A cut by {name}", { name: b.name })} photoClass="aspect-[4/5] max-h-[70dvh]" />}</Sheet>
-      <MemberMenu open={menu} onClose={() => setMenu(false)} person={b} onShare={() => void share()} saved={saved} onSave={() => void toggleSaved()} />
+      <MemberMenu open={menu} onClose={() => setMenu(false)} person={b} saved={saved} onSave={() => void toggleSaved()} />
     </div>
   );
 }

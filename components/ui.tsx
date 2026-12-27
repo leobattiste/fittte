@@ -80,10 +80,10 @@ export function Group({ header, footer, children, className }: { header?: string
 }
 
 export function Row({
-  icon, label, detail, href, onClick, chevron, right, destructive, sub,
+  icon, label, detail, href, onClick, chevron, right, destructive, sub, selected,
 }: {
   icon?: React.ReactNode; label: React.ReactNode; detail?: React.ReactNode; href?: string;
-  onClick?: () => void; chevron?: boolean; right?: React.ReactNode; destructive?: boolean; sub?: React.ReactNode;
+  onClick?: () => void; chevron?: boolean; right?: React.ReactNode; destructive?: boolean; sub?: React.ReactNode; /** One of a few to pick from: is it the picked one? */ selected?: boolean;
 }) {
   const inner = (
     <div className={clsx("flex min-h-[52px] items-center gap-4 px-4 py-3", (href || onClick) && "transition-colors active:bg-ink/5", destructive && "text-danger")}>
@@ -98,14 +98,14 @@ export function Row({
     </div>
   );
   if (href) return <Link href={href} className="block">{inner}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className="block w-full text-left">{inner}</button>;
+  if (onClick) return <button type="button" aria-pressed={selected} onClick={onClick} className="block w-full text-left">{inner}</button>;
   return inner;
 }
 
 /* ───────── Switch ───────── */
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="-my-2 -mr-1 grid h-11 w-[70px] shrink-0 place-items-center">
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className="-my-2 -mr-1 grid h-11 w-[70px] shrink-0 place-items-center disabled:opacity-45">
       <span className={clsx("relative h-7 w-[62px] rounded-full transition-colors duration-200", checked ? "bg-blue shadow-[inset_0_1px_.5px_-.5px_rgba(255,255,255,.5)]" : "glass-ctl")}>
         <span className={clsx("absolute left-0 top-[2px] h-6 w-[38px] rounded-full bg-white shadow-sm transition-transform duration-300 ease-ios", checked ? "translate-x-[22px]" : "translate-x-[2px]")} />
       </span>

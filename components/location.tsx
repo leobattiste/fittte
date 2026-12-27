@@ -33,7 +33,7 @@ export function useMyLocation() {
   }, []);
   return { locate, busy };
 }
-const ASKED = "koupe:near";
+const ASKED = "near";
 /** Whether to look up the position when Barbers opens: yes if it's already allowed, and once if the browser hasn't asked yet. */
 export async function mayLocate(): Promise<boolean> {
   if (!("geolocation" in navigator)) return false;

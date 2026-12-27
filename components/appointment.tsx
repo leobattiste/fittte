@@ -60,7 +60,7 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       <div className="mt-4 flex gap-2">
         {barber && a.status === "requested" && <><Button small className="flex-1" disabled={busy} onClick={() => void act("accept", t("Accepted"))}>{t("Accept")}</Button><Button small variant="tinted" className="flex-1" disabled={busy} onClick={() => void act("decline", t("Declined"))}>{t("Decline")}</Button></>}
         {!barber && a.status === "held" && upcoming && <Button small className="flex-1" disabled={busy} onClick={() => void pay()}>{t("Pay {amount} deposit", { amount: dollars(a.depositCents) })}</Button>}
-        {!barber && a.status === "completed" && !a.reviewed && a.barberId && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Leave a review")}</Button>}
+        {!barber && a.status === "completed" && !a.reviewed && a.barberId && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Rate")}</Button>}
         {!barber && a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status) && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
         {barber && started && a.status === "confirmed" && <Button small className="flex-1" disabled={busy} onClick={() => void act("complete", t("Marked complete"))}>{t("Mark complete")}</Button>}
         {!barber && upcoming && a.status === "confirmed" && a.place !== "mobile" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
