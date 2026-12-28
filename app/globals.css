@@ -70,10 +70,10 @@ body {
   /* An input as wide as what's typed, so a sign beside it ($, @) stays close. */
   .fit { field-sizing: content; min-width: 2ch; }
 
-  /* Flat: what you press, type in or choose from is one plain fill, with no blur, rim or shadow. `glass` is the same thing floating over
-     the page (a map, a conversation), so it's solid. Only the menu bar is Liquid Glass (`glass-bar`). The one main button is solid ink. */
-  .glass-ctl { background: var(--chip); }
-  .glass { background: rgb(var(--fill)); }
+  /* Secondary controls and fields use the solid card surface in both themes.
+     Floating controls use the same surface. Only the menu bar is Liquid Glass. */
+  .glass-ctl { background: rgb(var(--card)); }
+  .glass { background: rgb(var(--card)); }
   .glass-bar {
     background: var(--glass);
     -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
@@ -88,7 +88,7 @@ body {
   .field { @apply glass-ctl h-[50px] w-full min-w-0 appearance-none rounded-full px-4 text-body text-ink outline-none; }
   /* A menu to choose from ends with an arrow down. */
   select.field { padding-right: 42px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23868686' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") right 16px center / 16px 16px no-repeat, var(--chip); }
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23868686' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E") right 16px center / 16px 16px no-repeat, rgb(var(--card)); }
   .field-area { @apply glass-ctl w-full resize-none rounded-[24px] px-4 py-3.5 text-body text-ink outline-none; }
   /* A choice: a plain fill until it's picked. */
   .pick { @apply glass-ctl inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-body text-ink; }

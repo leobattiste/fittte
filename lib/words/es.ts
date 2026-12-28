@@ -1,5 +1,8 @@
 /** Spanish, by the English sentence. The same file is in the iPhone app (expo/lib/words). Have a native speaker read it before launch. */
 export const es: Record<string, string> = {
+  "Appearance, language and distance": "Apariencia, idioma y distancia",
+  "Calendars and Apple Wallet": "Calendarios y Apple Wallet",
+  "About Haircutte and safety": "Acerca de Haircutte y la seguridad",
   "Barbers you've saved": "Barberos que has guardado",
   "Personal details, sign-in and security": "Datos personales, acceso y seguridad",
   "Appearance, language and haptics": "Apariencia, idioma y respuesta háptica",
