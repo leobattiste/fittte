@@ -18,7 +18,7 @@ The app and website share user-facing changes. Profile settings navigation rows 
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
-2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): secondary buttons, filters, dropdowns and text fields use the solid card color in both light and dark mode. `.glass-ctl` and `.glass` both use `rgb(var(--card))`, matching the app’s `ControlBackground`. Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
+2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): secondary buttons, filters, dropdowns and text fields use the solid card color in both light and dark mode. `.glass-ctl` and `.glass` both use `rgb(var(--card))`, matching the app’s `ControlBackground`. These controls have a hairline border in the divider color (`--line` on the website and `border` in the app) that stays the same on focus. Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
 3. **Light first.** Light is the default for everyone. Dark, or following the device, is in Settings, Preferences, Appearance, kept on the device (`lib/theme.ts`). Never follow the device unless they chose System. Every color comes from the tokens in `app/globals.css`.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
@@ -248,7 +248,7 @@ English, Spanish and French ("tú", neutral Latin American). The English sentenc
 
 ## 7. Accessibility checklist
 
-- No focus rectangles or outlines anywhere (the owner's rule). A field shows a thin edge while you type in it.
+- No focus rectangles or outlines anywhere (the owner's rule). Secondary controls and fields always show their divider-colored border. Focusing them keeps their existing fill, text and border colors.
 - Sheets trap focus and restore it on close.
 - Tap targets are at least 44px.
 - Text contrast is at least 4.5:1. Reduce Transparency turns the menu bar solid; Increase Contrast strengthens lines and gray text.
