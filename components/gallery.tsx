@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CaretLeft, CaretRight } from "@/components/icons";
 import { t } from "@/lib/i18n";
+import { PHOTO_HEIGHT, PHOTO_PREVIEW_LIMIT, photoFan } from "@/lib/photo-fan";
 
 /** How many photos the top of a barber's page shows. */
 const SHORT = 6;
@@ -33,11 +34,21 @@ export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start =
   );
 }
 
-/** Small upright photos (2:3) in one row that scrolls sideways. Each one opens `href`. */
+/** A fan of up to four previews, aligned with the card's inner padding. */
 export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt: string; href: string; className?: string }) {
+  const preview = photos.slice(0, PHOTO_PREVIEW_LIMIT);
+  const fan = photoFan(preview.length);
   return (
-    <div className={clsx("thumbs", className)} role="group" aria-label={t("Photos")}>
-      {photos.map((url, i) => <Link key={url + i} href={href} tabIndex={-1} className="image-frame block h-[156px] w-[104px] overflow-hidden rounded-[18px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></Link>)}
+    <div className={clsx("relative mx-4", className)} style={{ aspectRatio: 1 / fan.height }} role="group" aria-label={t("Photos")}>
+      {preview.map((url, i) => {
+        const tile = fan.photos[i];
+        return (
+          <Link key={url + i} href={href} tabIndex={-1} className="image-frame absolute block overflow-hidden rounded-[16px] bg-fill active:opacity-90"
+            style={{ left: `${tile.left * 100}%`, top: `${tile.top / fan.height * 100}%`, width: `${tile.width * 100}%`, height: `${PHOTO_HEIGHT / fan.height * 100}%`, transform: `rotate(${tile.rotation}deg)` }}>
+            <img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: preview.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" />
+          </Link>
+        );
+      })}
     </div>
   );
 }

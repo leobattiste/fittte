@@ -40,7 +40,7 @@ export function useSaved(barber: string, saved: boolean): [boolean, () => Promis
   }];
 }
 
-/** One barber in a list: photo, name and address; their cuts in small squares; then if they're open, how good and how much. */
+/** One barber in a list: photo, name and address; up to four cuts in a shallow fan; then if they're open, how good and how much. */
 export function BarberRow({ b }: { b: Barber }) {
   const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [], hours = openText(b);
   return (
