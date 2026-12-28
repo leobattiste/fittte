@@ -1,4 +1,5 @@
 # Fellowsheap visual changes
+- Apply user-facing changes to both the iPhone app (leobattiste/fittte-on-ios) and website (leobattiste/fittte), including controls and settings descriptions. Verify each surface and its release status. A GitHub merge alone does not update an installed iPhone build.
 
 - Follow the existing design system in DESIGN.md for every element.
 - Reuse existing components, typography, colors, spacing and interaction patterns.

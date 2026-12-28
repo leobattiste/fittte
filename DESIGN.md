@@ -2,7 +2,7 @@
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Haircutte (written "haircutte" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`fittte-app`) uses the same values; change a token in both places.
+Haircutte (written "haircutte" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`leobattiste/fittte-on-ios`) uses the same values; change a token in both places.
 
 ---
 
@@ -13,10 +13,12 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 - Sections in order: headline with a search box and an example booking card (marked "Example"), Next open times (real barbers, hidden while there are none), How booking works (three numbered steps), the card for barbers, Questions, footer with the language choice.
 - No stock photos. Pictures are real barbers' own cuts. The one exception is the photo on the first screen (`WELCOME_PHOTO` in `lib/site.ts`), chosen by the owner.
 
+The app and website share user-facing changes. Profile settings navigation rows describe their contents beneath the label, using the existing Row subtitle. Verify website deployment and iPhone build publication separately.
+
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
-2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): text boxes, buttons, choices, switches and dropdowns are one plain gray fill with no blur, rim or shadow. `.glass-ctl` is that fill on a page or card, `.glass` the same thing solid, for what floats (back, close, buttons on the map). Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
+2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): secondary buttons, filters, dropdowns and text fields use the solid card color in both light and dark mode. `.glass-ctl` and `.glass` both use `rgb(var(--card))`, matching the app’s `ControlBackground`. Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
 3. **Light first.** Light is the default for everyone. Dark, or following the device, is in Settings, Preferences, Appearance, kept on the device (`lib/theme.ts`). Never follow the device unless they chose System. Every color comes from the tokens in `app/globals.css`.
 4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
