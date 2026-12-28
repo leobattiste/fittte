@@ -1,5 +1,5 @@
 export const HAIRCUTTE_SITE = "https://www.haircutte.com";
-export const APP_LINK_HOSTS = ["www.haircutte.com", "haircutte.com", "www.fittte.com", "fittte.com"] as const;
+export const APP_LINK_HOSTS = ["www.haircutte.com", "haircutte.com"] as const;
 
 /** Keep preview and test overrides. An older production setting follows the move to Haircutte. */
 export function siteDomain(configured?: string) {
