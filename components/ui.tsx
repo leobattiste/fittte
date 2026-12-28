@@ -55,7 +55,7 @@ export function Portrait({ person, className, initialsClass }: { person: Who; cl
 
 export function Avatar({ person, size = 44 }: { person: Who; size?: number }) {
   return (
-    <div style={{ width: size, height: size }} className="shrink-0 overflow-hidden rounded-full">
+    <div style={{ width: size, height: size }} className="image-frame shrink-0 overflow-hidden rounded-full">
       <Portrait person={person} className="h-full w-full" initialsClass={size > 60 ? "text-[26px]" : size > 40 ? "text-[18px]" : "text-[18px]"} />
     </div>
   );

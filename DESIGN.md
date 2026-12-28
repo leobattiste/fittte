@@ -2,7 +2,7 @@
 
 The reference for anyone (person or AI) changing the UI. Follow it unless the product owner asks for something different, and update this file when a rule changes.
 
-Haircutte (written "haircutte" in the logo; an "f" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`leobattiste/fittte-on-ios`) uses the same values; change a token in both places.
+Haircutte (written "Haircutte" in the logo; an "H" on the icon; at fittte.com until it has its own domain) is where people find a barber and book an open time, starting in Orlando. Clients book free. Barbers fill in nine steps, start a plan ($14 a month or $140 a year, 7 days free) and publish their own page, with no approval and no license or identity check; there is no commission. A barber may ask for a deposit ($10 or the full price); the rest is paid at the shop. It grew out of fittte and keeps its look: the Claude iPhone app's (the owner's reference, Dec 2026), built with Apple's Human Interface Guidelines: near-black page, cards a step lighter, glass only on what floats. The iPhone app (`leobattiste/fittte-on-ios`) uses the same values; change a token in both places.
 
 ---
 
@@ -15,12 +15,14 @@ The same tokens, cards and buttons as the rest of the site, in `components/landi
 
 The app and website share user-facing changes. Profile settings navigation rows describe their contents beneath the label, using the existing Row subtitle. Verify website deployment and iPhone build publication separately.
 
+Chat conversations each have their own rounded, outlined card with a 12px gap. Keep read/unread and delete swipe actions. App icon choices are black, blue and red backgrounds with the customized white H. The website choice updates browser icons and new Home Screen installs.
+
 ## 1. Principles
 
 1. **Three steps of gray.** Page, card, fill, each a little lighter. Depth comes from the step, not from shadows or outlines.
 2. **Flat, with one piece of glass** (the owner's rule, December 27 2026; it replaces "controls are liquid glass"): secondary buttons, filters, dropdowns and text fields use the solid card color in both light and dark mode. `.glass-ctl` and `.glass` both use `rgb(var(--card))`, matching the app’s `ControlBackground`. These controls have a hairline border in the divider color (`--line` on the website and `border` in the app) that stays the same on focus. Only the menu bar is Liquid Glass (`.glass-bar`). The one main button is solid ink.
 3. **Light first.** Light is the default for everyone. Dark, or following the device, is in Settings, Preferences, Appearance, kept on the device (`lib/theme.ts`). Never follow the device unless they chose System. Every color comes from the tokens in `app/globals.css`.
-4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading, not a stack of outlined pills.
+4. **Rows, not boxes.** Settings, forms and facts are rows on one card under a quiet heading. Secondary surfaces and images use the divider-colored hairline border.
 5. **Color means something.** Blue: on or unread. Green: money. Red: removes something. Orange: a safety or attention note. Everything else is gray.
 6. **Plain words.** Sentence case, active voice. Buttons say what happens ("Book", "Mark complete").
 7. **Calm motion.** 150–400ms, ease-out, one moment at a time, off with reduced motion.
@@ -46,7 +48,7 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 
 ### Type
 
-The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: Rochester, a handwritten face, "Haircutte", from `components/logo.tsx`. Sizes are Apple's text styles at the default size.
+The system font: SF Pro on Apple devices, the device's own font elsewhere (SF can't be served from a website). Logo only: ZCOOL KuaiLe with lower H/t crossbars and a closed e join, rendered from shared outlines in `lib/logo.ts` and `components/logo.tsx`. Sizes are Apple's text styles at the default size.
 
 | Class | Size / line | Use |
 |---|---|---|

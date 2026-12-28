@@ -187,7 +187,7 @@ function Chat({ id }: { id: string }) {
                     onClick={() => { if (!getSelection()?.toString()) setPicked(m); }}
                     aria-label={`${m.fromMe ? say("You") : first}: ${m.text}`}
                     className={clsx("min-w-0 select-text whitespace-pre-wrap break-words px-3.5 py-2 text-left text-body [-webkit-touch-callout:none]",
-                      m.fromMe ? "bg-ink text-paper" : "bg-card",
+                      m.fromMe ? "bg-ink text-paper" : "bg-card border-[.5px] border-line",
                       pending && "opacity-60",
                       "rounded-bubble")}>
                     {m.text}
@@ -214,7 +214,7 @@ function Chat({ id }: { id: string }) {
         })}
         {peerTyping && (
           <div className="mt-2 flex items-start animate-fade" aria-label={say("typing…")}>
-            <div className="flex h-[38px] items-center gap-1 rounded-bubble bg-card px-4">
+            <div className="flex h-[38px] items-center gap-1 rounded-bubble border-[.5px] border-line bg-card px-4">
               <span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" /><span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" /><span className="typing-dot h-1.5 w-1.5 rounded-full bg-ink" />
             </div>
           </div>
@@ -285,7 +285,7 @@ function Chat({ id }: { id: string }) {
           const mineR = (picked.reactions ?? []).find((r) => r.userId === me.id)?.emoji ?? null;
           return (
             <div className="px-4 pb-[calc(16px+var(--safe-bottom))] pt-2">
-              <p className="line-clamp-3 rounded-bubble bg-card px-4 py-3 text-subhead">{picked.text}</p>
+              <p className="line-clamp-3 rounded-bubble border-[.5px] border-line bg-card px-4 py-3 text-subhead">{picked.text}</p>
               <div className="mt-3 grid grid-cols-8 gap-1" aria-label={say("Reactions")}>
                 {REACTIONS.map((e) => (
                   <button key={e} type="button" aria-label={mineR === e ? `Remove ${e}` : `React ${e}`} aria-pressed={mineR === e}
