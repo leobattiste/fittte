@@ -13,9 +13,5 @@ export function PlanPicker({ every, onPick, footer }: { every: Every; onPick: (e
     </Group>
   );
 }
-/** The whole deal in one line, next to every button that starts it. */
-export const planTerms = (every: Every, trial: boolean) => {
-  const v = { price: PLANS[every].price };
-  return trial ? every === "month" ? t("7 days free, then {price} a month until you cancel. Cancel in the free days and you pay nothing.", v) : t("7 days free, then {price} a year until you cancel. Cancel in the free days and you pay nothing.", v)
-    : every === "month" ? t("{price} today and every month until you cancel.", v) : t("{price} today and every year until you cancel.", v);
-};
+
+export { planTerms } from "@/lib/plans";

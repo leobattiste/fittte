@@ -6,12 +6,13 @@ import { PLANS, TRIAL_DAYS } from "../lib/plans";
 
 type S = Record<string, unknown>;
 const fresh = (o: S = {}): S => ({ page: "draft", ready: true, waived: false, attempt: "a", session: null, customer: null, subscription: null, status: "none", every: null, cancels: false, trial_used: false, ...o });
-function setup(state: S | null, o: { sub?: S; session?: S } = {}) {
+function setup(state: S | null, o: { sub?: S; session?: S; setupIntent?: S } = {}) {
   const made: Stripe.Checkout.SessionCreateParams[] = [], updates: S[] = [], calls: { name: string; args: S }[] = [], cancelled: string[] = [];
   const session: S = { id: "cs_1", client_secret: "sec_1", status: "open", livemode: true, metadata: { kind: "barber_plan", user_id: "u", every: "month" }, subscription: "sub_1", customer: "cus_1", ...o.session };
   const sub: S = { id: "sub_1", status: "trialing", customer: "cus_1", livemode: true, trial_end: 1800000000, cancel_at_period_end: false, cancel_at: null, metadata: { kind: "barber_plan", user_id: "u" }, items: { data: [{ id: "si", current_period_end: 1800000000, price: { recurring: { interval: "month" } } }] }, ...o.sub };
   const stripe = { products: { create: async () => { throw Object.assign(new Error("x"), { code: "resource_already_exists" }); } },
-    checkout: { sessions: { create: async (p: Stripe.Checkout.SessionCreateParams) => { made.push(p); return { ...session, id: `cs_${made.length}`, client_secret: `sec_${made.length}`, metadata: p.metadata }; }, retrieve: async () => session, expire: async () => ({}) } },
+    checkout: { sessions: { create: async (p: Stripe.Checkout.SessionCreateParams) => { made.push(p); return { ...session, id: `cs_${made.length}`, client_secret: `sec_${made.length}`, metadata: p.metadata, url: p.ui_mode === "hosted" ? "https://checkout.stripe.com/c/pay/cs_1" : null }; }, retrieve: async () => session, expire: async () => ({}) } },
+    setupIntents: { retrieve: async () => ({ id: "seti_card", livemode: true, status: "succeeded", customer: "cus_1", payment_method: "pm_own", metadata: { kind: "barber_plan_card", user_id: "u", subscription: "sub_1" }, ...o.setupIntent }) },
     subscriptions: { retrieve: async () => sub, update: async (_: string, p: S) => { updates.push(p); return sub; }, cancel: async (id: string) => { cancelled.push(id); return sub; } }, invoices: { list: async () => ({ data: [] }) } } as unknown as Stripe;
   const plan = createBarberPlan({ user: async () => ({ id: "u", email: "u@x.com" }), billing: () => ({ configured: true, livemode: true, publishableKey: "pk" }), stripe: () => stripe, secret: () => "s",
     rpc: async (name, args) => { calls.push({ name, args }); if (name === "server_barber_plan" && state) { if (args.p_expired) { state.attempt += "x"; state.session = null; } else if (args.p_session) state.session = args.p_session; return { data: { ...state }, error: null }; } return { data: name === "server_plans_due" ? [{ user: "g", subscription: "sub_g", gone: true, removed: false }, { user: "u", subscription: "sub_1", gone: false, removed: true }] : state && { kept: true }, error: null }; } });
@@ -53,4 +54,27 @@ test("Stripe's calls and the daily job keep it right", async () => {
   assert.equal(await s.plan.handleEvent(ev("checkout.session.completed", { metadata: { kind: "deposit" } })), false); assert.equal(await s.plan.handleEvent(ev("customer.subscription.deleted", { id: "sub_1", metadata: { kind: "barber_plan", user_id: "u" } }, { account: "acct_1" })), false);
   assert.equal(await s.plan.handleEvent(ev("customer.subscription.deleted", { id: "sub_1", metadata: { kind: "barber_plan", user_id: "u" } })), true); assert.equal(s.sets().length, 1);
   const d = setup(fresh()); assert.deepEqual(await d.plan.daily(), { plans: 2, failed: 0 }); assert.deepEqual(d.cancelled, ["sub_g"]); assert.deepEqual(d.updates, [{ cancel_at_period_end: true }]); assert.equal(d.calls.filter((c) => c.name === "server_plan_forget").length, 1);
+});
+
+
+test("the app starts the same trial and plan in Stripe hosted checkout", async () => {
+  const s = setup(fresh());
+  const r = await s.act({ action: "start", every: "year", native: true });
+  assert.equal(r.body.url, "https://checkout.stripe.com/c/pay/cs_1");
+  assert.equal(s.made[0].ui_mode, "hosted");
+  assert.equal(s.made[0].subscription_data?.trial_period_days, TRIAL_DAYS);
+  assert.equal(s.made[0].line_items?.[0].price_data?.unit_amount, PLANS.year.cents);
+  assert.equal((await setup(fresh({ ready: false })).act({ action: "start", every: "year", native: true })).status, 409);
+});
+
+test("a native setup intent must belong to the signed-in barber's active plan", async () => {
+  const on = fresh({ status: "active", subscription: "sub_1", customer: "cus_1" });
+  const s = setup({ ...on });
+  assert.equal((await s.act({ action: "finish_card", setup: "seti_card" })).body.done, true);
+  assert.deepEqual(s.updates[0], { default_payment_method: "pm_own", expand: ["latest_invoice"] });
+  for (const setupIntent of [{ customer: "cus_other" }, { livemode: false }, { metadata: { kind: "barber_plan_card", user_id: "u", subscription: "sub_other" } }]) {
+    const wrong = setup({ ...on }, { setupIntent });
+    assert.equal((await wrong.act({ action: "finish_card", setup: "seti_card" })).status, 409);
+    assert.equal(wrong.updates.length, 0);
+  }
 });

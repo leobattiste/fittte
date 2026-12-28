@@ -11,3 +11,10 @@ export const planRuns = (p: Pick<Plan, "status">) => ["trialing", "active", "pas
 /** The plan in a few words, for a row in Setup. */
 export const planLine = (p: Plan) => p.free ? t("Free plan") : !planRuns(p) ? (p.status === "none" ? t("Not started") : t("Ended. Your page is hidden.")) : p.status === "past_due" ? t("Payment failed. Update your card.")
   : t(p.cancels ? "Ends {date}" : p.status === "trialing" ? "Free until {date}" : p.every === "year" ? "Yearly, renews {date}" : "Monthly, renews {date}", { date: p.renewsAt ? fullDay(dateIn(p.renewsAt, Intl.DateTimeFormat().resolvedOptions().timeZone), lang(), true) : "" });
+
+/** The whole deal in one line, next to every button that starts it. */
+export const planTerms = (every: Every, trial: boolean) => {
+  const v = { price: PLANS[every].price };
+  return trial ? every === "month" ? t("7 days free, then {price} a month until you cancel. Cancel in the free days and you pay nothing.", v) : t("7 days free, then {price} a year until you cancel. Cancel in the free days and you pay nothing.", v)
+    : every === "month" ? t("{price} today and every month until you cancel.", v) : t("{price} today and every year until you cancel.", v);
+};

@@ -2,7 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import { isEvery, PLANS, TRIAL_DAYS, type Every } from "@/lib/plans";
 import { billingConfiguration, db, json, paymentMode, SECRET, stripe, userFrom } from "@/lib/server";
-import { NAME } from "@/lib/site";
+import { NAME, SITE } from "@/lib/site";
 
 const KIND = "barber_plan", CARD = "barber_plan_card";
 const RUNNING = ["trialing", "active", "past_due"];
@@ -61,23 +61,33 @@ export function createBarberPlan(d: PlanDeps) {
     if (session.metadata.kind !== CARD) return false;
     const s = await state(user), setup = idOf(session.setup_intent);
     if (!s?.subscription || !setup || idOf(session.customer) !== s.customer) return false;
-    const card = idOf((await d.stripe().setupIntents.retrieve(setup)).payment_method);
-    if (!card) return false;
-    const sub = await d.stripe().subscriptions.update(s.subscription, { default_payment_method: card, expand: ["latest_invoice"] });
+    return updateCard(user, s.subscription, await d.stripe().setupIntents.retrieve(setup));
+  };
+
+  const updateCard = async (user: string, subscription: string, setup: Stripe.SetupIntent) => {
+    const card = idOf(setup.payment_method);
+    if (setup.status !== "succeeded" || !card) return false;
+    const client = d.stripe();
+    const sub = await client.subscriptions.update(subscription, { default_payment_method: card, expand: ["latest_invoice"] }, { idempotencyKey: `plan-card-${setup.id}` });
     // A renewal that failed is tried again with the new card.
     const bill = sub.latest_invoice;
-    if (sub.status === "past_due" && bill && typeof bill !== "string" && bill.status === "open") await d.stripe().invoices.pay(bill.id!, { payment_method: card }).catch(() => null);
-    await sync(user, s.subscription);
+    if (sub.status === "past_due" && bill && typeof bill !== "string" && bill.status === "open") {
+      await client.invoices.pay(bill.id!, { payment_method: card }, { idempotencyKey: `plan-invoice-${setup.id}` }).catch(() => null);
+    }
+    await sync(user, subscription);
     return true;
   };
 
-  const checkout = async (user: { id: string; email?: string }, s: State, every: Every, key: string) => {
+  const checkout = async (user: { id: string; email?: string }, s: State, every: Every, key: string, hosted: boolean) => {
     const sessions = d.stripe().checkout.sessions;
+    const show = (session: Stripe.Checkout.Session) => hosted
+      ? json({ url: session.url, session: session.id })
+      : json({ clientSecret: session.client_secret, publishableKey: key, session: session.id });
     if (s.session) {
       const old = await sessions.retrieve(s.session);
       if (old.metadata?.user_id !== user.id || old.livemode !== d.billing().livemode) return fail("We couldn't confirm this checkout. Contact support.", 409);
       if (old.status === "complete") { await finish(user.id, old); return json({ done: true }); }
-      if (old.status === "open" && old.metadata.kind === KIND && old.metadata.every === every && old.client_secret) return json({ clientSecret: old.client_secret, publishableKey: key, session: old.id });
+      if (old.status === "open" && old.metadata.kind === KIND && old.metadata.every === every && (hosted ? old.ui_mode === "hosted" && old.url : old.client_secret)) return show(old);
       if (old.status === "open") await sessions.expire(old.id);
       s = (await state(user.id, { p_attempt: s.attempt, p_session: s.session, p_expired: true }))!;
     }
@@ -86,11 +96,12 @@ export function createBarberPlan(d: PlanDeps) {
     const made = await sessions.create({
       mode: "subscription", line_items: [{ quantity: 1, price_data: priceOf(every) }],
       subscription_data: { metadata: meta, description: `${NAME} for barbers`, ...(s.trial_used ? {} : { trial_period_days: TRIAL_DAYS }) }, payment_method_collection: "always",
-      metadata: meta, client_reference_id: user.id, ...(s.customer ? { customer: s.customer } : { customer_email: user.email }), ui_mode: "embedded_page", redirect_on_completion: "never",
-    }, { idempotencyKey: `barber-plan-${s.attempt}-${every}` });
+      metadata: meta, client_reference_id: user.id, ...(s.customer ? { customer: s.customer } : { customer_email: user.email }),
+      ...(hosted ? { ui_mode: "hosted", integration_identifier: "haircutte-mobile-membership-tphqrgud", success_url: `${SITE}/dashboard/plan`, cancel_url: `${SITE}/dashboard/plan` } : { ui_mode: "embedded_page", redirect_on_completion: "never" }),
+    }, { idempotencyKey: hosted ? `barber-plan-hosted-${s.attempt}-${every}` : `barber-plan-${s.attempt}-${every}` });
     const kept = await state(user.id, { p_attempt: s.attempt, p_session: made.id });
-    if (kept?.session !== made.id || !made.client_secret) return fail("Your checkout changed. Open it again.", 409);
-    return json({ clientSecret: made.client_secret, publishableKey: key, session: made.id });
+    if (kept?.session !== made.id || !(hosted ? made.url : made.client_secret)) return fail("Your checkout changed. Open it again.", 409);
+    return show(made);
   };
 
   return {
@@ -98,7 +109,7 @@ export function createBarberPlan(d: PlanDeps) {
       const user = await d.user(req); if (!user) return fail("Sign in first", 401);
       const billing = d.billing();
       if (!billing.configured || billing.livemode === null || !billing.publishableKey) return fail("Payments aren't set up yet.", 503);
-      const body = (await req.json().catch(() => ({}))) as { action?: unknown; every?: unknown; session?: unknown };
+      const body = (await req.json().catch(() => ({}))) as { action?: unknown; every?: unknown; session?: unknown; native?: unknown; setup?: unknown };
       const s = await state(user.id);
       if (!s) return fail("Start your application first.", 409);
       const client = d.stripe(), runs = RUNNING.includes(s.status);
@@ -108,7 +119,7 @@ export function createBarberPlan(d: PlanDeps) {
         if (s.page === "removed") return fail("Your barber page was taken down. Contact us to get it back.", 409);
         if (s.page === "draft" && !s.ready) return fail("Finish every step first. Then you can publish.", 409);
         if (!isEvery(body.every)) return fail("Pick monthly or yearly.");
-        return checkout(user, s, body.every, billing.publishableKey);
+        return checkout(user, s, body.every, billing.publishableKey, body.native === true);
       }
       // Checkout just closed as finished. Stripe also tells our server; whoever comes first saves it.
       if (body.action === "finish") {
@@ -138,9 +149,21 @@ export function createBarberPlan(d: PlanDeps) {
       }
       if (body.action === "card") {
         const meta = { kind: CARD, user_id: user.id };
+        if (body.native === true) {
+          const setup = await client.setupIntents.create({ customer: s.customer, usage: "off_session", allowed_payment_method_types: ["card"], metadata: { ...meta, subscription: s.subscription } });
+          if (!setup.client_secret) return fail("We couldn't open checkout. Try again shortly.", 503);
+          return json({ clientSecret: setup.client_secret, publishableKey: billing.publishableKey, setup: setup.id });
+        }
         const made = await client.checkout.sessions.create({ mode: "setup", currency: "usd", customer: s.customer, metadata: meta, client_reference_id: user.id, ui_mode: "embedded_page", redirect_on_completion: "never" });
         if (!made.client_secret) return fail("We couldn't open checkout. Try again shortly.", 503);
         return json({ clientSecret: made.client_secret, publishableKey: billing.publishableKey, session: made.id });
+      }
+      if (body.action === "finish_card") {
+        if (typeof body.setup !== "string" || !/^seti_\w+$/.test(body.setup)) return fail("Something went wrong. Try again.");
+        const setup = await client.setupIntents.retrieve(body.setup);
+        if (setup.livemode !== billing.livemode || idOf(setup.customer) !== s.customer || setup.metadata?.kind !== CARD
+          || setup.metadata.user_id !== user.id || setup.metadata.subscription !== s.subscription) return fail("We couldn't confirm this checkout. Contact support.", 409);
+        return json({ done: await updateCard(user.id, s.subscription, setup) });
       }
       return fail("Something went wrong. Try again.");
     },
