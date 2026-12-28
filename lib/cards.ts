@@ -40,7 +40,7 @@ export function createCards(d: CardDeps) {
     async act(req: Request): Promise<Response> {
       const user = await d.user(req); if (!user) return fail("Sign in first", 401);
       const billing = d.billing(); if (!billing.configured || !billing.publishableKey) return fail("Payments aren't set up yet.", 503);
-      const { action, card } = (await req.json().catch(() => ({}))) as { action?: unknown; card?: unknown }, client = d.stripe();
+      const { action, card, native } = (await req.json().catch(() => ({}))) as { action?: unknown; card?: unknown; native?: unknown }, client = d.stripe();
       const show = async (customer: string | null) => json({ cards: customer ? await list(customer) : [] });
       try {
         let customer = await customerOf(user.id);
@@ -49,6 +49,10 @@ export function createCards(d: CardDeps) {
           if (customer && (await list(customer)).length >= MOST) return fail("You have 8 cards saved. Remove one first.", 409);
           if (!customer) customer = await customerOf(user.id, (await client.customers.create({ email: user.email, metadata: { user_id: user.id } }, { idempotencyKey: `card-customer-${billing.livemode}-${user.id}` })).id);
           if (!customer) return fail("Something went wrong on our side. Try again in a moment.", 503);
+          if (native === true) {
+            const setup = await client.setupIntents.create({ customer, usage: "on_session", allowed_payment_method_types: ["card"], metadata: { kind: KIND, user_id: user.id } });
+            return setup.client_secret ? json({ clientSecret: setup.client_secret, publishableKey: billing.publishableKey }) : fail("We couldn't open checkout. Try again shortly.", 503);
+          }
           const s = await client.checkout.sessions.create({ mode: "setup", currency: "usd", customer, allowed_payment_method_types: ["card"], metadata: { kind: KIND, user_id: user.id }, client_reference_id: user.id, ui_mode: "embedded_page", redirect_on_completion: "never" });
           return s.client_secret ? json({ clientSecret: s.client_secret, publishableKey: billing.publishableKey }) : fail("We couldn't open checkout. Try again shortly.", 503);
         }

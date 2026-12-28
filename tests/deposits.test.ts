@@ -6,13 +6,13 @@ import { createDeposits, registerApplePay, type DepositDeps } from "../lib/depos
 
 const NOW = Date.parse("2026-12-26T12:00:00Z"), at = (min: number) => new Date(NOW + min * 6e4).toISOString();
 type Row = Record<string, unknown>;
-function setup(row: Row = {}, o: { ready?: boolean; paid?: string; failRefund?: string } = {}) {
+function setup(row: Row = {}, o: { ready?: boolean; paid?: string; failRefund?: string; intentStatus?: string } = {}) {
   const a: Row = { id: "a1", client_id: "client", barber_id: "barber", status: "held", deposit: "due", deposit_cents: 1000, title: "Haircut", hold_until: at(15), starts_at: at(3000), payment_intent: null, account: "acct_b", enabled: true, ...row };
   const calls: { name: string; args: unknown[] }[] = [], reports: unknown[] = [];
   const stripe = {
     checkout: { sessions: { create: async (...args: unknown[]) => { calls.push({ name: "session", args }); return { client_secret: "cs_secret" }; } } },
     refunds: { create: async (...args: unknown[]) => { calls.push({ name: "refund", args }); if (o.failRefund) throw Object.assign(new Error("x"), { code: o.failRefund }); return {}; } },
-    paymentIntents: { retrieve: async (id: string) => ({ id, metadata: { kind: "deposit", appointment_id: "a1" } }) },
+    paymentIntents: { create: async (...args: unknown[]) => { calls.push({ name: "intent", args }); return { id: "pi_1" }; }, retrieve: async (id: string) => ({ id, status: o.intentStatus ?? "requires_payment_method", client_secret: "intent_secret", metadata: { kind: "deposit", appointment_id: "a1" } }) },
   } as unknown as Stripe;
   const deps: DepositDeps = {
     stripe: () => stripe, secret: () => "s", livemode: () => true, publishableKey: () => "pk", now: () => NOW, terms: async () => ({ ready: o.ready ?? true, platformPaysFees: true }), report: (e) => reports.push(e),
@@ -62,4 +62,29 @@ test("the daily job sends refunds that are still owed", async () => {
 test("Apple Pay is registered once per account", async () => {
   let made = 0, has = false; const client = { paymentMethodDomains: { list: async () => ({ data: has ? [{}] : [] }), create: async () => { made++; has = true; } } } as unknown as Stripe, seen = new Set<string>();
   await registerApplePay(client, "acct_1", "x.com", seen); await registerApplePay(client, "acct_1", "x.com", seen); await registerApplePay(client, "acct_1", "x.com", new Set()); assert.equal(made, 1);
+});
+
+
+test("native checkout resumes one intent with the held price and the barber's account", async () => {
+  const s = setup();
+  const first = await s.d.checkout(s.a, "client", { native: true });
+  const again = await s.d.checkout(s.a, "client", { native: true });
+  assert.deepEqual(await first.json(), { clientSecret: "intent_secret", publishableKey: "pk", stripeAccount: "acct_b", intent: "pi_1" });
+  assert.equal(again.status, 200);
+  const [[params, options], [, retryOptions]] = s.named("intent").map((call) => call.args) as [Stripe.PaymentIntentCreateParams, { stripeAccount: string; idempotencyKey: string }][];
+  assert.equal(params.amount, 1000);
+  assert.equal(params.application_fee_amount, 59);
+  assert.equal(params.metadata?.appointment_id, "a1");
+  assert.equal(options.stripeAccount, "acct_b");
+  assert.equal(options.idempotencyKey, retryOptions.idempotencyKey);
+  assert.equal(s.named("server_deposit_paid").length, 0);
+  assert.equal((await s.d.checkout(s.a, "someone", { native: true })).status, 403);
+  assert.equal(s.named("intent").length, 2);
+});
+
+test("native checkout reports an already completed intent without prompting payment twice", async () => {
+  const s = setup({}, { intentStatus: "succeeded" });
+  const r = await s.d.checkout(s.a, "client", { native: true });
+  assert.deepEqual(await r.json(), { paid: true });
+  assert.equal(s.named("server_deposit_paid").length, 1);
 });

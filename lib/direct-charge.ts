@@ -38,11 +38,11 @@ export async function chargeSaved(client: Stripe, c: Charge, customer: string, c
   return client.paymentIntents.create({ amount: c.cents, currency: "usd", payment_method: copy.id, automatic_payment_methods: { enabled: true, allow_redirects: "never" }, confirm: true, use_stripe_sdk: true, description: c.name.slice(0, 200), metadata: c.meta, ...(c.passFee ? { application_fee_amount: cardFee(c.cents) } : {}) }, on("pay"));
 }
 /** What someone may send along to pay: nothing (open the form), a saved card, or a payment they just confirmed with their bank. */
-export interface PayWith { card?: string; attempt?: string; intent?: string }
+export interface PayWith { card?: string; attempt?: string; intent?: string; native?: true }
 export const payWith = (b: Record<string, unknown>): PayWith | null => {
   const card = b.card, attempt = b.attempt, intent = b.intent;
   if (intent !== undefined) return typeof intent === "string" && /^pi_\w+$/.test(intent) ? { intent } : null;
-  if (card === undefined) return {};
+  if (card === undefined) return b.native === true ? { native: true } : {};
   return typeof card === "string" && /^pm_\w+$/.test(card) && typeof attempt === "string" && /^[0-9a-f-]{36}$/i.test(attempt) ? { card, attempt } : null;
 };
 
@@ -66,6 +66,26 @@ export async function takePayment(d: Payer, c: Charge, w: PayWith, form: { expir
       if (p.status === "succeeded") { await paid(p.id); return json({ paid: true }); }
       if (p.status === "requires_action" && p.client_secret) return json({ confirm: { clientSecret: p.client_secret, publishableKey: key, stripeAccount: c.account, intent: p.id } });
       return fail("Your card was declined.", 402);
+    }
+    if (w.native) {
+      const client = d.stripe(), owner = c.meta.appointment_id ?? c.meta.gift_id;
+      // Returning to the same checkout resumes its intent. Stripe scopes idempotency to the connected account.
+      const stable = `native-${c.meta.kind}-${owner}-${c.cents}-${Number(c.passFee)}`;
+      const open = (idempotencyKey: string) => client.paymentIntents.create({
+        amount: c.cents, currency: "usd", description: c.name.slice(0, 200), metadata: c.meta,
+        automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+        ...(c.passFee ? { application_fee_amount: cardFee(c.cents) } : {}),
+      }, { stripeAccount: c.account, idempotencyKey });
+      const original = await open(stable);
+      let p = await client.paymentIntents.retrieve(original.id, {}, { stripeAccount: c.account });
+      if (p.status === "canceled") {
+        const replacement = await open(`${stable}-${p.id}`);
+        p = await client.paymentIntents.retrieve(replacement.id, {}, { stripeAccount: c.account });
+      }
+      if (p.status === "succeeded") { await paid(p.id); return json({ paid: true }); }
+      if (p.status === "processing") return json({ processing: true });
+      if (p.status === "canceled" || !p.client_secret) return fail("We couldn't open checkout. Try again shortly.", 503);
+      return json({ clientSecret: p.client_secret, publishableKey: key, stripeAccount: c.account, intent: p.id });
     }
     await d.wallets?.(c.account).catch((e) => d.report?.(e, { account: c.account }));
     const s = await openForm(d.stripe(), c, form.expires, form.key);
