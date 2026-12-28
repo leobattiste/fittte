@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, offerName, offerOf, orderPhotos, PAY_METHODS, PLACES, placeName, removePhoto, removeService, removeTimeOff, savePhoto, saveService, servicesIn, SPECIALTIES, specialtyName, STARTERS, type BarberLinks, type Category, type Hours, type PlaceType, type Service } from "@/lib/barbers";
+import { addPhoto, CATEGORIES, categoryName, DEFAULT_HOURS, HALF_HOURS, LANGUAGES, offerName, offerOf, orderPhotos, PAY_METHODS, PLACES, placeName, POPULAR_SERVICES, regularServicesIn, removePhoto, removeService, removeTimeOff, savePhoto, saveService, servicesIn, SPECIALTIES, specialtyName, STARTERS, type BarberLinks, type Category, type Hours, type PlaceType, type Service } from "@/lib/barbers";
 import { dollars } from "@/lib/format";
 import type { Place } from "@/lib/geo";
 import { addDays, clockText, count, dateIn, DAY_KEYS, dayName, fullDay, lengthText, parts, t, timeOf, type Day } from "@/lib/i18n";
@@ -135,7 +135,16 @@ function ServiceSheet({ s, e, onClose }: { s: Partial<Service>; e: Editor; onClo
     <Sheet open onClose={onClose} title={s.id ? t("Edit service") : t("Add a service")}>
       <div className="space-y-4 px-4">
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Category")}</span><select value={category} onChange={(x) => { if (servicesIn(category).includes(offerOf(name))) setName(""); setCategory(x.target.value as Category); }} className="field">{CATEGORIES.map(([k]) => <option key={k} value={k}>{categoryName(k)}</option>)}</select></label>
-        <div className="flex flex-wrap gap-2">{servicesIn(category).map((n) => <button key={n} type="button" aria-pressed={offerOf(name) === n} onClick={() => setName(t(n))} className={offerOf(name) === n ? "pick-on" : "pick"}>{t(n)}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{regularServicesIn(category).map((n) => <button key={n} type="button" aria-pressed={offerOf(name) === n} onClick={() => setName(t(n))} className={offerOf(name) === n ? "pick-on" : "pick"}>{t(n)}</button>)}</div>
+        <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Other popular services")}</span>
+          <select className="field" value={POPULAR_SERVICES.some(([n, k]) => k === category && n === offerOf(name)) ? offerOf(name) : ""} onChange={(e) => {
+            const preset = POPULAR_SERVICES.find(([n]) => n === e.target.value);
+            if (preset) { setName(t(preset[0])); setCategory(preset[1]); }
+          }}>
+            <option value="" disabled>{t("Choose")}</option>
+            {POPULAR_SERVICES.map(([n]) => <option key={n} value={n}>{t(n)}</option>)}
+          </select>
+        </label>
         <label className="block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Name, or type your own")}</span><input value={name} onChange={(x) => setName(x.target.value.slice(0, 60))} className="field" /></label>
         <div className="flex gap-2">
           <label className="min-w-0 flex-1"><span className="block px-4 pb-2 text-subhead text-muted">{t("Price")}</span><span className="field-box flex h-[50px] items-center gap-1 rounded-full glass-ctl px-4 text-body">$<input value={price} inputMode="decimal" onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="min-w-0 flex-1 bg-transparent outline-none" /></span></label>

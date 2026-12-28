@@ -9,20 +9,47 @@ import { errText, getSupabase } from "./supabase";
  * The database decides everything that matters: prices, open times, who can do what, and that nobody gets a taken slot.
  */
 
+/** Popular presets in the order shown by the service editor. */
+export const POPULAR_SERVICES = [
+  ["Beard shaping", "beard"],
+  ["Line up", "lineups"],
+  ["Head shave", "haircuts"],
+  ["Men's haircut", "haircuts"],
+  ["Eyebrow shaping", "treatments"],
+  ["Edge up", "lineups"],
+  ["Design", "lineups"],
+  ["Skin fade", "haircuts"],
+  ["Beard trim", "beard"],
+  ["Buzz cut", "haircuts"],
+  ["Beard shave", "beard"],
+  ["Head shave & beard trim", "packages"],
+  ["Full service", "packages"],
+  ["Hot towel shave", "beard"],
+  ["Straight razor shave", "beard"],
+  ["Beard maintenance", "beard"],
+  ["Beard grooming", "beard"],
+  ["Hair wash", "treatments"],
+  ["Shape up", "lineups"],
+  ["Shaved head", "haircuts"],
+  ["Facial", "treatments"],
+] as const;
+const popularIn = (category: string) => POPULAR_SERVICES.filter(([, k]) => k === category).map(([name]) => name);
+
 /** What a service can be, with the usual ones under each. A barber can also type a name of their own. */
 export const CATEGORIES = [
-  ["haircuts", "Haircuts", ["Adult haircut", "Kids haircut", "Senior haircut", "Hair transformation", "Head shave"]],
-  ["beard", "Beard & shaving", ["Beard trim and shaping", "Beard coloring", "Mustache trim", "Hot towel shave", "Razor shave"]],
-  ["lineups", "Line-ups & designs", ["Hairline line-up", "Beard line-up", "Hairline and beard line-up", "Hair designs", "Neckline clean-up"]],
+  ["haircuts", "Haircuts", ["Haircut", "Kid's haircut", "Adult haircut", "Kids haircut", "Senior haircut", "Hair transformation", ...popularIn("haircuts")]],
+  ["beard", "Beard & shaving", ["Beard", "Beard trim and shaping", "Beard coloring", "Mustache trim", "Razor shave", ...popularIn("beard")]],
+  ["lineups", "Line-ups & designs", ["Hairline line-up", "Beard line-up", "Hairline and beard line-up", "Hair designs", "Neckline clean-up", ...popularIn("lineups")]],
   ["color", "Coloring & enhancements", ["Hair coloring", "Bleaching", "Hair enhancements", "Gray coverage"]],
   ["braids", "Braids, twists & locs", ["Braiding", "Twists", "Loc installation", "Loc maintenance", "Loc styling"]],
-  ["treatments", "Hair & facial treatments", ["Hair wash and conditioning", "Scalp treatment", "Facial treatment", "Eyebrow grooming", "Hot towel treatment"]],
-  ["packages", "Packages", ["Haircut and beard", "Haircut and enhancements", "Haircut and design", "Full grooming package", "Family haircut package"]],
+  ["treatments", "Hair & facial treatments", ["Hair wash and conditioning", "Scalp treatment", "Facial treatment", "Eyebrow grooming", "Hot towel treatment", ...popularIn("treatments")]],
+  ["packages", "Packages", ["Haircut & beard", "Haircut and beard", "Haircut and enhancements", "Haircut and design", "Full grooming package", "Family haircut package", ...popularIn("packages")]],
   ["other", "Other", ["Consultation", "Hair replacement", "Special occasion grooming", "Custom service"]],
 ] as const;
 export type Category = (typeof CATEGORIES)[number][0];
 export const categoryName = (c: string) => t(CATEGORIES.find(([k]) => k === c)?.[1] ?? "Other");
 export const servicesIn = (c: string): readonly string[] => CATEGORIES.find(([k]) => k === c)?.[2] ?? [];
+export const regularServicesIn = (c: Category) => servicesIn(c).filter((name) => !POPULAR_SERVICES.some(([n]) => n === name));
 /** One of our own names in any language, as its English name; a barber's own name as they typed it. */
 const known = new Map(CATEGORIES.flatMap(([, , names]) => names.flatMap((n) => LANGS.map(([l]) => [translate(l, n).toLowerCase(), n] as const))));
 export const offerOf = (name: string): string => known.get(name.trim().toLowerCase()) ?? name;
@@ -33,9 +60,10 @@ export const byCategory = <T extends { category: Category }>(list: T[]): [Catego
 export const LANGUAGES = ["English", "Spanish", "French"] as const;
 /** What a new barber usually offers; one tap adds it, prices can be changed. */
 export const STARTERS: { name: string; category: Category; priceCents: number; minutes: number }[] = [
-  { name: "Adult haircut", category: "haircuts", priceCents: 3500, minutes: 45 }, { name: "Haircut and beard", category: "packages", priceCents: 4500, minutes: 60 },
-  { name: "Beard trim and shaping", category: "beard", priceCents: 1500, minutes: 20 }, { name: "Hairline line-up", category: "lineups", priceCents: 1500, minutes: 20 },
-  { name: "Kids haircut", category: "haircuts", priceCents: 2500, minutes: 30 }, { name: "Loc maintenance", category: "braids", priceCents: 9000, minutes: 90 },
+  { name: "Haircut", category: "haircuts", priceCents: 3500, minutes: 45 },
+  { name: "Beard", category: "beard", priceCents: 1500, minutes: 20 },
+  { name: "Haircut & beard", category: "packages", priceCents: 4500, minutes: 60 },
+  { name: "Kid's haircut", category: "haircuts", priceCents: 2500, minutes: 30 },
 ];
 /** What a barber is known for, up to six. */
 export const SPECIALTIES = [["fades", "Fades"], ["tapers", "Tapers"], ["lineups", "Lineups"], ["scissor", "Scissor cuts"], ["beard", "Beard shaping"], ["razor", "Razor shaves"], ["afro", "Afro shaping"], ["waves", "360 waves"], ["locs", "Locs"], ["designs", "Designs"], ["kids", "Kids' haircuts"], ["color", "Hair coloring"]] as const;
@@ -256,7 +284,6 @@ export interface Filters { q: string; category: Category | ""; /** One of the na
 export const NO_FILTERS: Filters = { q: "", category: "", offer: "", today: false, language: "", maxCents: null, sort: "recommended" };
 export const filterCount = (f: Filters) => Number(Boolean(f.category)) + Number(f.today) + Number(Boolean(f.language)) + Number(f.maxCents != null);
 /** What the Sort button says. */
-export const sortText = (s: Filters["sort"]) => s === "near" ? t("Sorting by distance") : s === "price" ? t("Sorting by price") : s === "rating" ? t("Sorting by rating") : t("Sorting by recommended");
 export function findBarbers(list: Barber[], f: Filters, now = new Date()): Barber[] {
   // "fade under $30 near me Saturday" narrows the list the same way the filters do.
   const u = readSearch(f.q, now), sort = f.sort !== "recommended" ? f.sort : u.near && list.some((b) => b.miles != null) ? "near" : u.sort || f.sort;

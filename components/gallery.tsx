@@ -39,12 +39,12 @@ export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt
   const preview = photos.slice(0, PHOTO_PREVIEW_LIMIT);
   const fan = photoFan(preview.length);
   return (
-    <div className={clsx("relative mx-4", className)} style={{ aspectRatio: 1 / fan.height }} role="group" aria-label={t("Photos")}>
+    <div className={clsx("relative mx-4", className)} style={{ aspectRatio: 1 / PHOTO_HEIGHT }} role="group" aria-label={t("Photos")}>
       {preview.map((url, i) => {
-        const tile = fan.photos[i];
+        const tile = fan[i];
         return (
           <Link key={url + i} href={href} tabIndex={-1} className="image-frame absolute block overflow-hidden rounded-[16px] bg-fill active:opacity-90"
-            style={{ left: `${tile.left * 100}%`, top: `${tile.top / fan.height * 100}%`, width: `${tile.width * 100}%`, height: `${PHOTO_HEIGHT / fan.height * 100}%`, transform: `rotate(${tile.rotation}deg)` }}>
+            style={{ left: `${tile.left * 100}%`, top: 0, width: `${tile.width * 100}%`, height: "100%" }}>
             <img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: preview.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" />
           </Link>
         );

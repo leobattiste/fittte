@@ -126,7 +126,10 @@ export function Segmented<T extends string>({ options, value, onChange, label = 
 export function Dropdown<T extends string>({ label, value, options, onPick, shown, disabled, className }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void; shown?: string; disabled?: boolean; className?: string }) {
   return (
     <label className={clsx("field-box glass-ctl relative inline-flex h-[46px] min-w-0 items-center justify-between gap-3 rounded-full pl-4 pr-3.5 text-body", className)}>
-      <span aria-hidden className="truncate">{shown ?? options.find(([v]) => v === value)?.[1]}</span>
+      <span aria-hidden className="relative grid min-w-0 grid-cols-1">
+        {options.map(([v, name]) => <span key={v} className="invisible col-start-1 row-start-1 truncate">{name}</span>)}
+        <span className="absolute inset-x-0 top-0 truncate">{shown ?? options.find(([v]) => v === value)?.[1]}</span>
+      </span>
       <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onPick(e.target.value as T)} className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0">
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
