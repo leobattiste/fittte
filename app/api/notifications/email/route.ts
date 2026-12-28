@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 }
 
 async function email(id: string) {
-  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM) return json({ skipped: "email not configured" });
+  if (!process.env.RESEND_API_KEY) return json({ skipped: "email not configured" });
   const { data, error } = await db().rpc("server_claim_notification_email", { p_secret: SECRET, p_id: id });
   if (error) return json({ error: "Couldn't load the notification" }, 500);
   if (!data) return json({ skipped: "already sent" });

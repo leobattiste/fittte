@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { SITE } from "@/lib/site";
 import { billingConfiguration, db, json, SECRET, serverKeyMode, stripe } from "@/lib/server";
 
 /*
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
   if (!production && livemode) return json({ error: "Previews use sandbox keys only." }, 403);
   let host: string, url: string;
   if (production) {
-    const site = process.env.NEXT_PUBLIC_SITE_URL;
+    const site = SITE;
     if (!site?.startsWith("https://")) return json({ error: "Set NEXT_PUBLIC_SITE_URL to the live https address." }, 409);
     host = new URL(site).host; url = `https://${host}/api/stripe/webhook`;
   } else {
@@ -66,7 +67,13 @@ export async function GET(req: Request) {
     }
     else {
       // Keep existing destinations subscribed to the current event list.
-      try { await client.v2.core.eventDestinations.update(id, { enabled_events: d.events } as Stripe.V2.Core.EventDestinationUpdateParams); }
+      try {
+        const updated = await client.v2.core.eventDestinations.update(id, {
+          enabled_events: d.events,
+          ...(production ? { webhook_endpoint: { url }, include: ["webhook_endpoint.url"] } : {}),
+        });
+        if (production && updated.webhook_endpoint?.url !== url) return json({ error: `Stripe didn't confirm the delivery URL for ${d.name}.` }, 502);
+      }
       catch (e) { return json({ error: `Couldn't update ${d.name}: ${(e as Error).message.slice(0, 160)}` }, 502); }
     }
     let ping = "sent";
