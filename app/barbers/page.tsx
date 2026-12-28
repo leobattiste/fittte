@@ -6,7 +6,7 @@ import { BarberRow } from "@/components/barber-bits";
 import { MapIcon, Search, Sliders, X } from "@/components/icons";
 import { mayLocate, useMyLocation } from "@/components/location";
 import { Button, Dropdown, Empty, Group, LoadError, Row, Sheet, Skeleton, Switch } from "@/components/ui";
-import { browseBarbers, CATEGORIES, categoryName, filterCount, findBarbers, LANGUAGES, NO_FILTERS, servicesIn, sortText, type Barber, type Category, type Filters } from "@/lib/barbers";
+import { browseBarbers, CATEGORIES, categoryName, filterCount, findBarbers, LANGUAGES, NO_FILTERS, servicesIn, type Barber, type Category, type Filters } from "@/lib/barbers";
 import { readSearch, understoodText } from "@/lib/assist";
 import { count, t } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
@@ -69,7 +69,7 @@ function Barbers() {
           <button type="button" onClick={() => setSheet(true)} aria-label={n ? t("Filters, {n} on", { n }) : t("Filters")} className={`pressable grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full ${n ? "bg-ink text-paper" : "glass-ctl"}`}><Sliders className="h-6 w-6" /></button>
         </div>
         <div className="flex items-center justify-between gap-3 pb-4 pt-4">
-          <Dropdown label={t("Sort by")} value={f.sort} disabled={busy} shown={busy ? t("Finding you…") : sortText(f.sort)} options={sorts} onPick={(sort) => { if (sort === "near" && !near) nearMe(); else set({ sort }); }} />
+          <Dropdown label={t("Sort by")} value={f.sort} disabled={busy} shown={busy ? t("Finding you…") : undefined} options={sorts} onPick={(sort) => { if (sort === "near" && !near) nearMe(); else set({ sort }); }} />
           <button type="button" onClick={openMap} className="glass-ctl pressable inline-flex h-[46px] shrink-0 items-center gap-2 rounded-full px-4 text-body"><MapIcon className="h-5 w-5" />{t("Map")}</button>
         </div>
         {said.length > 0 && <p className="-mt-1 px-4 pb-3 text-subhead text-muted">{said.join(" · ")}</p>}

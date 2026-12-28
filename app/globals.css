@@ -16,7 +16,7 @@
   color-scheme: light only;
   --paper: 244 244 244; --card: 255 255 255; --fill: 235 235 235;
   --ink: 25 25 25; --muted: 101 101 101; --faint: rgba(25,25,25,.34);
-  --line: 212 212 212; --edge: rgb(var(--line)); --chip: rgba(120,120,128,.16); --raised: rgb(255,255,255); --focus: rgba(25,25,25,.5);
+  --line: 200 200 200; --edge: rgb(var(--line)); --chip: rgba(120,120,128,.16); --raised: rgb(255,255,255); --focus: rgba(25,25,25,.5);
   --blue: 31 111 208; --link: 28 98 185; --money: 26 122 66; --alert: 229 72 77; --danger: 180 35 24; --warn: 168 72 10;
   --glass: rgba(255,255,255,.66); --rim: rgba(255,255,255,.9); --glass-edge: rgba(0,0,0,.12); --glass-shadow: 0 6px 24px rgba(0,0,0,.09); --shine: rgba(255,255,255,1);
   --dim: rgba(0,0,0,.36);
@@ -25,7 +25,7 @@
   color-scheme: dark only;
   --paper: 25 25 25; --card: 32 32 32; --fill: 42 42 42;
   --ink: 239 239 239; --muted: 162 162 162; --faint: rgba(239,239,239,.36);
-  --line: 64 64 64; --edge: rgb(var(--line)); --chip: rgba(255,255,255,.08); --raised: rgba(255,255,255,.16); --focus: rgba(255,255,255,.42);
+  --line: 77 77 77; --edge: rgb(var(--line)); --chip: rgba(255,255,255,.08); --raised: rgba(255,255,255,.16); --focus: rgba(255,255,255,.42);
   --blue: 37 125 224; --link: 121 169 235; --money: 76 195 138; --alert: 240 96 100; --danger: 255 105 97; --warn: 247 144 9;
   --glass: rgba(58,58,58,.6); --rim: rgba(255,255,255,.2); --glass-edge: rgba(0,0,0,.35); --glass-shadow: 0 8px 28px rgba(0,0,0,.28); --shine: rgba(255,255,255,.5);
   --dim: rgba(0,0,0,.55);

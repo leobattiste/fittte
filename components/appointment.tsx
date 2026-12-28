@@ -26,7 +26,7 @@ export function saveCalendarFile(a: Appointment) {
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/** One appointment as a card. `short` leaves out the actions (used inside the day's schedule). */
+/** One appointment as a card, for either side of the chair. */
 export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange: () => void; on?: boolean }) {
   const { showToast } = useApp(), wallet = useWallet();
   const [busy, setBusy] = useState(false);
@@ -41,12 +41,25 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   const pay = () => { if (a.demo) setDemo(true); else setPaying(true); };
   const name = a.peer.name, canFinish = barber && started && ["confirmed", "completed", "no_show"].includes(a.status) && Date.parse(a.endsAt) > now - 3 * 864e5;
 
+  const messageHref = `/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`;
+  const canMessage = !barber && upcoming && a.status === "requested" && !!a.peer.id;
+  const canReschedule = barber && !started && a.status === "confirmed";
+  const canRate = !barber && a.status === "completed" && !a.reviewed && !!a.barberId;
+  const canRebook = !barber && !!a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status);
+  const canGetDirections = a.shop && (barber ? a.exact && a.place === "mobile" : a.place !== "mobile" && (a.exact || (upcoming && a.status === "confirmed")));
+
   const more: PopItem[] = [
-    ...(a.peer.id ? [{ label: t("Message"), icon: Chat, href: `/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}` }] : []),
-    ...(!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started ? [movable ? { label: t("Move to another time"), icon: Clock, href: bookHref(a.peer, `?move=${a.id}`) } : { label: t("Move to another time"), icon: Clock, sub: t("It's within {n} hours. Message your barber.", { n: a.moveHours }), disabled: true }] : []),
+    ...(barber && a.status === "requested" ? [
+      { label: t("Accept"), icon: CheckCircle, disabled: busy, onClick: () => void act("accept", t("Accepted")) },
+      { label: t("Decline"), icon: XCircle, danger: true, disabled: busy, onClick: () => void act("decline", t("Declined")) },
+    ] : []),
+    ...(!barber && a.status === "held" && upcoming ? [{ label: t("Pay {amount} deposit", { amount: dollars(a.depositCents) }), icon: Wallet, disabled: busy, onClick: pay }] : []),
+    ...(barber && started && a.status === "confirmed" ? [{ label: t("Mark complete"), icon: CheckCircle, disabled: busy, onClick: () => void act("complete", t("Marked complete")) }] : []),
+    ...(a.peer.id && !canMessage ? [{ label: t("Message"), icon: Chat, href: messageHref }] : []),
+    ...(!barber && ["requested", "confirmed"].includes(a.status) && upcoming && !started ? [movable ? { label: t("Reschedule"), icon: Clock, href: bookHref(a.peer, `?move=${a.id}`) } : { label: t("Reschedule"), icon: Clock, sub: t("It's within {n} hours. Message your barber.", { n: a.moveHours }), disabled: true }] : []),
     ...(upcoming && ["confirmed", "held"].includes(a.status) ? [{ label: t("Add to calendar"), icon: CalendarPlus, onClick: () => saveCalendarFile(a) }] : []),
     ...(wallet && !barber && upcoming && a.status === "confirmed" ? [{ label: t("Add to Apple Wallet"), icon: Wallet, onClick: () => void openPass(a.id).catch((e) => showToast((e as Error).message)) }] : []),
-    ...(a.exact && a.shop && (barber ? a.place === "mobile" : a.place !== "mobile") ? [{ label: t("Directions"), icon: MapPin, href: mapsLink(a.shop) }] : []),
+    ...(canGetDirections ? [{ label: t("Directions"), icon: MapPin, href: mapsLink(a.shop) }] : []),
     ...(barber && a.phone ? [{ label: t("Call"), icon: Phone, sub: a.phone, onClick: () => { location.href = `tel:${a.phone!.replace(/[^\d+]/g, "")}`; } }] : []),
     { label: t("Receipt"), icon: ReceiptIcon_, onClick: () => setSheet("receipt") },
     ...(canFinish && (a.status === "confirmed" || (a.status === "completed" && !a.reviewed)) ? [waited ? { label: t("They didn't show up"), icon: UserMinus, onClick: () => setSheet("noshow") } : { label: t("They didn't show up"), icon: UserMinus, sub: t("Your rule is to wait {n} minutes.", { n: a.lateMin }), disabled: true }] : []),
@@ -56,11 +69,12 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
   ];
 
   return (
-    <article id={`a-${a.id}`} className={clsx("card scroll-mt-24 p-4", on && "card-on")}>
+    <article id={`a-${a.id}`} className={clsx("card relative scroll-mt-24 p-4", on && "card-on")}>
+      <PopMenu label={t("More")} items={more} className="pressable absolute right-4 top-1.5 z-10 flex h-11 w-11 items-center justify-end"><Dots className="h-5 w-5" /></PopMenu>
       <div className="flex items-start gap-3">
         <Avatar person={{ ...a.peer, id: a.peer.id || a.id }} size={48} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-headline">{a.peer.username || (a.peer.id && !barber) ? <Link href={profileHref(a.peer)}>{name}</Link> : name}{a.walkIn && <span className="font-normal text-muted"> · {t("Walk-in")}</span>}</h3>
+          <h3 className="truncate pr-11 text-headline">{a.peer.username || (a.peer.id && !barber) ? <Link href={profileHref(a.peer)}>{name}</Link> : name}{a.walkIn && <span className="font-normal text-muted"> · {t("Walk-in")}</span>}</h3>
           <p className="text-body">{whenText(a.startsAt, a.timezone)}</p>
           <p className="text-subhead text-muted [overflow-wrap:anywhere]">{serviceNames(a)} · {lengthText(minutesOf(a))}</p>
         </div>
@@ -75,17 +89,12 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
       {a.photoUrl && <a href={a.photoUrl} target="_blank" rel="noopener noreferrer"><img src={a.photoUrl} alt={t("Example photo from the client")} loading="lazy" className="mt-2 h-[110px] rounded-[18px] object-cover" /></a>}
       {a.cancelReason && <p className="mt-1 text-subhead text-muted">{t(a.cancelReason)}</p>}
 
-      <div className="mt-4 flex gap-2">
-        {barber && a.status === "requested" && <><Button small className="flex-1" disabled={busy} onClick={() => void act("accept", t("Accepted"))}>{t("Accept")}</Button><Button small variant="tinted" className="flex-1" disabled={busy} onClick={() => void act("decline", t("Declined"))}>{t("Decline")}</Button></>}
-        {!barber && a.status === "held" && upcoming && <Button small className="flex-1" disabled={busy} onClick={pay}>{t("Pay {amount} deposit", { amount: dollars(a.depositCents) })}</Button>}
-        {!barber && a.status === "completed" && !a.reviewed && a.barberId && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Rate")}</Button>}
-        {!barber && a.barberId && ["completed", "cancelled", "declined", "no_show"].includes(a.status) && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
-        {barber && started && a.status === "confirmed" && <Button small className="flex-1" disabled={busy} onClick={() => void act("complete", t("Marked complete"))}>{t("Mark complete")}</Button>}
-        {!barber && upcoming && a.status === "confirmed" && a.place !== "mobile" && <a href={mapsLink(a.shop)} target="_blank" rel="noopener noreferrer" className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Directions")}</a>}
-        {!barber && upcoming && a.status === "requested" && a.peer.id && <Link href={`/messages/new?to=${a.peer.id}&name=${encodeURIComponent(name)}`} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
-        {barber && !started && a.status === "confirmed" && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Move")}</Button>}
-<PopMenu label={t("More")} items={more} className="pressable ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl"><Dots className="h-6 w-6" /></PopMenu>
-      </div>
+      {(canMessage || canReschedule || canRate || canRebook) && <div className="mt-4 flex gap-2">
+        {canMessage && <Link href={messageHref} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Message")}</Link>}
+        {canReschedule && <Button small variant="tinted" className="flex-1" onClick={() => setSheet("move")}>{t("Reschedule")}</Button>}
+        {canRate && <Button small className="flex-1" onClick={() => setSheet("review")}>{t("Rate")}</Button>}
+        {canRebook && <Link href={bookHref(a.peer, `?s=${a.services.map((s) => s.id).join(",")}`)} className={clsx(linkButton.tinted, "!min-h-[44px] flex-1")}>{t("Book again")}</Link>}
+      </div>}
 
       <Sheet open={sheet === "cancel"} onClose={() => setSheet(null)} title={t("Cancel appointment")} detent="auto">
         <div className="px-4"><p className="px-4 text-body">{a.deposit !== "paid" ? t("The time opens up for someone else.")
