@@ -1910,4 +1910,6 @@ export const es: Record<string, string> = {
   "Sharing files is available in the iPhone app.": "Puedes compartir archivos en la app para iPhone.",
   "Payout tools open in the iPhone app, or on fittte.com.": "Las herramientas de transferencias se abren en la app para iPhone o en fittte.com.",
   "Check verification and account updates": "Consultar la verificación y las actualizaciones de la cuenta",
+  "Payments open in the iPhone app, or on {site}.": "Los pagos se abren en la app para iPhone o en {site}.",
+  "Payout tools open in the iPhone app, or on {site}.": "Las herramientas de transferencias se abren en la app para iPhone o en {site}.",
 };
