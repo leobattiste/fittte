@@ -41,7 +41,7 @@ Values are in `app/globals.css`, names in `tailwind.config.ts`. Never write a he
 | `fill` | #2A2A2A | Photo placeholders |
 | `chip` | white 8% | Quiet tags, the page you're on in the menu bar. Controls use `.glass-ctl` |
 | `ink` / `muted` / `faint` | #EFEFEF / #A2A2A2 / 36% | Words and the main button; second lines and hints; chevrons |
-| `line` | #333333 | Separators between rows |
+| `line` | #404040 (dark), #D4D4D4 (light) | Separators between rows |
 | `blue`, `money`, `alert`, `danger`, `warn` | | Only for the meanings above |
 
 `text-paper` is the word color on `bg-ink`.
