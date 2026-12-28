@@ -100,7 +100,7 @@ test("a refund sends back only what's left, and is retried daily", async () => {
 });
 test("the email carries the code and link, and nothing typed by the buyer runs as code", () => {
   const m = giftEmail({ code: "ABCDEFGHJKLM", barber_name: "Kay", buyer_name: "Gina", to_name: "Hank", message: "<img src=x>", amount_cents: 5000, lang: "en" });
-  assert.match(m.text, /ABCD-EFGH-JKLM/); assert.match(m.text, /gift-card#ABCDEFGHJKLM/); assert.ok(!m.html.includes("<img")); assert.match(m.subject, /Gina sent you a \$50 gift card for Kay/);
+  assert.match(m.text, /ABCD-EFGH-JKLM/); assert.match(m.text, /gift-card#ABCDEFGHJKLM/); assert.ok(!m.html.includes("<img src=x>")); assert.match(m.html, /&lt;img src=x&gt;/); assert.equal((m.html.match(/<img /g) ?? []).length, 1); assert.match(m.subject, /Gina sent you a \$50 gift card for Kay/);
 });
 
 /* ───────── A barber's own address ───────── */

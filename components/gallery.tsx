@@ -17,7 +17,7 @@ export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start =
   useLayoutEffect(() => { if (start && strip.current) strip.current.scrollLeft = start * step(); }, [start]);
   const go = (i: number) => strip.current?.scrollTo({ left: i * step(), behavior: "smooth" });
   const arrow = "glass pressable absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full lg:grid";
-  const shape = clsx("block overflow-hidden rounded-card bg-fill", photoClass);
+  const shape = clsx("image-frame block overflow-hidden rounded-card bg-fill", photoClass);
   return (
     <div className="relative">
       <div ref={strip} className="gallery" role="group" aria-label={t("Photos")} onScroll={(e) => { const w = step(), el = e.currentTarget; if (w) setAt(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 ? photos.length - 1 : Math.round(el.scrollLeft / w)); }}>
@@ -37,7 +37,7 @@ export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start =
 export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt: string; href: string; className?: string }) {
   return (
     <div className={clsx("thumbs", className)} role="group" aria-label={t("Photos")}>
-      {photos.map((url, i) => <Link key={url + i} href={href} tabIndex={-1} className="block h-[156px] w-[104px] overflow-hidden rounded-[18px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></Link>)}
+      {photos.map((url, i) => <Link key={url + i} href={href} tabIndex={-1} className="image-frame block h-[156px] w-[104px] overflow-hidden rounded-[18px] bg-fill"><img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: photos.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" /></Link>)}
     </div>
   );
 }

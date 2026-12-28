@@ -66,7 +66,7 @@ export function notificationHtml(name: string | null, text: string, link: string
   const t = (s: string, v?: Record<string, string>) => translate(l, s, v);
   return `<!doctype html><html lang="${l}"><body style="margin:0;background:#fff;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#161616">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
-<p style="font-size:20px;font-weight:600;margin:0 0 24px">${NAME}</p>
+<p style="margin:0 0 24px"><img src="${SITE}/wordmark-black.png" alt="${NAME}" width="180" style="display:block;max-width:100%;height:auto;border:0" /></p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 8px">${esc(name ? t("Hi {name},", { name }) : t("Hi,"))}</p>
 <p style="font-size:16px;line-height:1.5;margin:0 0 24px;white-space:pre-line">${esc(text)}</p>
 <a href="${esc(link)}" style="display:inline-block;background:#161616;color:#fff;text-decoration:none;border-radius:999px;padding:12px 22px;font-size:16px">${esc(button ?? t("Open Haircutte"))}</a>

@@ -36,9 +36,9 @@ export default function Messages() {
       ) : list.length ? (
         <>
         {show === "requests" && <p className="px-8 pt-4 text-subhead text-muted">{say("People you haven't talked with yet. You don't have to answer.")}</p>}
-        <ul className="group-list mx-4 mt-4">
+        <ul className="mx-4 mt-4 space-y-3">
           {list.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="panel overflow-hidden">
               <SwipeRow start={{ label: t.unread ? say("Read") : say("Unread"), icon: t.unread ? EnvelopeOpen : Envelope, onAct: () => void setThreadUnread(t.id, !t.unread) }} end={{ label: say("Delete"), icon: Trash, danger: true, onAct: () => setAsk([t.id]) }}>
               <Link href={`/messages/${t.id}`} className="flex items-center gap-3 p-4 transition-colors active:bg-ink/5">
                 <Avatar person={t.peer} size={52} />

@@ -1,4 +1,5 @@
 "use client";
+import { ICON_CHOICES, setIconChoice, useIconChoice } from "@/lib/icon-choice";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor, TimeOffEditor } from "@/components/barber-editors";
@@ -63,10 +64,17 @@ function Connected() {
 }
 
 /* ───────── Preferences, notifications, privacy ───────── */
+function AppIconChoices() {
+  const chosen = useIconChoice();
+  return <Group header={t("App icon")} footer={t("Used in this browser and for new Home Screen installs.")}>
+    {ICON_CHOICES.map(([color, label]) => <Row key={color} label={<span className="flex items-center gap-4"><img src={`/icon-${color}.svg`} alt="" className="h-11 w-11 shrink-0 rounded-[11px]" /><span>{t(label)}</span></span>} selected={chosen === color} right={chosen === color ? <Check className="h-5 w-5" /> : undefined} onClick={() => setIconChoice(color)} />)}
+  </Group>;
+}
 function Preferences() {
   const { lang, changeLang } = useApp(), theme = useThemeChoice(), unit = useUnit();
   return <>
     <div className="px-4 pt-1"><p className="px-4 pb-2 text-subhead text-muted">{t("Appearance")}</p><Segmented<ThemeChoice> label={t("Appearance")} value={theme} onChange={setTheme} options={[{ value: "system", label: t("System") }, { value: "light", label: t("Light") }, { value: "dark", label: t("Dark") }]} /></div>
+    <AppIconChoices />
     <Group header={t("Language")} footer={t("Emails and alerts use this language too.")}>{LANGS.map(([k, l]) => <Row key={k} label={<span lang={k}>{l}</span>} selected={k === lang} right={k === lang ? <Check className="h-5 w-5" aria-hidden /> : undefined} onClick={() => changeLang(k)} />)}</Group>
     <div className="px-4 pt-7"><p className="px-4 pb-2 text-subhead text-muted">{t("Distance")}</p><Segmented label={t("Distance")} value={unit} onChange={chooseUnit} options={[{ value: "mi", label: t("Miles") }, { value: "km", label: t("Kilometers") }]} /></div>
   </>;

@@ -2,8 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The logo only (SIL Open Font License). */
-@font-face { font-family: "Rochester"; src: url("/fonts/rochester.woff2") format("woff2"); font-display: block; }
+/* Logo outlines are shared with the iPhone app; other text uses the system font. */
 
 /* The same values as the iPhone app (expo/lib/theme.ts there). Page, card and fill, each a little lighter. Light
    to begin with, dark by choice. */
@@ -54,16 +53,18 @@ body {
 }
 
 @layer components {
+  .image-frame, img { border: .5px solid rgb(var(--line)); }
+  .image-frame > img, .photo-wall > * > img { border: 0; }
   /* A card of content: a step lighter than the page, with a hairline edge. */
-  .card { background: rgb(var(--card)); border-radius: var(--r-card); box-shadow: inset 0 0 0 .5px var(--edge); }
+  .card { background: rgb(var(--card)); border-radius: var(--r-card); box-shadow: inset 0 0 0 .5px rgb(var(--line)); }
   .card-on { box-shadow: inset 0 0 0 1.5px rgb(var(--blue)); }
   /* Rows about one thing on one card with no edge. The line between two starts where the words start. */
-  .group-list { background: rgb(var(--card)); border-radius: var(--r-card); overflow: hidden; }
+  .group-list { border: .5px solid rgb(var(--line)); background: rgb(var(--card)); border-radius: var(--r-card); overflow: hidden; }
   .group-list > * + * { position: relative; }
   .group-list > * + *::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: .5px; background: rgb(var(--line)); pointer-events: none; z-index: 1; }
   .group-list > * + *:has(.row-icon)::before { left: 56px; }
   /* The same card for one block that isn't a list. */
-  .panel { background: rgb(var(--card)); border-radius: var(--r-card); }
+  .panel { border: .5px solid rgb(var(--line)); background: rgb(var(--card)); border-radius: var(--r-card); }
   .hairlines > * + * { position: relative; }
   .hairlines > * + *::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: .5px; background: rgb(var(--line)); pointer-events: none; }
   .hairlines.px-4 > * + *::before { left: 0; right: 0; }
@@ -80,7 +81,7 @@ body {
     box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1px 1px -.5px var(--shine), inset 0 -1px 1px -.5px var(--rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
   }
   /* A menu that opens beside its button. */
-  .pop-menu { background: rgb(var(--card)); border-radius: 22px; box-shadow: 0 0 0 .5px var(--edge), 0 12px 40px rgba(0,0,0,.18); }
+  .pop-menu { background: rgb(var(--card)); border-radius: 22px; box-shadow: 0 0 0 .5px rgb(var(--line)), 0 12px 40px rgba(0,0,0,.18); }
   /* Over photos: see-through, on a dim so white symbols stay readable. */
   .glass-clear { background: rgba(0,0,0,.55); color: #fff; }
 
@@ -94,7 +95,7 @@ body {
   .pick { @apply glass-ctl inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-body text-ink; }
   .pick-on { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-ink px-4 text-body text-paper; }
   /* A quiet label, not pressable. */
-  .tag { @apply inline-flex min-h-[32px] items-center rounded-full bg-chip px-3 text-subhead text-ink; }
+  .tag { border: .5px solid rgb(var(--line)); @apply inline-flex min-h-[32px] items-center rounded-full bg-chip px-3 text-subhead text-ink; }
   .note-warn { border-radius: var(--r-card); background: rgb(var(--warn) / .12); padding: 16px; }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -142,7 +143,7 @@ body {
   .sheet-panel {
     inset: 50% auto auto 50% !important; transform: translate(-50%, -50%) !important;
     width: 500px; max-width: calc(100vw - 48px); max-height: min(760px, calc(100dvh - 48px)) !important;
-    border-radius: 36px; box-shadow: inset 0 0 0 .5px var(--edge), 0 24px 80px rgba(0,0,0,.35);
+    border-radius: 36px; box-shadow: inset 0 0 0 .5px rgb(var(--line)), 0 24px 80px rgba(0,0,0,.35);
     animation: fade-in .25s cubic-bezier(.32,.72,0,1);
   }
 }
@@ -177,7 +178,7 @@ body {
 .text-tab[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
 /* A choice between two or three, side by side: a track with the chosen part raised. */
-.segments { display: flex; padding: 3px; border-radius: 999px; background: var(--chip); }
+.segments { border: .5px solid rgb(var(--line)); display: flex; padding: 3px; border-radius: 999px; background: var(--chip); }
 .segment { flex: 1 1 0; min-height: 40px; border-radius: 999px; font-size: 15px; line-height: 20px; color: rgb(var(--ink)); transition: background .2s; }
 .segment[aria-checked="true"] { background: var(--raised); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
 
@@ -208,7 +209,7 @@ body {
 @keyframes toast-in { 0% { transform: translateY(16px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes shimmer { 0% { opacity: .55; } 50% { opacity: 1; } 100% { opacity: .55; } }
 .animate-toast { animation: toast-in .3s cubic-bezier(.32,.72,0,1); }
-.skeleton { background: rgb(var(--card)); animation: shimmer 1.4s ease-in-out infinite; }
+.skeleton { border: .5px solid rgb(var(--line)); background: rgb(var(--card)); animation: shimmer 1.4s ease-in-out infinite; }
 .img-fade { opacity: 0; transition: opacity .3s ease-out; }
 .img-fade[data-loaded="true"] { opacity: 1; }
 
@@ -219,6 +220,6 @@ body {
 
 /* Every photo in its own shape: one under the other on phones, three across on a desktop. */
 .photo-wall { columns: 1; column-gap: 10px; padding: 0 16px; }
-.photo-wall > * { display: block; width: 100%; margin-bottom: 10px; break-inside: avoid; border-radius: 22px; overflow: hidden; background: rgb(var(--fill)); }
+.photo-wall > * { border: .5px solid rgb(var(--line)); display: block; width: 100%; margin-bottom: 10px; break-inside: avoid; border-radius: 22px; overflow: hidden; background: rgb(var(--fill)); }
 .photo-wall img { display: block; width: 100%; height: auto; min-height: 120px; }
 @media (min-width: 1024px) { .photo-wall { columns: 3; } }

@@ -3,6 +3,7 @@ import "./globals.css";
 import { AppProvider, Words } from "@/lib/store";
 import { NAME, SITE } from "@/lib/site";
 import { Shell } from "@/components/shell";
+import { IconChoiceBridge } from "@/lib/icon-choice";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
@@ -26,8 +27,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><link rel="preload" href="/fonts/rochester.woff2" as="font" type="font/woff2" crossOrigin="" /><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
+        <IconChoiceBridge />
         <AppProvider>
           <Words><Shell>{children}</Shell></Words>
         </AppProvider>
