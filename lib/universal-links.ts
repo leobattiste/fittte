@@ -1,3 +1,5 @@
+import { APP_LINK_HOSTS } from "./site-domain";
+
 /** The public routes that have an iPhone screen. Keep this file in step with expo/lib/universal-links.ts. */
 const settings = [
   "account", "email", "phone", "connected", "preferences", "notifications", "privacy", "blocked", "data",
@@ -42,7 +44,7 @@ const query = (p: string, values: Record<string, string | null | undefined>) => 
 };
 
 export function appPath(url: URL): string | null {
-  if (!["https:", "http:"].includes(url.protocol) || !["www.fittte.com", "fittte.com"].includes(url.hostname)) return null;
+  if (!["https:", "http:"].includes(url.protocol) || !APP_LINK_HOSTS.some((host) => host === url.hostname)) return null;
   const p = decodeURIComponent(url.pathname).replace(/\/$/, "");
   const q = url.searchParams, getId = (key: string) => UUID.test(q.get(key) ?? "") ? q.get(key) : null;
   if (Object.hasOwn(native, p)) return native[p as keyof typeof native];
