@@ -53,7 +53,7 @@ export default function PlanPage() {
       </> : <>
         {p.status !== "none" && <p className="note-warn mx-4 mb-4 text-subhead" role="status">{t("Your plan has ended and your page is hidden. Your photos, reviews and appointments are still here.")}</p>}
         <PlanPicker every={pick} onPick={setPick} footer={planTerms(pick, !p.trialUsed)} />
-        <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={() => void start()}>{busy ? t("One moment…") : p.trialUsed ? t("Start plan") : t("Start 7 days free")}</Button></div>
+        <div className="px-4 pt-6"><Button className="w-full" disabled={busy} onClick={() => void start()}>{busy ? t("One moment…") : p.trialUsed ? t("Start plan") : t("Start 14 days free")}</Button></div>
       </>}
       {!apple && receipts && receipts.length > 0 && <Group header={t("Receipts")}>{receipts.map((r) => <Row key={r.id} label={shortDate(r.at)} detail={<span className="tabular-nums">{dollars(r.cents)}</span>} href={r.url ?? undefined} />)}</Group>}
       <Sheet open={ask !== null} onClose={() => setAsk(null)} title={ask === "cancel" ? t("Cancel plan?") : other === "year" ? t("Switch to yearly?") : t("Switch to monthly?")} detent="auto">

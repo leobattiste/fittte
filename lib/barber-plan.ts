@@ -25,7 +25,7 @@ const PRODUCT = "frechcut_barber_plan";
 const priceOf = (every: Every) => ({ currency: "usd", unit_amount: PLANS[every].cents, recurring: { interval: every }, product: PRODUCT });
 
 /**
- * The web membership has a seven-day trial for eligible barbers. Stripe keeps the subscription; our
+ * The web membership has a 14-day trial for eligible barbers. Stripe keeps the subscription; our
  * database keeps a copy that decides whether the page is public. The copy is made from Stripe, never from what the browser says:
  * right after checkout, when Stripe calls us, when the barber changes something, and every day for renewals.
  */
