@@ -21,10 +21,10 @@ function setup(state: S | null, o: { sub?: S; session?: S; setupIntent?: S; chec
 }
 const ev = (type: string, object: S, more: S = {}) => ({ type, livemode: true, data: { object }, ...more }) as unknown as Stripe.Event;
 
-test("$14.99 a month or $140.99 a year, seven days free once", async () => {
-  assert.deepEqual([PLANS.month.cents, PLANS.year.cents, TRIAL_DAYS], [1499, 14099, 7]);
+test("$14.99 a month or $140.99 a year, 14 days free once", async () => {
+  assert.deepEqual([PLANS.month.cents, PLANS.year.cents, TRIAL_DAYS], [1499, 14099, 14]);
   const m = setup(fresh()); assert.equal((await m.act({ action: "start", every: "month" })).body.clientSecret, "sec_1");
-  const p = m.made[0]; assert.equal(p.mode, "subscription"); assert.equal(p.line_items![0].price_data!.unit_amount, 1499); assert.equal(p.subscription_data!.trial_period_days, 7); assert.equal(p.payment_method_collection, "always"); assert.equal(p.ui_mode, "embedded_page");
+  const p = m.made[0]; assert.equal(p.mode, "subscription"); assert.equal(p.line_items![0].price_data!.unit_amount, 1499); assert.equal(p.subscription_data!.trial_period_days, 14); assert.equal(p.payment_method_collection, "always"); assert.equal(p.ui_mode, "embedded_page");
   const y = setup(fresh({ trial_used: true, customer: "cus_1" })); await y.act({ action: "start", every: "year" });
   assert.equal(y.made[0].line_items![0].price_data!.unit_amount, 14099); assert.equal(y.made[0].line_items![0].price_data!.recurring!.interval, "year"); assert.equal(y.made[0].subscription_data!.trial_period_days, undefined); assert.equal(y.made[0].customer, "cus_1");
 });

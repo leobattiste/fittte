@@ -2,7 +2,7 @@
 
 Three things move money. Amounts always come from the database, never from the page.
 
-**Barber membership.** The website uses Stripe Checkout for $14.99 monthly or $140.99 yearly in USD. The annual plan saves $38.89 against twelve monthly payments. Eligible website customers get seven days free. Stripe's checkout and subscription webhooks keep the membership current, with the daily job as a fallback.
+**Barber membership.** The website uses Stripe Checkout for $14.99 monthly or $140.99 yearly in USD. The annual plan saves $38.89 against twelve monthly payments. Eligible customers get 14 days free on the website and on iPhone. Stripe's checkout and subscription webhooks keep the membership current, with the daily job as a fallback.
 
 The iPhone app uses StoreKit for monthly and yearly subscriptions and displays Apple's current prices in the customer's currency. Both providers grant access to the same barber account and use `private.hb_plan_ok` to determine whether a barber can publish. Apple handles billing, renewals and refunds for its purchases. Stripe handles those for website purchases. The site and app show who manages a barber's active plan.
 
