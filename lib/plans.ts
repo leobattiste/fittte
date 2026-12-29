@@ -9,7 +9,7 @@ export const isEvery = (v: unknown): v is Every => v === "month" || v === "year"
 export interface Plan { ok: boolean; /** Given by an admin: nothing to pay. */ free: boolean; status: string; every: Every | null; renewsAt: string | null; trialEnd: string | null; /** Ends at `renewsAt` instead of renewing. */ cancels: boolean; trialUsed: boolean; live: boolean | null }
 export const planRuns = (p: Pick<Plan, "status">) => ["trialing", "active", "past_due"].includes(p.status);
 /** The plan in a few words, for a row in Setup. */
-export const planLine = (p: Plan) => p.free ? t("Free plan") : !planRuns(p) ? (p.status === "none" ? t("Not started") : t("Ended. Your page is hidden.")) : p.status === "past_due" ? t("Payment failed. Update your card.")
+export const planLine = (p: Plan) => p.free ? t("Free plan") : !planRuns(p) ? (p.status === "none" ? t("Not started") : t("Ended. Your page is hidden.")) : p.status === "past_due" ? t("Your last payment didn't go through.")
   : t(p.cancels ? "Ends {date}" : p.status === "trialing" ? "Free until {date}" : p.every === "year" ? "Yearly, renews {date}" : "Monthly, renews {date}", { date: p.renewsAt ? fullDay(dateIn(p.renewsAt, Intl.DateTimeFormat().resolvedOptions().timeZone), lang(), true) : "" });
 
 /** The whole deal in one line, next to every button that starts it. */
