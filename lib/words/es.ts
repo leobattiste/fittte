@@ -1,5 +1,11 @@
 /** Spanish, by the English sentence. The same file is in the iPhone app (expo/lib/words). Have a native speaker read it before launch. */
 export const es: Record<string, string> = {
+  "Your last payment didn't go through.": "El último pago no se pudo procesar.",
+  "Save as draft": "Guardar como borrador",
+  "Only you can see your draft.": "Solo tú puedes ver tu borrador.",
+  "An active membership is required to publish your page.": "Necesitas una suscripción activa para publicar tu página.",
+  "Your plan has ended. Your page, photos and reviews are still there.": "Tu suscripción terminó. Tu página, fotos y reseñas siguen guardadas.",
+  "Your card will be charged on {when}. You can cancel your plan in Membership.": "El cargo se hará el {when}. Puedes cancelar tu suscripción en Membresía.",
   "Used in this browser and for new Home Screen installs.": "Se usa en este navegador y al añadir un nuevo acceso a la pantalla de inicio.",
   "Appearance, language and distance": "Apariencia, idioma y distancia",
   "Calendars and Apple Wallet": "Calendarios y Apple Wallet",
