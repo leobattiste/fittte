@@ -9,7 +9,7 @@ export function PlanPicker({ every, onPick, footer }: { every: Every; onPick: (e
   return (
     <Group header={t("Your plan")} footer={footer}>
       <Row label={t("Monthly")} sub={t("{price} a month", { price: PLANS.month.price })} right={dot(every === "month")} onClick={() => onPick("month")} selected={every === "month"} />
-      <Row label={t("Yearly")} sub={t("{price} a year, 2 months free", { price: PLANS.year.price })} right={dot(every === "year")} onClick={() => onPick("year")} selected={every === "year"} />
+      <Row label={t("Yearly")} sub={t("{price} a year, save over 2 months", { price: PLANS.year.price })} right={dot(every === "year")} onClick={() => onPick("year")} selected={every === "year"} />
     </Group>
   );
 }
