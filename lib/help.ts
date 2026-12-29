@@ -26,9 +26,9 @@ export const HELP: [string, [string, string][]][] = [
   ]],
   ["For barbers", [
     ["Who can join?", "Barbers 18 or older who hold the license their state requires, in a barbershop, a private studio or going to clients. Every licensed barber is welcome."],
-    ["What does it cost?", "$14 a month or $140 a year, after 7 days free. That's your page, bookings, website and Studio. No commission on your appointments, and you can cancel anytime."],
-    ["How long until I'm live?", "Right after you start your free days and publish. Nobody reviews your page first. Filling it in takes about 15 minutes, and it saves as you go."],
-    ["How do I cancel my plan?", "In Profile, Membership. Cancel in the free days and you pay nothing. Later, you keep everything until the time you paid for ends, and then your page is hidden. Nothing is deleted, so you can come back."],
+    ["What does it cost?", "Website membership is $14.99 a month or $140.99 a year in USD, after a seven-day trial if eligible. On iPhone, the App Store shows your local price. Membership includes your page, bookings, website and Studio."],
+    ["How long until I'm live?", "As soon as you complete setup and have an active membership. Nobody reviews your page first. It takes about 15 minutes and saves as you go."],
+    ["How do I cancel my plan?", "Open Membership. If you subscribed on iPhone, manage your plan with Apple. If you subscribed on the website, cancel in Membership. You keep access through the end of the paid period."],
     ["What is Your website?", "A site of your own, made from your page: your details, photos, prices, reviews and a Book button. Turn it on in Profile, Professional tools. Its address is your username after haircutte.com."],
     ["What is Studio?", "Business cards, service menus, flyers, social posts, appointment cards, QR codes, contact cards and shop signs, filled in from your page. Download them to print or share."],
     ["How do I get deposits?", "Set up payouts in Dashboard, then choose a deposit in Booking preferences: none, $10 or the full price. Stripe's card fee, 2.9% + 30¢, comes out of each deposit and the rest goes to your bank."],

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { applePlanDaily } from "@/lib/apple-barber-plan";
 import { planDaily } from "@/lib/barber-plan";
 import { runDaily } from "@/lib/deposits";
 import { cardsDaily } from "@/lib/cards";
@@ -10,5 +11,16 @@ import { json } from "@/lib/server";
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return json({ error: "Not allowed" }, 401);
-  return json(await Sentry.withMonitor("daily-appointments", async () => { const appointments = await runDaily(), plans = await planDaily(); if (plans.failed) Sentry.captureMessage(`${plans.failed} plans weren't updated`, "error"); const gifts = await giftsDaily(), rest: Record<string, number> = {}; for (const [k, f] of [["cards", cardsDaily], ["domains", domainsDaily]] as const) try { rest[k] = await f(); } catch (e) { Sentry.captureException(e, { tags: { area: k } }); } return { ...appointments, ...plans, ...gifts, ...rest }; }, { schedule: { type: "crontab", value: "0 14 * * *" }, checkinMargin: 10, maxRuntime: 5, timezone: "Etc/UTC" }));
+  return json(await Sentry.withMonitor("daily-appointments", async () => {
+    const appointments = await runDaily();
+    const apple = await applePlanDaily().catch(() => ({ applePlans: 0, applePlansFailed: 1 }));
+    if (apple.applePlansFailed) Sentry.captureMessage(`${apple.applePlansFailed} App Store memberships weren't refreshed`, "error");
+    const plans = await planDaily();
+    if (plans.failed) Sentry.captureMessage(`${plans.failed} plans weren't updated`, "error");
+    const gifts = await giftsDaily(), rest: Record<string, number> = {};
+    for (const [k, f] of [["cards", cardsDaily], ["domains", domainsDaily]] as const) {
+      try { rest[k] = await f(); } catch (e) { Sentry.captureException(e, { tags: { area: k } }); }
+    }
+    return { ...appointments, ...apple, ...plans, ...gifts, ...rest };
+  }, { schedule: { type: "crontab", value: "0 14 * * *" }, checkinMargin: 10, maxRuntime: 5, timezone: "Etc/UTC" }));
 }

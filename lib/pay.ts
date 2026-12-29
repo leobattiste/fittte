@@ -36,4 +36,4 @@ export const ownDomain = (action: "check" | "add" | "remove" | "test", domain?: 
 export const sendRefund = (id: string) => post("/api/appointments/refund", { id }).catch(() => {});
 export type PlanStart = Partial<CheckoutSession> & { session?: string; done?: boolean };
 /** Everything a barber does with their plan. Opening checkout gives a form to show; the rest is done when it answers. */
-export const planAction = <T = PlanStart>(action: "start" | "finish" | "refresh" | "cancel" | "resume" | "switch" | "card" | "receipts", more: { every?: Every; session?: string } = {}) => post<T>("/api/barber/plan", { action, ...more });
+export const planAction = <T = PlanStart>(action: "start" | "finish" | "refresh" | "cancel" | "cancel_checkout" | "resume" | "switch" | "card" | "receipts", more: { every?: Every; session?: string } = {}) => post<T>("/api/barber/plan", { action, ...more });

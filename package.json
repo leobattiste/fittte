@@ -13,6 +13,7 @@
     "check:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "4.0.0",
     "@mediapipe/selfie_segmentation": "^0.1.1675465747",
     "@phosphor-icons/react": "^2.1.10",
     "@sentry/nextjs": "^11.24.0",

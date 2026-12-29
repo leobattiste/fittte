@@ -20,7 +20,7 @@ export const HOME_FAQS: [string, string][] = [
   ["How do I pay?", "In person, the way your barber prefers. If there's a deposit, you pay it here by card or Apple Pay and the rest in person."],
   ["Can I cancel?", "Yes. It's free until the barber's limit, usually 24 hours before. After that the barber keeps the deposit, if there was one."],
   ["Are the barbers licensed?", "Every barber confirms they hold the license their state requires. We don't check it ourselves, so feel free to ask to see it, and report anyone who isn't licensed."],
-  ["What does it cost barbers?", "$14 a month or $140 a year, after 7 days free. That's your page, bookings, website and Studio. No commission on your appointments, and you can cancel anytime."],
+  ["What does it cost barbers?", "$14.99 a month or $140.99 a year, after 7 days free. That's your page, bookings, website and Studio. No commission on your appointments, and you can cancel anytime."],
   ["Where are you?", "We're starting in Orlando, Florida. More cities come next."],
 ];
 
@@ -81,7 +81,7 @@ export function Landing({ appStore = null }: { appStore?: string | null }) {
               <Link href={barberHref(me)} className={`${linkButton.filled} mt-6`}>{barberCta(me)}</Link>
             </div>
             <dl className="hairlines">
-              {[[t("7 days free"), t("Then $14 a month or $140 a year. Cancel anytime. No commission.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your website and Studio"), t("Your own site in a minute, and business cards, menus, flyers and signs ready to print.")], [t("Your language"), t("English, Spanish or French, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
+              {[[t("7 days free"), t("Then $14.99 a month or $140.99 a year. Cancel anytime. No commission.")], [t("Deposits"), t("Ask for $10 or the full price up front. If they cancel late or don't come, you keep it.")], [t("Your rules"), t("Your hours, your breaks, your notice. Book instantly or approve each request.")], [t("Your website and Studio"), t("Your own site in a minute, and business cards, menus, flyers and signs ready to print.")], [t("Your language"), t("English, Spanish or French, for you and for your clients.")]].map(([k, v]) => <div key={k} className="px-4 py-4"><dt className="text-headline">{k}</dt><dd className="mt-1 text-body text-muted">{v}</dd></div>)}
             </dl>
           </div>
         </section>

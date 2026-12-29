@@ -14,17 +14,18 @@ export interface PlanDeps {
   rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
   secret: () => string;
 }
-interface State { page: string; ready: boolean; waived: boolean; attempt: string; session: string | null; customer: string | null; subscription: string | null; status: string; every: Every | null; cancels: boolean; trial_used: boolean }
+interface State { page: string; ready: boolean; waived: boolean; attempt: string; session: string | null; customer: string | null; subscription: string | null; status: string; every: Every | null; cancels: boolean; trial_used: boolean; checkout_token: string | null }
 interface Due { user: string; subscription: string; gone: boolean; removed: boolean }
 const fail = (error: string, status = 400) => json({ error }, status);
 const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id ?? null);
 const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
+const holdMessage = "Finish or cancel the membership checkout you already started.";
 /** One product in Stripe for both prices, made the first time someone starts a plan. */
 const PRODUCT = "frechcut_barber_plan";
 const priceOf = (every: Every) => ({ currency: "usd", unit_amount: PLANS[every].cents, recurring: { interval: every }, product: PRODUCT });
 
 /**
- * The barber's plan: $14 a month or $140 a year, the first 7 days free once per account. Stripe keeps the subscription; our
+ * The web membership has a seven-day trial for eligible barbers. Stripe keeps the subscription; our
  * database keeps a copy that decides whether the page is public. The copy is made from Stripe, never from what the browser says:
  * right after checkout, when Stripe calls us, when the barber changes something, and every day for renewals.
  */
@@ -43,6 +44,7 @@ export function createBarberPlan(d: PlanDeps) {
     return rpc<{ kept: boolean; live?: boolean }>("server_barber_plan_set", {
       p_user: user, p_customer: idOf(sub.customer), p_subscription: sub.id, p_status: sub.status, p_every: isEvery(every) ? every : null, p_renews: iso(sub.cancel_at ?? item?.current_period_end), p_trial_end: iso(sub.trial_end),
       p_cancels: sub.cancel_at_period_end || Boolean(sub.cancel_at), p_live: sub.livemode,
+      p_price_cents: item?.price.unit_amount ?? null,
     });
   };
   let made = false;
@@ -87,24 +89,50 @@ export function createBarberPlan(d: PlanDeps) {
       const old = await sessions.retrieve(s.session);
       if (old.metadata?.user_id !== user.id || old.livemode !== d.billing().livemode) return fail("We couldn't confirm this checkout. Contact support.", 409);
       if (old.status === "complete") { await finish(user.id, old); return json({ done: true }); }
-      if (old.status === "open" && old.metadata.kind === KIND && old.metadata.every === every && (hosted ? old.ui_mode === "hosted" && old.url : old.client_secret)) return show(old);
+      if (old.status === "open" && old.metadata.kind === KIND && old.metadata.every === every &&
+          old.metadata.cents === String(PLANS[every].cents) && (hosted ? old.ui_mode === "hosted" && old.url : old.client_secret)) return show(old);
       if (old.status === "open") await sessions.expire(old.id);
       s = (await state(user.id, { p_attempt: s.attempt, p_session: s.session, p_expired: true }))!;
     }
     await product();
-    const meta = { kind: KIND, user_id: user.id, every };
+    const meta = { kind: KIND, user_id: user.id, every, cents: String(PLANS[every].cents) };
     const made = await sessions.create({
       mode: "subscription", line_items: [{ quantity: 1, price_data: priceOf(every) }],
       subscription_data: { metadata: meta, description: `${NAME} for barbers`, ...(s.trial_used ? {} : { trial_period_days: TRIAL_DAYS }) }, payment_method_collection: "always",
       metadata: meta, client_reference_id: user.id, ...(s.customer ? { customer: s.customer } : { customer_email: user.email }),
-      ...(hosted ? { ui_mode: "hosted", integration_identifier: "haircutte-mobile-membership-tphqrgud", success_url: `${SITE}/dashboard/plan`, cancel_url: `${SITE}/dashboard/plan` } : { ui_mode: "embedded_page", redirect_on_completion: "never" }),
+      ...(hosted ? { ui_mode: "hosted", integration_identifier: "haircutte-mobile-membership-tphqrgud", success_url: `${SITE}/dashboard/plan`, cancel_url: `${SITE}/dashboard/plan` }
+        : { ui_mode: "embedded_page", integration_identifier: "haircutte-web-membership-nqvyxpat", redirect_on_completion: "never" }),
     }, { idempotencyKey: hosted ? `barber-plan-hosted-${s.attempt}-${every}` : `barber-plan-${s.attempt}-${every}` });
     const kept = await state(user.id, { p_attempt: s.attempt, p_session: made.id });
-    if (kept?.session !== made.id || !(hosted ? made.url : made.client_secret)) return fail("Your checkout changed. Open it again.", 409);
+    if (kept?.session !== made.id) {
+      await sessions.expire(made.id).catch(() => null);
+      return fail("Your checkout changed. Open it again.", 409);
+    }
+    if (!(hosted ? made.url : made.client_secret)) return fail("Your checkout changed. Open it again.", 409);
     return show(made);
   };
 
+  const clearCheckout = async (user: string, s: State, cancel: boolean) => {
+    if (!s.session) return true;
+    const client = d.stripe().checkout.sessions, session = await client.retrieve(s.session);
+    if (session.metadata?.user_id !== user || session.metadata.kind !== KIND || session.livemode !== d.billing().livemode) return false;
+    if (session.status === "complete") { await finish(user, session); return false; }
+    if (session.status === "open") {
+      if (!cancel) return false;
+      // A simultaneous payment can complete first. An unsuccessful expiration leaves access to its webhook.
+      await client.expire(session.id);
+    }
+    await state(user, { p_attempt: s.attempt, p_session: s.session, p_expired: true });
+    if (s.checkout_token) await rpc("server_barber_plan_checkout", { p_user: user, p_provider: "stripe", p_action: "release", p_token: s.checkout_token });
+    return true;
+  };
+
   return {
+    async clearBeforeApple(user: string) {
+      const s = await state(user);
+      return !s?.session || clearCheckout(user, s, false);
+    },
+
     async act(req: Request): Promise<Response> {
       const user = await d.user(req); if (!user) return fail("Sign in first", 401);
       const billing = d.billing();
@@ -119,7 +147,14 @@ export function createBarberPlan(d: PlanDeps) {
         if (s.page === "removed") return fail("Your barber page was taken down. Contact us to get it back.", 409);
         if (s.page === "draft" && !s.ready) return fail("Finish every step first. Then you can publish.", 409);
         if (!isEvery(body.every)) return fail("Pick monthly or yearly.");
+        const held = await rpc<{ outcome: string }>("server_barber_plan_checkout", { p_user: user.id, p_provider: "stripe", p_action: "start" });
+        if (held.outcome === "active") return json({ done: true });
+        if (held.outcome !== "ok") return fail(held.outcome === "busy" ? holdMessage : "Finish every step first. Then you can publish.", 409);
         return checkout(user, s, body.every, billing.publishableKey, body.native === true);
+      }
+      if (body.action === "cancel_checkout") {
+        if (!s.session || s.session !== body.session) return json({ done: false });
+        return json({ done: await clearCheckout(user.id, s, true) });
       }
       // Checkout just closed as finished. Stripe also tells our server; whoever comes first saves it.
       if (body.action === "finish") {
@@ -206,5 +241,6 @@ const service = createBarberPlan({
   billing: () => { const b = billingConfiguration(); return { configured: b.configured, livemode: b.configured ? paymentMode().livemode : b.livemode, publishableKey: b.publishableKey }; },
 });
 export const planAction = service.act;
+export const clearCheckoutBeforeApple = service.clearBeforeApple;
 export const handlePlanEvent = service.handleEvent;
 export const planDaily = service.daily;

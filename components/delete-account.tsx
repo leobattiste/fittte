@@ -12,6 +12,7 @@ export function DeleteAccountSheet({ open, onClose }: { open: boolean; onClose: 
   return (
     <Sheet open={open} onClose={onClose} title={t("Delete account")} detent="auto">
       <div className="px-4"><p className="text-body">{me.barber ? t("This removes your barber page, photos, reviews and messages for good. Past appointments stay with the people who had them, with your name.") : t("This removes your profile and messages for good. Past appointments stay with your barber, with your name.")}</p>
+        {me.barber && <p className="mt-3 text-subhead text-muted">{t("To stop future charges for an Apple membership, cancel it in your Apple subscriptions.")}</p>}
         <label className="mt-4 block"><span className="block px-4 pb-2 text-subhead text-muted">{t("Type {word} to confirm", { word })}</span><input value={typed} autoCapitalize="characters" onChange={(e) => setTyped(e.target.value)} className="field" /></label>
         <Button variant="danger" className="mt-3 w-full" disabled={typed.trim().toUpperCase() !== word || busy} onClick={async () => { setBusy(true); const ok = await deleteAccount(); setBusy(false); if (ok) router.push("/barbers"); }}>{busy ? t("One moment…") : t("Delete my account")}</Button></div>
     </Sheet>
