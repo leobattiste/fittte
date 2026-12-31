@@ -48,12 +48,12 @@ test("Stripe retry parameters remain stable across repeated requests", () => {
 test("return URLs use the configured origin and reject insecure deployment URLs", () => {
   const original = process.env.NEXT_PUBLIC_SITE_URL;
   try {
-    process.env.NEXT_PUBLIC_SITE_URL = "https://fittte.example/some/path";
-    assert.equal(origin(new Request("https://untrusted.example/api/stripe/checkout")), "https://fittte.example");
+    process.env.NEXT_PUBLIC_SITE_URL = "https://haircutte.example/some/path";
+    assert.equal(origin(new Request("https://untrusted.example/api/stripe/checkout")), "https://haircutte.example");
     process.env.NEXT_PUBLIC_SITE_URL = "http://untrusted.example";
-    assert.throws(() => origin(new Request("https://fittte.example")));
+    assert.throws(() => origin(new Request("https://haircutte.example")));
     process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
-    assert.equal(origin(new Request("https://fittte.example")), "http://localhost:3000");
+    assert.equal(origin(new Request("https://haircutte.example")), "http://localhost:3000");
   } finally {
     if (original === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
     else process.env.NEXT_PUBLIC_SITE_URL = original;

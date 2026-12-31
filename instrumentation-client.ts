@@ -3,7 +3,7 @@ import { sentryBase } from "@/lib/sentry-options";
 
 Sentry.init({
   ...sentryBase,
-  // Reports go through fittte's own /sentry-tunnel so ad blockers don't drop them.
+  // Reports go through our own /sentry-tunnel so ad blockers don't drop them.
   tunnel: "/sentry-tunnel",
   denyUrls: [/^chrome-extension:\/\//, /^moz-extension:\/\//, /^safari-(web-)?extension:\/\//],
   // Replays only when an error happens; text and media are masked so member details stay private.

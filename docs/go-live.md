@@ -20,4 +20,4 @@ Haircutte runs on www.haircutte.com. The website and app share the domain rules 
 4. Change `SUPPORT_EMAIL` and the fallback in `lib/site.ts`, and `SITE` and `HOST` in the app **only after the site answers there**. An app that points at an address that isn't live can't find places, take payments or open links, and says it couldn't connect.
 5. Run `/api/stripe/webhook-setup` and `/api/admin/auth-email` again on the deployment address.
 
-fittte's old tables (partners, bookings, posts) are left as they are. Archive them once nobody needs them.
+The first product's tables (partners, bookings, posts) are left as they are. Archive them once nobody needs them.
