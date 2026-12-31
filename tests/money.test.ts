@@ -56,6 +56,11 @@ test("the first card makes a customer once; the same card twice is kept once; th
   assert.equal((await cardsSetup({ list: Array.from({ length: 8 }, (_, i) => card(`pm_${i}`)) }).ask({ action: "add" })).status, 409);
 });
 test("a deleted account's cards are deleted at Stripe", async () => { const s = cardsSetup({ gone: ["cus_a", "cus_b"] }); assert.equal(await s.s.daily(), 2); assert.deepEqual(s.calls, [["del", "cus_a"], ["del", "cus_b"]]); });
+test("one card customer that can't be deleted doesn't hold up the others", async () => {
+  const done: string[] = [], stripe = { customers: { del: async (id: string) => { if (id === "cus_a") throw new Error("down"); done.push(id); } } } as unknown as Stripe;
+  const s = createCards({ stripe: () => stripe, secret: () => "s", user: async () => null, billing: () => ({ configured: true, livemode: true, publishableKey: "pk" }), rpc: async () => ({ data: { customers: ["cus_a", "cus_b"] }, error: null }) });
+  await assert.rejects(s.daily(), /1 of 2/); assert.deepEqual(done, ["cus_b"]);
+});
 test("a saved card is copied to the barber's account for one payment, and the same tap can't pay twice", async () => {
   const calls: unknown[][] = [], stripe = { paymentMethods: { create: async (...a: unknown[]) => { calls.push(a); return { id: "pm_copy" }; } }, paymentIntents: { create: async (...a: unknown[]) => { calls.push(a); return { id: "pi", status: "succeeded" }; } } } as unknown as Stripe;
   await chargeSaved(stripe, { account: "acct_b", cents: 1000, name: "Deposit", meta: { kind: "deposit", appointment_id: "a" }, user: "me", passFee: true }, "cus_me", "pm_1", TRY);
@@ -65,14 +70,14 @@ test("a saved card is copied to the barber's account for one payment, and the sa
 });
 
 /* ───────── Gift cards ───────── */
-function giftSetup(row: Partial<Gift> = {}, o: { paid?: string; intent?: Args; said?: string; own?: string | null } = {}) {
+function giftSetup(row: Partial<Gift> = {}, o: { paid?: string; intent?: Args; said?: string; own?: string | null; mail?: "failed"; due?: boolean } = {}) {
   const g = { id: ID, code: "ABCDEFGHJKLM", buyer_id: "me", barber_id: "b", barber_name: "Kay", buyer_name: "Gina", to_name: "Hank", to_email: "h@x.com", message: "<b>Hi</b>", lang: "en", amount_cents: 5000, balance_cents: 0, refunded_cents: 0, status: "pending", payment_intent: null, account: "acct_b", ...row } as Gift;
   const calls: [string, unknown, unknown?][] = [], mails: string[] = [], reports: unknown[] = []; let sent = false;
   const stripe = { checkout: { sessions: { create: async (a: unknown, b: unknown) => { calls.push(["session", a, b]); return { client_secret: "cs" }; } } }, refunds: { create: async (a: unknown, b: unknown) => { calls.push(["refund", a, b]); } }, paymentMethods: { create: async () => ({ id: "pm_c" }) },
     paymentIntents: { retrieve: async () => ({ id: "pi_1", status: "succeeded", metadata: { kind: "gift", gift_id: ID }, ...o.intent }), create: async () => ({ id: "pi_1", status: "succeeded", client_secret: "pics", ...o.intent }) } } as unknown as Stripe;
   const s = createGifts({ stripe: () => stripe, secret: () => "s", livemode: () => true, publishableKey: () => "pk", terms: async () => ({ ready: true, platformPaysFees: true }), ownCard: async () => (o.own === undefined ? "cus_me" : o.own), report: (e) => reports.push(e), now: () => 0,
-    mail: async (x) => { mails.push(x.to_email); return "sent"; },
-    rpc: async (n, a) => { calls.push([n, a]); if (o.said) return { data: null, error: { message: o.said, code: "P0001" } as never }; return { error: null, data: n === "server_gift_paid" ? o.paid ?? "active" : n === "server_gift_email" ? (sent ? null : ((sent = true), g)) : n === "server_gifts_due" ? { refund: g.status === "refund_due" ? [ID] : [], email: [] } : n === "server_gift_refunded" ? null : g }; } });
+    mail: async (x) => { mails.push(x.to_email); return o.mail ?? "sent"; },
+    rpc: async (n, a) => { calls.push([n, a]); if (o.said) return { data: null, error: { message: o.said, code: "P0001" } as never }; return { error: null, data: n === "server_gift_paid" ? o.paid ?? "active" : n === "server_gift_email" ? (sent ? null : ((sent = true), g)) : n === "server_gift_email_failed" ? ((sent = false), null) : n === "server_gifts_due" ? { refund: g.status === "refund_due" ? [ID] : [], email: o.due ? [ID] : [] } : n === "server_gift_refunded" ? null : g }; } });
   return { s, calls, mails, reports, named: (n: string) => calls.filter((c) => c[0] === n) };
 }
 test("a gift card is charged on the barber's account and only its buyer can pay", async () => {
@@ -93,6 +98,17 @@ test("Stripe's news counts only from the barber's own account; money that has no
   const late = giftSetup({}, { paid: "return" }); await late.s.handleEvent(event("payment_intent.succeeded", { id: "pi_1", metadata: paid.metadata })); assert.equal((late.named("refund")[0][1] as Args).amount, 5000); assert.equal(late.mails.length, 0); assert.equal(late.reports.length, 1);
   const back = giftSetup({ status: "active", payment_intent: "pi_1" }); await back.s.handleEvent(event("charge.refunded", { payment_intent: "pi_1", refunded: false })); assert.equal(back.named("server_gift_refunded").length, 0); await back.s.handleEvent(event("charge.refunded", { payment_intent: "pi_1", refunded: true })); assert.equal(back.named("server_gift_refunded").length, 1);
 });
+test("money that came too late is never called paid, whichever way it was paid", async () => {
+  for (const how of [{ card: "pm_1", attempt: TRY }, { intent: "pi_1" }, { native: true }]) {
+    const s = giftSetup({}, { paid: "return" }), r = await body(await s.s.act("me", { action: "pay", id: ID, ...how }));
+    assert.equal(r.status, 409); assert.equal(r.paid, undefined); assert.match(r.error as string, /on its way back/); assert.equal(s.named("refund").length, 1);
+  }
+});
+test("a gift card email that failed is given back for the daily job, and never undoes the payment", async () => {
+  const s = giftSetup({}, { mail: "failed", due: true }); assert.equal((await body(await s.s.act("me", { action: "pay", id: ID, card: "pm_1", attempt: TRY }))).paid, true);
+  assert.equal(s.named("server_gift_email_failed").length, 1); assert.equal(s.reports.length, 1);
+  assert.deepEqual(await s.s.daily(), { gifts: 1, giftsFailed: 1 }); assert.equal(s.mails.length, 2); assert.equal(s.named("server_gift_email_failed").length, 2);
+});
 test("a refund sends back only what's left, and is retried daily", async () => {
   const s = giftSetup({ status: "refund_due", payment_intent: "pi_1", balance_cents: 1500 }); assert.equal((await s.s.act("b", { action: "refund", id: ID })).status, 200);
   assert.equal((s.named("refund")[0][1] as Args).amount, 1500); assert.deepEqual(s.named("refund")[0][2], { stripeAccount: "acct_b", idempotencyKey: "gift-refund-pi_1-0" }); assert.deepEqual(await s.s.daily(), { gifts: 1, giftsFailed: 0 }); assert.equal(s.named("refund").length, 2);
@@ -108,10 +124,10 @@ test("only addresses someone can own", () => {
   assert.equal(cleanDomain(" https://www.KayCuts.com/book?x=1 "), "kaycuts.com"); assert.equal(cleanDomain("book.kay.co.uk"), "book.kay.co.uk");
   for (const x of ["kay", "fittte.com", "a.fittte.com", "x.vercel.app", "haircutte.com", "frechcut.com", "-a.com", "a-.com", "a..com", "1.2.3.4", "localhost", "a b.com", "kay.com@evil", "x.test", 5, null, ""]) assert.equal(cleanDomain(x), x === "kay.com@evil" ? null : null, String(x));
 });
-function domainSetup(o: { on?: boolean; domain?: string | null; verified?: boolean; bad?: boolean; add?: number } = {}) {
-  let domain = o.domain ?? null, live = false; const calls: string[] = [];
+function domainSetup(o: { on?: boolean; domain?: string | null; verified?: boolean; bad?: boolean; add?: number; missing?: boolean } = {}) {
+  let domain = o.domain ?? null, live = false, missing = o.missing ?? false; const calls: string[] = [];
   const s = createDomains({ on: () => o.on ?? true, secret: () => "s", rpc: async (n, a) => { if (n === "server_domain") return { data: { username: "kay", domain, live }, error: null }; if (n === "server_domain_set") domain = a.p_domain as string | null; if (n === "server_domain_state") live = a.p_live as boolean; return { data: null, error: null }; },
-    vercel: async (m, p, b) => { calls.push(`${m} ${p.replace(/prj_\w+/, "P")}${b ? ` ${(b as { name: string }).name}` : ""}`); if (m === "POST" && /domains$/.test(p)) return { status: o.add ?? 200, body: { apexName: "kay.com", error: { code: "domain_taken" } } };
+    vercel: async (m, p, b) => { calls.push(`${m} ${p.replace(/prj_\w+/, "P")}${b ? ` ${(b as { name: string }).name}` : ""}`); if (missing && m === "GET" && !p.includes("/config")) return { status: 404, body: {} }; if (m === "POST" && /domains$/.test(p)) { missing = false; return { status: o.add ?? 200, body: { apexName: "kay.com", error: { code: "domain_taken" } } }; }
       if (p.includes("/config")) return { status: 200, body: { misconfigured: o.bad ?? false, recommendedIPv4: [{ rank: 1, value: ["216.1.2.3"] }], recommendedCNAME: [{ rank: 1, value: "abc.vercel-dns-016.com." }] } };
       return { status: 200, body: { apexName: "kay.com", verified: o.verified ?? true, verification: [{ type: "TXT", domain: "_vercel.kay.com", value: "vc=1" }] } }; } });
   return { act: (b: Args) => s.act("me", b).then(body), calls, now: () => domain };
@@ -120,6 +136,11 @@ test("an address is added with www, and shows what's still to paste until it wor
   const s = domainSetup({ bad: true, verified: false }), r = await s.act({ action: "add", domain: "www.kay.com" });
   assert.deepEqual([r.domain, r.live], ["kay.com", false]); assert.deepEqual(r.lines, [{ type: "TXT", name: "_vercel", value: "vc=1" }, { type: "A", name: "@", value: "216.1.2.3" }, { type: "CNAME", name: "www", value: "abc.vercel-dns-016.com" }]); assert.ok(s.calls.includes("POST /v10/projects/P/domains www.kay.com"));
   assert.equal((await domainSetup({ domain: "kay.com" }).act({ action: "check" })).live, true); const sub = await domainSetup({ domain: "book.kay.com", bad: true }).act({ action: "check" }); assert.deepEqual(sub.lines, [{ type: "CNAME", name: "book", value: "abc.vercel-dns-016.com" }]);
+});
+test("an address that was saved but never reached Vercel is added when it's typed again", async () => {
+  const s = domainSetup({ domain: "kay.com", missing: true }), r = await s.act({ action: "add", domain: "kay.com" });
+  assert.equal(r.live, true); assert.ok(s.calls.includes("POST /v10/projects/P/domains kay.com")); assert.ok(!s.calls.some((c) => c.startsWith("DELETE")));
+  const there = domainSetup({ domain: "kay.com" }); await there.act({ action: "add", domain: "kay.com" }); assert.ok(!there.calls.some((c) => /domains kay\.com$/.test(c)));
 });
 test("off without a token, let go when refused or removed", async () => {
   const off = domainSetup({ on: false }); assert.equal((await off.act({ action: "add", domain: "kay.com" })).on, false); assert.equal(off.calls.length, 0);

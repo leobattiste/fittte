@@ -32,9 +32,11 @@ function Barbers() {
   const { locate, busy } = useMyLocation();
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
 
+  const turns = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++turns.current; // the list without distances can arrive after the one with them
     setFailed(false);
-    try { setList(await browseBarbers(near)); } catch { setFailed(true); }
+    try { const got = await browseBarbers(near); if (turn === turns.current) setList(got); } catch { if (turn === turns.current) setFailed(true); }
   }, [near]);
   useEffect(() => { if (ready) void load(); }, [ready, load]);
   /** Finds where they are; `sort` also puts the closest first. */

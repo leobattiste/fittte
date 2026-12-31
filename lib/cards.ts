@@ -73,8 +73,9 @@ export function createCards(d: CardDeps) {
     async daily(): Promise<number> {
       const billing = d.billing(); if (!billing.configured) return 0;
       const ask = async (gone?: string) => { const { data, error } = await d.rpc("server_leftovers", { p_secret: d.secret(), p_live: billing.livemode, ...(gone ? { p_customer: gone } : {}) }); if (error) throw new Error("Couldn't load what's left behind"); return (data as { customers: string[] }).customers; };
-      const all = await ask();
-      for (const c of all) { await d.stripe().customers.del(c).catch((e: { code?: string }) => { if (e.code !== "resource_missing") throw e; }); await ask(c); }
+      const all = await ask(), failed: unknown[] = [];
+      for (const c of all) try { await d.stripe().customers.del(c).catch((e: { code?: string }) => { if (e.code !== "resource_missing") throw e; }); await ask(c); } catch (e) { failed.push(e); }
+      if (failed.length) throw new AggregateError(failed, `${failed.length} of ${all.length} deleted accounts still have cards at Stripe`);
       return all.length;
     },
   };

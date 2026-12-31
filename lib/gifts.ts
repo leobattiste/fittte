@@ -43,7 +43,10 @@ export function createGifts(d: GiftDeps) {
     .catch((e: unknown) => { if ((e as { code?: string }).code !== "charge_already_refunded") throw e; });
   const send = async (id: string) => {
     const g = await rpc<Gift | null>("server_gift_email", { p_id: id });
-    if (g && await d.mail(g) === "failed") d.report?.(new Error("A gift card email wasn't sent"), { gift: id });
+    if (!g || await d.mail(g) !== "failed") return;
+    // Give the claim back, so the daily job tries again. Resend's key keeps it from arriving twice.
+    await rpc("server_gift_email_failed", { p_id: id });
+    throw new Error("A gift card email wasn't sent");
   };
   const record = async (g: Gift, intent: string) => {
     const r = await rpc<string>("server_gift_paid", { p_id: g.id, p_intent: intent, p_live: d.livemode() });

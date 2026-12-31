@@ -412,10 +412,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
 
     clearNotifications: async (ids) => {
-      const before = data.notifications, gone = new Set(ids);
-      set((d) => ({ ...d, notifications: d.notifications.filter((n) => !gone.has(n.id)), me: { ...d.me, unreadNotifications: Math.max(0, d.me.unreadNotifications - before.filter((n) => gone.has(n.id) && !n.read).length) } }));
+      const before = data.notifications, gone = new Set(ids), unread = before.filter((n) => gone.has(n.id) && !n.read).length;
+      set((d) => ({ ...d, notifications: d.notifications.filter((n) => !gone.has(n.id)), me: { ...d.me, unreadNotifications: Math.max(0, d.me.unreadNotifications - unread) } }));
       const { error } = await sb!.rpc("clear_notifications", { p_ids: ids });
-      if (error) { fail(error); set((d) => ({ ...d, notifications: before })); }
+      if (error) { fail(error); set((d) => ({ ...d, notifications: before, me: { ...d.me, unreadNotifications: d.me.unreadNotifications + unread } })); }
     },
     setNotificationRead: async (id, read) => {
       const put = (to: boolean) => set((d) => ({ ...d, notifications: d.notifications.map((n) => (n.id === id ? { ...n, read: to } : n)), me: { ...d.me, unreadNotifications: Math.max(0, d.me.unreadNotifications + (to ? -1 : 1)) } }));

@@ -67,10 +67,11 @@ export function createDomains(d: DomainDeps) {
       const domain = cleanDomain(body.domain);
       if (!domain) return fail("Type an address you own, like yourname.com");
       if (!s.username) return fail("Add a username first. It becomes your address.", 409);
-      if (domain === s.domain) return json(await state(user));
+      // Typing the same one again only shows where it is, unless adding it at Vercel didn't go through the first time.
+      if (domain === s.domain && (await d.vercel("GET", at(domain))).status !== 404) return json(await state(user));
       const { error } = await d.rpc("server_domain_set", { p_secret: d.secret(), p_user: user, p_domain: domain });
       if (error) return fail(/already uses/.test(error.message ?? "") ? "Another barber already uses that address" : "Something went wrong on our side. Try again in a moment.", 409);
-      if (s.domain) await gone(s.domain).catch((e) => d.report?.(e));
+      if (s.domain && s.domain !== domain) await gone(s.domain).catch((e) => d.report?.(e));
       const add = await d.vercel("POST", `/v10/projects/${PROJECT}/domains`, { name: domain });
       if (add.status >= 400) {
         await rpc("server_domain_set", { p_user: user, p_domain: null });
@@ -86,7 +87,9 @@ export function createDomains(d: DomainDeps) {
     async daily(): Promise<number> {
       if (!d.on()) return 0;
       const { domains } = await rpc<{ domains: string[] }>("server_leftovers", { p_live: true });
-      for (const x of domains) { await gone(x); await rpc("server_leftovers", { p_live: true, p_domain: x }); }
+      const failed: unknown[] = [];
+      for (const x of domains) try { await gone(x); await rpc("server_leftovers", { p_live: true, p_domain: x }); } catch (e) { failed.push(e); }
+      if (failed.length) throw new AggregateError(failed, `${failed.length} of ${domains.length} addresses weren't taken down`);
       return domains.length;
     },
   };

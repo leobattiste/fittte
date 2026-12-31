@@ -12,8 +12,7 @@ import { db, json, SECRET, userFrom } from "@/lib/server";
 
 const bundle = "app.fittteonios.dqqdcm";
 const appAppleId = 6851305653;
-const liveEnvironments = [Environment.PRODUCTION, Environment.SANDBOX] as const;
-type AppStore = typeof liveEnvironments[number];
+type AppStore = Environment.PRODUCTION | Environment.SANDBOX;
 const appStore = (value: string): value is AppStore => value === Environment.PRODUCTION || value === Environment.SANDBOX;
 const purchasePeriod = (id?: string) => id === APP_STORE_PRODUCTS.month ? "month" : id === APP_STORE_PRODUCTS.year ? "year" : null;
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;

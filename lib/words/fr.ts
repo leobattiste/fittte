@@ -1944,4 +1944,6 @@ export const fr: Record<string, string> = {
   "Check verification and account updates": "Consulter la vérification et les mises à jour du compte",
   "Payments open in the iPhone app, or on {site}.": "Les paiements s'ouvrent dans l'app iPhone, ou sur {site}.",
   "Payout tools open in the iPhone app, or on {site}.": "Les outils de versement s’ouvrent dans l’app iPhone ou sur {site}.",
+  "This came too late to be used. Your money is on its way back to your card.": "Ce paiement est arrivé trop tard pour être utilisé. Votre argent est en route vers votre carte.",
+  "Those services are gone. Pick the services again.": "Ces services n'existent plus. Choisissez à nouveau les services.",
 };
