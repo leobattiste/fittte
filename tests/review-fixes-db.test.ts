@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
 const read = (f: string) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), "utf8");
-const gifts = read("20261227144314_gifts_offers_cards_domains"), migration = read("20261231120000_payouts_gifts_offers_fixes");
+const gifts = read("20261227144314_gifts_offers_cards_domains"), migration = read("20261231204332_payouts_gifts_offers_fixes");
 /** One function as an earlier migration made it. */
 const made = (name: string) => { const from = gifts.indexOf(`create function ${name}(`); assert.ok(from >= 0, name); return gifts.slice(from, gifts.indexOf("$$;", from) + 3); };
 const [barber, client, plain] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
