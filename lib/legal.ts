@@ -61,7 +61,7 @@ export const DOCS: Record<string, { title: string; body: [string, string][] }> =
     ["Blocking", "Block someone from the menu on their page. You won't see each other or be able to message or book."],
   ] },
   contact: { title: "Contact us", body: [
-    ["Email", "Write to support@fittte.com. We answer within 1 to 2 business days."],
+    ["Email", "Write to support@haircutte.com. We answer within 1 to 2 business days."],
     ["Phone", "(321) 236-2250."],
     ["About an appointment", "Include the date and the reference on the receipt. Never send a card number or password."],
     ["Barbers", "For your page, fee or payouts, write from the email on your account."],

@@ -136,7 +136,7 @@ test("new sandbox accounts are Stripe-managed Express accounts with our pricing 
   assert.equal(params.identity.entity_type, "individual");
   assert.equal(params.configuration.merchant.mcc, "7230");
   assert.deepEqual(params.configuration.merchant.statement_descriptor, { descriptor: "HAIRCUTTE", prefix: "HAIRCUTTE" });
-  assert.deepEqual(params.configuration.merchant.support, { email: "support@fittte.com", phone: "+13212362250", url: "https://hb.example/@partner_id" });
+  assert.deepEqual(params.configuration.merchant.support, { email: "support@haircutte.com", phone: "+13212362250", url: "https://hb.example/@partner_id" });
   assert.deepEqual(params.identity.individual, { email: "partner@example.com" });
   assert.equal(params.defaults.profile.business_url, "https://hb.example/@partner_id");
   assert.match(params.defaults.profile.product_description, /barber services/);
