@@ -50,20 +50,21 @@ export interface Payer {
   stripe: () => Stripe; publishableKey: () => string | null; wallets?: (account: string) => Promise<void>; report?: (error: unknown, extra: Record<string, unknown>) => void;
   /** Their customer at Stripe, if this saved card is really theirs. */ ownCard: (user: string, card: string) => Promise<string | null>;
 }
-/** The three ways to pay, the same for a deposit and a gift card. `paid` records it; what Stripe says is what counts. */
-export async function takePayment(d: Payer, c: Charge, w: PayWith, form: { expires: number; key: string }, paid: (intent: string) => Promise<unknown>): Promise<Response> {
+/** The three ways to pay, the same for a deposit and a gift card. `paid` records it, or answers "return" when it came too late and the money went back. */
+export async function takePayment(d: Payer, c: Charge, w: PayWith, form: { expires: number; key: string }, paid: (intent: string) => Promise<string>): Promise<Response> {
+  const count = async (intent: string) => (await paid(intent)) === "return" ? fail("This came too late to be used. Your money is on its way back to your card.", 409) : json({ paid: true });
   const key = d.publishableKey(); if (!key) return fail("Payments aren't set up yet.", 503);
   try {
     if (w.intent) {
       const p = await d.stripe().paymentIntents.retrieve(w.intent, {}, { stripeAccount: c.account });
       if (Object.entries(c.meta).some(([k, v]) => p.metadata?.[k] !== v)) return fail("Something went wrong. Try again.");
       if (p.status !== "succeeded") return fail("Your bank didn't confirm this payment. Try again or use another card.", 402);
-      await paid(p.id); return json({ paid: true });
+      return await count(p.id);
     }
     if (w.card) {
       const customer = await d.ownCard(c.user, w.card); if (!customer) return fail("That card isn't saved anymore. Use another one.", 409);
       const p = await chargeSaved(d.stripe(), c, customer, w.card, w.attempt!);
-      if (p.status === "succeeded") { await paid(p.id); return json({ paid: true }); }
+      if (p.status === "succeeded") return await count(p.id);
       if (p.status === "requires_action" && p.client_secret) return json({ confirm: { clientSecret: p.client_secret, publishableKey: key, stripeAccount: c.account, intent: p.id } });
       return fail("Your card was declined.", 402);
     }
@@ -82,7 +83,7 @@ export async function takePayment(d: Payer, c: Charge, w: PayWith, form: { expir
         const replacement = await open(`${stable}-${p.id}`);
         p = await client.paymentIntents.retrieve(replacement.id, {}, { stripeAccount: c.account });
       }
-      if (p.status === "succeeded") { await paid(p.id); return json({ paid: true }); }
+      if (p.status === "succeeded") return await count(p.id);
       if (p.status === "processing") return json({ processing: true });
       if (p.status === "canceled" || !p.client_secret) return fail("We couldn't open checkout. Try again shortly.", 503);
       return json({ clientSecret: p.client_secret, publishableKey: key, stripeAccount: c.account, intent: p.id });

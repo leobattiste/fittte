@@ -264,7 +264,7 @@ function Chat({ id }: { id: string }) {
                   className={clsx("grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full", emojiOpen ? "text-ink" : "text-muted")}>
                   <Smiley className="h-6 w-6" />
                 </button>
-                <textarea ref={box} value={text} rows={1} placeholder={say("Message")} maxLength={4000}
+                <textarea ref={box} value={text} rows={1} placeholder={say("Message")} maxLength={2000}
                   onChange={(e) => { setText(e.target.value); sendTyping(Boolean(e.target.value.trim())); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`; }}
                   onBlur={() => sendTyping(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}

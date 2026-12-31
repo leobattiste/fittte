@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openTimes } from "@/lib/barbers";
 import { addDays, dateIn, dayShort, fullDay, monthName, parts, t, timeOf, weekday } from "@/lib/i18n";
 import { Button, LoadError, Skeleton } from "./ui";
@@ -13,14 +13,16 @@ export function TimePicker({ barber, minutes, timezone, value, onChange, moving,
   const [open, setOpen] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState<string | null>(null);
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current; // a slow answer for the old length must not replace the new one
     setFailed(false); setOpen(null);
     try {
       const got: string[] = [];
       for (let i = 0; i < days; i += STEP) got.push(...await openTimes(barber, minutes, addDays(today, i), STEP, moving));
-      setOpen(got);
-    } catch { setFailed(true); }
+      if (turn === asked.current) setOpen(got);
+    } catch { if (turn === asked.current) setFailed(true); }
   }, [barber, minutes, days, today, moving]);
   useEffect(() => { void load(); }, [load, reload]);
 

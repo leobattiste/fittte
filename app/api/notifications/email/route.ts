@@ -1,18 +1,15 @@
-import { timingSafeEqual } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { db, json, SECRET } from "@/lib/server";
 import { pushConfigured, sendPush, type Device } from "@/lib/push";
 import { isLang, translate, type Lang } from "@/lib/i18n";
 import { sendMail } from "@/lib/mail";
 import { composeNotificationEmail, notificationHtml, readBody, type EmailNotice } from "@/lib/notification-email";
-import { signNote } from "@/lib/sealed";
+import { matches, signNote } from "@/lib/sealed";
 import { SITE } from "@/lib/site";
 import { refreshPass } from "@/lib/wallet";
 import { sendWebPush, type Browser } from "@/lib/web-push";
 
 export const runtime = "nodejs";
-
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Sends the notification to the member's iPhones and browsers, once, and refreshes the appointment's Wallet pass. Never holds up the email. */
 async function push(id: string) {
@@ -41,7 +38,7 @@ async function push(id: string) {
 /** Called by the database (pg_net) when a notification is created. Sends it to the member's phones and, once, by email through Resend. */
 export async function POST(req: Request) {
   const given = req.headers.get("x-fittte-secret") ?? "";
-  if (!SECRET || !same(given, SECRET)) return json({ error: "Not allowed" }, 401);
+  if (!SECRET || !matches(given, SECRET)) return json({ error: "Not allowed" }, 401);
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Bad id" }, 400);
   const pushed = push(id);
