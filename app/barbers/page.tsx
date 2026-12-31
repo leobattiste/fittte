@@ -77,7 +77,7 @@ function Barbers() {
       </div>
 
       {failed ? <LoadError text={t("We couldn't load barbers. Check your connection and try again.")} onRetry={() => void load()} />
-        : !shown ? <div className="grid gap-3 px-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[230px] rounded-card" />)}</div>
+        : !shown ? <div className="grid gap-3 px-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[290px] rounded-card" />)}</div>
         : !shown.length ? <Empty title={t("No barbers match")} text={t("Try another city or change your filters.")} action={(n > 0 || Boolean(f.q.trim())) && <Button variant="tinted" onClick={() => setF(NO_FILTERS)}>{t("Clear filters")}</Button>} />
         : <div className="grid grid-cols-1 gap-3 px-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3">{shown.map((b) => <BarberRow key={b.id} b={b} />)}</div>}
 

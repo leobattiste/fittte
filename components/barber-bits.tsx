@@ -40,7 +40,7 @@ export function useSaved(barber: string, saved: boolean): [boolean, () => Promis
   }];
 }
 
-/** One barber in a list: photo, name and address; up to four cuts in a straight, overlapping stack; then if they're open, how good and how much. */
+/** One barber in a list: photo, name and address; three cuts side by side; then if they're open, how good and how much. */
 export function BarberRow({ b }: { b: Barber }) {
   const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [], hours = openText(b);
   return (
@@ -50,7 +50,7 @@ export function BarberRow({ b }: { b: Barber }) {
         <span className="min-w-0 flex-1"><h3 className="truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]">{b.name}</h3>
           <span className="mt-0.5 block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${far(b.miles)}` : ""}</span></span>
       </Link>
-      {photos.length > 0 && <Thumbs photos={photos} alt={t("A cut by {name}", { name: b.name })} href={profileHref(b)} className="mt-3" />}
+      <Thumbs photos={photos} alt={t("A cut by {name}", { name: b.name })} href={profileHref(b)} className="mt-3" />
       <Link href={profileHref(b)} tabIndex={-1} className="mt-3 flex items-center gap-4 px-4 text-subhead">
         <span className={clsx("min-w-0 flex-1 truncate", !hours?.open && "text-muted")}>{hours?.text}</span>
         <Rating b={b} className="shrink-0" />

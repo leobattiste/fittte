@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CaretLeft, CaretRight } from "@/components/icons";
 import { t } from "@/lib/i18n";
-import { PHOTO_HEIGHT, PHOTO_PREVIEW_LIMIT, photoFan } from "@/lib/photo-fan";
 
 /** How many photos the top of a barber's page shows. */
 const SHORT = 6;
+/** How many cuts a barber's card shows. */
+const PREVIEWS = 3;
 /** A barber's photos to swipe through, with a look at the next one. On a desktop, arrows too. Tapping one calls `onOpen`. With `onAll`, it shows the first six and the last of them, blurred, opens all of them. */
 export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start = 0 }: { photos: string[]; alt: string; onAll?: () => void; onOpen?: (i: number) => void; /** The shape of each photo. */ photoClass: string; /** The photo to open on. */ start?: number }) {
   const more = Boolean(onAll) && every.length >= SHORT, photos = more ? every.slice(0, SHORT) : every;
@@ -34,21 +35,17 @@ export function Gallery({ photos: every, alt, onOpen, onAll, photoClass, start =
   );
 }
 
-/** A fan of up to four previews, aligned with the card's inner padding. */
+/** The first three cuts side by side (2:3), across the whole card, never overlapping. Missing ones are blank tiles in the page color, so every card has the same shape. */
 export function Thumbs({ photos, alt, href, className }: { photos: string[]; alt: string; href: string; className?: string }) {
-  const preview = photos.slice(0, PHOTO_PREVIEW_LIMIT);
-  const fan = photoFan(preview.length);
+  const shown = photos.slice(0, PREVIEWS), tile = "block aspect-[2/3] min-w-0 overflow-hidden rounded-[18px]";
   return (
-    <div className={clsx("relative mx-4", className)} style={{ aspectRatio: 1 / PHOTO_HEIGHT }} role="group" aria-label={t("Photos")}>
-      {preview.map((url, i) => {
-        const tile = fan[i];
-        return (
-          <Link key={url + i} href={href} tabIndex={-1} className="image-frame absolute block overflow-hidden rounded-[16px] bg-fill active:opacity-90"
-            style={{ left: `${tile.left * 100}%`, top: 0, width: `${tile.width * 100}%`, height: "100%" }}>
-            <img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: preview.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" />
-          </Link>
-        );
-      })}
+    <div className={clsx("mx-4 grid grid-cols-3 gap-2", className)} role="group" aria-label={t("Photos")}>
+      {shown.map((url, i) => (
+        <Link key={url + i} href={href} tabIndex={-1} className={clsx(tile, "image-frame bg-fill active:opacity-90")}>
+          <img src={url} alt={`${alt}, ${t("{n} of {all}", { n: i + 1, all: shown.length })}`} loading="lazy" draggable={false} className="h-full w-full object-cover" />
+        </Link>
+      ))}
+      {Array.from({ length: PREVIEWS - shown.length }, (_, i) => <Link key={`blank${i}`} href={href} tabIndex={-1} aria-hidden className={clsx(tile, "bg-paper")} />)}
     </div>
   );
 }
