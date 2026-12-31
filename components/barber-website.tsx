@@ -2,20 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { SiteView } from "@/components/site-view";
+import { askAsVisitor } from "@/lib/barber-meta";
 import { camel, type BarberDetail, type BarberSite } from "@/lib/barbers";
 import { SITE } from "@/lib/site";
 
 type Site = BarberDetail & { site: BarberSite };
-const ask = async (name: string, args: object, seconds = 60): Promise<unknown> => {
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(args), next: { revalidate: seconds }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`Website couldn't load (${r.status})`);
-  return r.json();
-};
 /** What everyone may see, asked as a visitor. A change shows within a minute. */
-export const websiteOf = cache(async (who: string): Promise<Site | null> => (/^[a-z0-9_]{3,20}$/i.test(who) ? (camel(await ask("barber_site", { p_who: who })) as Site | null) : null));
+export const websiteOf = cache(async (who: string): Promise<Site | null> => (/^[a-z0-9_]{3,20}$/i.test(who) ? (camel(await askAsVisitor("barber_site", { p_who: who })) as Site | null) : null));
 /** Whose website answers at a barber's own address. */
-export const whoIsAt = cache(async (host: string): Promise<string | null> => (/^[a-z0-9.-]{4,200}$/.test(host) ? ((await ask("site_at", { p_domain: host })) as string | null) : null));
+export const whoIsAt = cache(async (host: string): Promise<string | null> => (/^[a-z0-9.-]{4,200}$/.test(host) ? ((await askAsVisitor("site_at", { p_domain: host })) as string | null) : null));
 /** Their own address once it works, otherwise the one under ours, so search engines count one. */
 const homeOf = (b: Site) => (b.site.domain ? `https://${b.site.domain}` : `${SITE}/${b.username}`);
 
