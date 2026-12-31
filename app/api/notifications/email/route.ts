@@ -37,8 +37,7 @@ async function push(id: string) {
 
 /** Called by the database (pg_net) when a notification is created. Sends it to the member's phones and, once, by email through Resend. */
 export async function POST(req: Request) {
-  // The database sends the second name until 20261231220000_retire_old_name is applied.
-  const given = req.headers.get("x-haircutte-secret") ?? req.headers.get("x-fittte-secret") ?? "";
+  const given = req.headers.get("x-haircutte-secret") ?? "";
   if (!SECRET || !matches(given, SECRET)) return json({ error: "Not allowed" }, 401);
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Bad id" }, 400);
