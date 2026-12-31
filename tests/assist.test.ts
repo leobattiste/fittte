@@ -32,8 +32,8 @@ test("drafts only say what the barber told us, fit the box, and differ", () => {
   assert.match(draftPromo(f, "$5 off this week"), /^\$5 off this week\. /);
 });
 test("answers fit what was asked, for each side", () => {
-  const me = { barber: true, link: "fittte.com/@jb" };
-  assert.match(replyIdeas("How much is a fade?", me)[0], /prices.*fittte\.com\/@jb/); assert.match(replyIdeas("I'm stuck in traffic", me)[0], /No problem/); assert.match(replyIdeas("¿Dónde está?", me)[0], /address/);
+  const me = { barber: true, link: "haircutte.com/@jb" };
+  assert.match(replyIdeas("How much is a fade?", me)[0], /prices.*haircutte\.com\/@jb/); assert.match(replyIdeas("I'm stuck in traffic", me)[0], /No problem/); assert.match(replyIdeas("¿Dónde está?", me)[0], /address/);
   assert.equal(replyIdeas("   ", me).length, 0); assert.ok(replyIdeas("Can you come at 3?", { barber: false }).length > 1);
   for (const s of ["ok", "How much?", "thanks", "do you do kids"]) for (const barber of [true, false]) assert.ok(replyIdeas(s, { barber }).length <= 3);
 });

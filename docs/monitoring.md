@@ -1,6 +1,6 @@
 # Monitoring (Sentry)
 
-fittte reports to the Sentry project `pheelm/fittte` (https://pheelm.sentry.io/projects/fittte/).
+Haircutte reports to the Sentry project `pheelm/fittte` (https://pheelm.sentry.io/projects/fittte/).
 
 - **Errors**: browser, server and edge (`instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`; shared settings in `lib/sentry-options.ts`). Server request errors are captured by `onRequestError` in `instrumentation.ts`. Stripe webhook failures are reported with the event type (Stripe retries them).
 - **Tracing**: 20% of page loads, navigations and API requests.

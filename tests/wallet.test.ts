@@ -24,17 +24,17 @@ function certificates() {
     c.setSubject(subject); c.setIssuer(issuer); c.setExtensions([{ name: "basicConstraints", cA: ca }]); c.sign((signer ?? keys.privateKey) as forge.pki.rsa.PrivateKey, forge.md.sha256.create()); return { pem: forge.pki.certificateToPem(c), key: keys.privateKey };
   };
   const top: forge.pki.CertificateField[] = [{ name: "commonName", value: "Apple Test" }, { name: "organizationalUnitName", value: "G4" }], ca = make(top, top, null, true);
-  const own = make([{ type: "0.9.2342.19200300.100.1.1", value: "pass.com.fittte.test" } as forge.pki.CertificateField, { name: "commonName", value: "Pass Type ID" }, { name: "organizationalUnitName", value: "ABCDE12345" }], top, ca.key, false);
+  const own = make([{ type: "0.9.2342.19200300.100.1.1", value: "pass.com.haircutte.test" } as forge.pki.CertificateField, { name: "commonName", value: "Pass Type ID" }, { name: "organizationalUnitName", value: "ABCDE12345" }], top, ca.key, false);
   return { wwdr: ca.pem, cert: own.pem, key: forge.pki.privateKeyToPem(own.key) };
 }
 test("a pass is signed, says where and when in the client's language, and is void once cancelled", async () => {
   const { buildPass } = await import("../lib/wallet"), c = certificates();
-  assert.match(new X509Certificate(c.cert).subject, /UID=pass\.com\.fittte\.test/);
-  const k = { public: c.cert, private: c.key, meta: { passType: "pass.com.fittte.test", team: "ABCDE12345", expires: new Date(Date.now() + 1e9).toISOString(), wwdr: c.wwdr } };
+  assert.match(new X509Certificate(c.cert).subject, /UID=pass\.com\.haircutte\.test/);
+  const k = { public: c.cert, private: c.key, meta: { passType: "pass.com.haircutte.test", team: "ABCDE12345", expires: new Date(Date.now() + 1e9).toISOString(), wwdr: c.wwdr } };
   const a = { id: "11111111-1111-4111-8111-111111111111", side: "client", startsAt: "2027-01-02T19:30:00Z", endsAt: "2027-01-02T20:15:00Z", timezone: "America/New_York", services: [{ id: "s", name: "Adult haircut", priceCents: 3500, minutes: 45 }], priceCents: 3500, depositCents: 1000, deposit: "paid", status: "confirmed", place: "shop", exact: true, shop: "Kay Coiffure, 4820 W Colonial Dr", directions: "", cancelHours: 24, peer: { id: "b", name: "Jean Baptiste", username: "jb", avatarUrl: null }, updatedAt: "2027-01-01T00:00:00Z", lang: "es", lat: 28.55, lng: -81.4 } as never;
   const open = async (x: never) => { const dir = mkdtempSync(join(tmpdir(), "pass-")), f = join(dir, "a.pkpass"); writeFileSync(f, await buildPass(x, k)); const read = (n: string) => execFileSync("unzip", ["-p", f, n]); return { dir, read, pass: JSON.parse(read("pass.json").toString()), names: Object.keys(JSON.parse(read("manifest.json").toString())) }; };
   const one = await open(a), t = one.pass.eventTicket;
-  assert.deepEqual([one.pass.passTypeIdentifier, one.pass.teamIdentifier, one.pass.voided], ["pass.com.fittte.test", "ABCDE12345", undefined]);
+  assert.deepEqual([one.pass.passTypeIdentifier, one.pass.teamIdentifier, one.pass.voided], ["pass.com.haircutte.test", "ABCDE12345", undefined]);
   assert.equal(t.secondaryFields[0].value, "Sábado, 2 de enero a las 2:30\u00a0PM"); assert.equal(t.primaryFields[0].label, "Corte para adultos"); assert.equal(t.auxiliaryFields[1].value, "$25"); assert.ok(one.names.includes("icon@2x.png"));
   // The signature really covers the manifest, with our certificate and the one that made it.
   for (const n of ["signature", "manifest.json"]) writeFileSync(join(one.dir, n), one.read(n)); writeFileSync(join(one.dir, "ca.pem"), c.wwdr);

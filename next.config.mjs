@@ -20,7 +20,7 @@ const nextConfig = {
     return { beforeFiles: [], afterFiles: [{ source: "/.well-known/apple-app-site-association", destination: "/api/app/links" }, { source: "/@:username", destination: "/u/:username" }, { source: "/@:username/photos", destination: "/u/:username/photos" }], fallback: [{ source: "/:who([a-zA-Z0-9_]{3,20})", destination: "/site/:who" }] };
   },
   async redirects() {
-    // Links people may still have from fittte.
+    // Links people may still have from the first version.
     const gone = ["/partners", "/students", "/explore", "/discover", "/saved", "/categories", "/posts", "/feed", "/p/:id*", "/service/:id*"];
     return [
       ...gone.map((source) => ({ source, destination: "/barbers", permanent: false })),

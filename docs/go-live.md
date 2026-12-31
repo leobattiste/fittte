@@ -2,7 +2,7 @@
 
 Haircutte runs on www.haircutte.com. The website and app share the domain rules in `lib/site-domain.ts`. Installed iPhone builds need this address for web-backed actions.
 
-1. **Email.** Resend sends from the verified haircutte.com domain. Configure `RESEND_API_KEY` for Haircutte and use the protected Auth email setup to verify SMTP. Support contact uses its existing inbox.
+1. **Email.** Resend sends from the verified haircutte.com domain. Configure `RESEND_API_KEY` for Haircutte and use the protected Auth email setup to verify SMTP. haircutte.com also receives mail through Resend (MX record in Vercel). Create the support@haircutte.com inbox there before a build or deploy that shows that address goes out.
 2. **Stripe.** In Settings, change the public business name to Haircutte, and register www.haircutte.com for Apple Pay. To enable Apple Pay in the signed iOS build, configure its Apple merchant ID with Stripe and set `EXPO_PUBLIC_STRIPE_APPLE_PAY_MERCHANT_ID` in the app’s build environment.
 3. **Try it once for real.** One barber, one deposit, then a refund.
 4. **iPhone app.** In Apple's developer site, Identifiers, `app.fittteonios.dqqdcm`: turn on Associated Domains, Push Notifications and Sign in with Apple. Then build it in Lovable.
@@ -20,4 +20,4 @@ Haircutte runs on www.haircutte.com. The website and app share the domain rules 
 4. Change `SUPPORT_EMAIL` and the fallback in `lib/site.ts`, and `SITE` and `HOST` in the app **only after the site answers there**. An app that points at an address that isn't live can't find places, take payments or open links, and says it couldn't connect.
 5. Run `/api/stripe/webhook-setup` and `/api/admin/auth-email` again on the deployment address.
 
-fittte's old tables (partners, bookings, posts) are left as they are. Archive them once nobody needs them.
+The first product's tables (partners, bookings, posts) are left as they are. Archive them once nobody needs them.
