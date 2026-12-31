@@ -27,7 +27,7 @@ export function ReportSheet({ open, onClose, name, subjectId, appointmentId, rev
 }
 
 /** The ··· menu on someone's page: save a barber, report or block anyone. */
-export function MemberMenu({ person, saved, onSave, className }: { person: Person; saved?: boolean; onSave?: () => void; className?: string }) {
+export function MemberMenu({ person, saved, onSave, className, dots = "h-6 w-6" }: { person: Person; saved?: boolean; onSave?: () => void; className?: string; /** The dots' own size and place. */ dots?: string }) {
   const { requireAccount, setBlocked, blocked, showToast } = useApp();
   const [reporting, setReporting] = useState(false);
   const is = blocked.includes(person.id);
@@ -36,7 +36,7 @@ export function MemberMenu({ person, saved, onSave, className }: { person: Perso
       ...(onSave ? [{ label: saved ? t("Remove from bookmarks") : t("Bookmark"), icon: Bookmark, onClick: onSave }] : []),
       { label: t("Report"), icon: Flag, onClick: () => { if (requireAccount()) setReporting(true); } },
       { label: is ? t("Unblock") : t("Block"), icon: Prohibit, danger: !is, onClick: async () => { if (requireAccount() && await setBlocked(person.id, !is)) showToast(is ? t("Unblocked") : t("Blocked")); } },
-    ]}><Dots className="h-6 w-6" /></PopMenu>
+    ]}><Dots className={dots} /></PopMenu>
     <ReportSheet open={reporting} onClose={() => setReporting(false)} name={person.name} subjectId={person.id} />
   </>;
 }

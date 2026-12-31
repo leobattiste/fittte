@@ -9,6 +9,7 @@ import { count, t } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
 import { useApp } from "@/lib/store";
 import { Thumbs } from "./gallery";
+import { MemberMenu } from "./report-sheet";
 import { far } from "@/lib/units";
 import { Avatar } from "./ui";
 
@@ -40,14 +41,19 @@ export function useSaved(barber: string, saved: boolean): [boolean, () => Promis
   }];
 }
 
-/** One barber in a list: photo, name and address; three cuts side by side; then if they're open, how good and how much. */
+/** One barber in a list: photo, name and address, with ··· in the corner; three cuts side by side; then if they're open, how good and how much. */
 export function BarberRow({ b }: { b: Barber }) {
   const photos = b.gallery?.length ? b.gallery : b.coverUrl ? [b.coverUrl] : [], hours = openText(b);
+  const { me, blocked } = useApp(), [saved, toggleSaved] = useSaved(b.id, b.saved);
+  if (blocked.includes(b.id)) return null;
+  const mine = b.id === me?.id;
   return (
-    <article className="card min-w-0 overflow-hidden py-4">
+    <article className="card relative min-w-0 overflow-hidden py-4">
+      {/* The dots themselves end 16px from the top and right, like everything else in the card; only the space to tap is bigger. */}
+      {!mine && <MemberMenu person={b} saved={saved} onSave={() => void toggleSaved()} className="absolute right-0 top-0 z-10 h-11 w-11 transition-opacity active:opacity-60" dots="absolute right-3 top-1.5 h-6 w-6" />}
       <Link href={profileHref(b)} className="flex items-center gap-3 px-4 transition-opacity active:opacity-60">
         <Avatar person={b} size={48} />
-        <span className="min-w-0 flex-1"><h3 className="truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]">{b.name}</h3>
+        <span className="min-w-0 flex-1"><h3 className={clsx("truncate text-[18px] font-semibold leading-[23px] tracking-[-0.02em]", !mine && "pr-7")}>{b.name}</h3>
           <span className="mt-0.5 block truncate text-subhead text-muted">{addressText(b)}{b.miles != null ? ` · ${far(b.miles)}` : ""}</span></span>
       </Link>
       <Thumbs photos={photos} alt={t("A cut by {name}", { name: b.name })} href={profileHref(b)} className="mt-3" />
