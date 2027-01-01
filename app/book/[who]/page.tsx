@@ -132,7 +132,7 @@ function Book() {
         {deposit > 0 && <Row label={b.instant ? t("Deposit now") : t("Deposit once accepted")} detail={<span className="tabular-nums">{dollars(deposit)}</span>} />}
         {!moving && q.rest > 0 && <Row label={t("In person")} sub={payNames(b.payMethods) || undefined} detail={<span className="tabular-nums">{dollars(q.rest)}</span>} />}
       </Group>}
-      {time && !moving && <Group header={t("Booking rules")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
+      {time && !moving && <Group header={t("Policy")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
 
       <div className="footer-fade sticky bottom-0 z-10 mt-4 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8"><Button className="w-full" disabled={!time || busy || needsSpot || Boolean(far)} onClick={() => void submit()}>{busy ? t("One moment…") : !minutes ? t("Pick a service") : !time ? t("Pick a time") : needsSpot ? t("Add your address") : label}</Button></div>
       <DemoCheckout a={demo} onClose={() => { setDemo(null); setDone(pending.current); }} />

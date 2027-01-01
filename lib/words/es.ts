@@ -241,7 +241,6 @@ export const es: Record<string, string> = {
   "Deposit now": "Depósito ahora",
   "Deposit once accepted": "Depósito cuando acepte",
   "In person": "En persona",
-  "Booking rules": "Reglas de reserva",
   "Pick a service": "Elige un servicio",
   "Pick a time": "Elige una hora",
   "We couldn't load your Dashboard. Check your connection and try again.": "No pudimos cargar tu Panel. Revisa tu conexión e inténtalo de nuevo.",
@@ -530,7 +529,6 @@ export const es: Record<string, string> = {
   "This barber isn't taking bookings right now.": "Este barbero no recibe reservas por ahora.",
   "About this barber": "Sobre este barbero",
   "Details": "Detalles",
-  "Rules": "Reglas",
   "Reviews": "Reseñas",
   "Takes": "Acepta",
   "Website": "Sitio web",
@@ -2061,4 +2059,7 @@ export const es: Record<string, string> = {
   "Your subscription isn't active right now": "Tu suscripción no está activa ahora",
   "You've used all your visits this month": "Ya usaste todas tus visitas de este mes",
   "Your subscription doesn't cover these services": "Tu suscripción no cubre estos servicios",
+  "Hours": "Horario",
+  "Policy": "Políticas",
+  "Links": "Enlaces",
 };

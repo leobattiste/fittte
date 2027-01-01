@@ -196,7 +196,6 @@ export const fr: Record<string, string> = {
   "None planned": "Rien de prévu",
   "{n} photo": "{n} photo",
   "{n} photos": "{n} photos",
-  "Booking rules": "Règles de réservation",
   "Books instantly": "Réservation immédiate",
   "You approve each request": "Vous approuvez chaque demande",
   "free until {n} h before": "gratuit jusqu'à {n} h avant",
@@ -1125,7 +1124,6 @@ export const fr: Record<string, string> = {
   "Distance": "Distance",
   "Rated": "Mieux notés",
   "About this barber": "À propos de ce barbier",
-  "Rules": "Règles",
   "Closed for now": "Fermé pour le moment",
   "Open until {time}": "Ouvert jusqu'à {time}",
   "Opens {day}": "Ouvre {day}",
@@ -2061,4 +2059,7 @@ export const fr: Record<string, string> = {
   "Your subscription isn't active right now": "Votre abonnement n'est pas actif en ce moment",
   "You've used all your visits this month": "Vous avez utilisé toutes vos visites de ce mois",
   "Your subscription doesn't cover these services": "Votre abonnement ne couvre pas ces services",
+  "Hours": "Horaires",
+  "Policy": "Conditions",
+  "Links": "Liens",
 };
