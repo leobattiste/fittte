@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { AvailabilityEditor, BookingEditor, PersonalEditor, PhotosEditor, PlaceEditor, ProfileEditor, ServicesEditor, TimeOffEditor } from "@/components/barber-editors";
 import { Receipt } from "@/components/appointment";
 import { MyGiftCards } from "@/components/gift-cards";
+import { MySubscriptions } from "@/components/subscriptions";
 import { CheckoutForm, type CheckoutSession } from "@/components/in-app-checkout";
 import { PopMenu } from "@/components/pop-menu";
 import { ChangeEmail } from "@/components/change-email";
 import { DeleteAccountSheet } from "@/components/delete-account";
 import { ProfileForm } from "@/components/profile-form";
 import { ShareSheet } from "@/components/share-sheet";
-import { Bank, Bug, Bulb, Calendar, CalendarPlus, Camera, Chat, Check, Copy, Card, Envelope, Eye, FileText, IdCard, LinkIcon, Lock, MapPin, Pause, Phone, Prohibit, Gift, Dots, Percent, Plus, Star, Qr, Question, ReceiptIcon_, Scissors, Shield, Sliders, Trash, UserCircle, Users, Wallet } from "@/components/icons";
+import { Bank, Bug, Bulb, Calendar, CalendarPlus, Camera, Chat, Check, Copy, Card, Envelope, Eye, FileText, IdCard, LinkIcon, Lock, MapPin, Pause, Phone, Prohibit, Gift, Dots, Percent, Plus, Star, Qr, Question, ReceiptIcon_, Renew, Scissors, Shield, Sliders, Trash, UserCircle, Users, Wallet } from "@/components/icons";
 import { Avatar, Button, Empty, Group, LoadError, Row, Segmented, Sheet, Skeleton, Switch } from "@/components/ui";
 import { isUpcoming, myAppointments, pauseBarber, serviceNames, takeBookings, type Appointment } from "@/lib/barbers";
 import { useAlerts } from "@/lib/device-alerts";
@@ -141,6 +142,7 @@ function Data() {
 function Payments() {
   return <Group className="!pt-1">
     <Row icon={<Card className={icon} />} label={t("Payment methods")} href="/settings/methods" />
+    <Row icon={<Renew className={icon} />} label={t("Subscriptions")} href="/settings/subscriptions" />
     <Row icon={<Gift className={icon} />} label={t("Gift cards")} href="/settings/gifts" />
     <Row icon={<Bank className={icon} />} label={t("Transaction history")} href="/settings/transactions" />
     <Row icon={<ReceiptIcon_ className={icon} />} label={t("Receipts")} href="/settings/receipts" />
@@ -259,6 +261,7 @@ function Tools() {
       <Row icon={<Qr className={icon} />} label={t("Booking QR code")} onClick={() => setQr(true)} chevron />
       <Row icon={<Calendar className={icon} />} label={t("Calendar synchronization")} href="/settings/calendar" />
       <Row icon={<Percent className={icon} />} label={t("Offers")} sub={t("Money off for slow days or new clients.")} href="/dashboard/offers" />
+      <Row icon={<Renew className={icon} />} label={t("Client subscriptions")} sub={t("One price a month for your regulars.")} href="/dashboard/subscriptions" />
       <Row icon={<Gift className={icon} />} label={t("Gift cards")} sub={t("Sell them on your page, use them at the shop.")} href="/dashboard/gifts" />
       <Row icon={<Scissors className={icon} />} label={t("Studio")} sub={t("Cards, menus, flyers, posts and signs.")} href="/dashboard/studio" />
     </Group>
@@ -301,7 +304,7 @@ export const SETTINGS: Record<string, { title: string; Page: React.ComponentType
   email: { title: "Email address", Page: ChangeEmail }, phone: { title: "Phone number", Page: PhoneNumber }, connected: { title: "Connected accounts", Page: Connected },
   preferences: { title: "Preferences", Page: Preferences }, notifications: { title: "Notifications", Page: NotificationSettings },
   privacy: { title: "Privacy", Page: Privacy }, blocked: { title: "Blocked accounts", Page: BlockedAccounts }, data: { title: "Data and permissions", Page: Data },
-  payments: { title: "Payments", Page: Payments }, methods: { title: "Payment methods", Page: Methods }, gifts: { title: "Gift cards", Page: MyGiftCards }, transactions: { title: "Transaction history", Page: () => <Money all={false} /> }, receipts: { title: "Receipts", Page: () => <Money all /> },
+  payments: { title: "Payments", Page: Payments }, methods: { title: "Payment methods", Page: Methods }, gifts: { title: "Gift cards", Page: MyGiftCards }, subscriptions: { title: "Subscriptions", Page: MySubscriptions }, transactions: { title: "Transaction history", Page: () => <Money all={false} /> }, receipts: { title: "Receipts", Page: () => <Money all /> },
   integrations: { title: "Integrations", Page: Integrations }, calendar: { title: "Calendar synchronization", Page: CalendarSync }, wallet: { title: "Apple Wallet", Page: WalletPage },
   business: { title: "Business", Page: forBarber(Business) }, page: { title: "Professional profile", Page: forBarber(ProfileEditor) }, place: { title: "Where you work", Page: forBarber(PlaceEditor) }, services: { title: "Services and prices", Page: forBarber(ServicesEditor) },
   hours: { title: "Availability", Page: forBarber(AvailabilityEditor) }, off: { title: "Time off", Page: forBarber(TimeOffEditor) }, photos: { title: "Portfolio", Page: forBarber(PhotosEditor) }, me: { title: "Personal information", Page: forBarber(PersonalEditor) },

@@ -120,7 +120,7 @@ function Setup({ e }: { e: Editor }) {
     <>
       <Group>{rows.map(([k, l, s]) => <Row key={k} label={l} sub={s} onClick={() => setPart(k)} chevron />)}</Group>
       <Group footer={b.payouts ? undefined : t("Needed only if you want to take deposits. Without it, clients pay you in person.")}><Row label={t("Payouts")} sub={b.payouts ? t("Ready. Deposits go to your bank.") : t("Set up")} href="/dashboard/payouts" /></Group>
-      <Group><Row label={t("Offers")} sub={t("Money off for slow days or new clients.")} href="/dashboard/offers" /><Row label={t("Gift cards")} sub={t("Sell them on your page, use them at the shop.")} href="/dashboard/gifts" /></Group>
+      <Group><Row label={t("Offers")} sub={t("Money off for slow days or new clients.")} href="/dashboard/offers" /><Row label={t("Client subscriptions")} sub={t("One price a month for your regulars.")} href="/dashboard/subscriptions" /><Row label={t("Gift cards")} sub={t("Sell them on your page, use them at the shop.")} href="/dashboard/gifts" /></Group>
       <Group><Row label={t("Your website")} sub={t("Made from your page, with your own link.")} href="/dashboard/website" /><Row label={t("Studio")} sub={t("Cards, menus, flyers, posts and signs.")} href="/dashboard/studio" /><Row label={t("Plan")} sub={planLine(b.plan)} href="/dashboard/plan" /></Group>
       <Group footer={b.status === "live" ? t("Pausing hides your page. Appointments you already have stay.") : undefined}><Row label={b.status === "live" ? t("Pause my page") : t("Go live again")} onClick={() => void run(() => pauseBarber(b.status === "live"), b.status === "live" ? t("Your page is paused") : t("Your page is live"))} /></Group>
       <Sheet open={part !== null} onClose={() => { setPart(null); router.refresh(); }} title={rows.find(([k]) => k === part)?.[1] ?? ""}>
@@ -135,12 +135,13 @@ function Earnings({ b, list }: { b: MyBarber; list: Appointment[] }) {
   const [y, m] = useMemo(() => { const [yy, mm] = dateIn(new Date(), b.timezone).split("-").map(Number), n = yy * 12 + mm - 1 - back; return [Math.floor(n / 12), n % 12]; }, [b.timezone, back]);
   const key = `${y}-${String(m + 1).padStart(2, "0")}`, its = list.filter((a) => dateIn(a.startsAt, b.timezone).startsWith(key));
   const done = its.filter((a) => a.status === "completed"), sum = (l: Appointment[], f: (a: Appointment) => number) => l.reduce((n, a) => n + f(a), 0);
+  const covered = sum(done, (a) => a.subCents ?? 0);
   const kept = its.filter((a) => ["paid", "kept"].includes(a.deposit)), returned = its.filter((a) => ["refund_due", "refunded"].includes(a.deposit)), money = its.filter((a) => ["paid", "kept", "refund_due", "refunded"].includes(a.deposit));
   const round = "pressable grid h-11 w-11 shrink-0 place-items-center rounded-full glass-ctl disabled:text-faint";
   return (
     <div>
       <div className="flex items-center gap-2 px-4 pt-4"><button type="button" aria-label={t("Earlier")} onClick={() => setBack(back + 1)} className={round}><CaretLeft className="h-5 w-5" /></button><p className="flex-1 text-center text-headline first-letter:uppercase">{monthName(m)} {y}</p><button type="button" aria-label={t("Later")} disabled={!back} onClick={() => setBack(back - 1)} className={round}><CaretRight className="h-5 w-5" /></button></div>
-      <div className="mx-4 mt-4 card p-4"><p className="text-subhead text-muted">{t("Cuts done")}</p><p className="text-title1 tabular-nums text-money">{dollars(sum(done, (a) => a.priceCents))}</p><p className="text-subhead text-muted">{count(done.length, "{n} appointment, at your listed prices", "{n} appointments, at your listed prices")}</p></div>
+      <div className="mx-4 mt-4 card p-4"><p className="text-subhead text-muted">{t("Cuts done")}</p><p className="text-title1 tabular-nums text-money">{dollars(sum(done, (a) => a.priceCents))}</p><p className="text-subhead text-muted">{count(done.length, "{n} appointment, at your listed prices", "{n} appointments, at your listed prices")}</p>{covered > 0 && <p className="text-subhead text-muted">{t("Plus {amount} of cuts paid for by subscriptions.", { amount: dollars(covered) })}</p>}</div>
       <Group footer={t("Stripe's card fee, 2.9% + 30¢, comes out of each deposit. We take nothing.")}>
         <Row label={t("Deposits received")} detail={<span className="tabular-nums">{dollars(sum(kept, (a) => a.depositCents))}</span>} />
         <Row label={t("Kept from late cancels and missed visits")} detail={<span className="tabular-nums">{dollars(sum(its.filter((a) => a.deposit === "kept"), (a) => a.depositCents))}</span>} />

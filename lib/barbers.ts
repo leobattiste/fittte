@@ -2,6 +2,7 @@ import { looksFor, plain, readSearch } from "./assist";
 import { count, addDays, dateIn, fullDay, LANGS, moment, shortDay, shortTime, t, translate, weekday, type Day } from "./i18n";
 import type { Plan } from "./plans";
 import type { Deal } from "./offers";
+import type { ClientPlan, ClientSub } from "./subs";
 import { errText, getSupabase } from "./supabase";
 
 /*
@@ -100,7 +101,7 @@ export const filterReviews = (list: Review[], f: ReviewFilter) => list.filter((r
 export const reviewFilters = (list: Review[]): [ReviewFilter, string][] => (["all", "5", "4", "3", "2", "1", "photo"] as const).map((f) => [f, filterReviews(list, f).length] as const).filter(([f, n]) => f === "all" || n > 0)
   .map(([f, n]) => [f, `${f === "all" ? t("All reviews") : f === "photo" ? t("With photos") : count(Number(f), "{n} star", "{n} stars")} (${n})`]);
 export interface BarberLinks { instagram?: string; tiktok?: string; facebook?: string; website?: string }
-export interface BarberDetail extends Barber { bio: string; links: BarberLinks; directions: string; payMethods: string[]; moveHours: number; lateMin: number; noShow: "keep" | "refund"; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[]; /** Offers running now or soon. */ deals?: Deal[]; /** They haven't booked here yet. */ firstVisit?: boolean; /** Sells gift cards. */ gifts?: boolean }
+export interface BarberDetail extends Barber { bio: string; links: BarberLinks; directions: string; payMethods: string[]; moveHours: number; lateMin: number; noShow: "keep" | "refund"; hours: Hours; joined: string; services: Service[]; photos: Photo[]; reviewList: Review[]; /** Offers running now or soon. */ deals?: Deal[]; /** They haven't booked here yet. */ firstVisit?: boolean; /** Sells gift cards. */ gifts?: boolean; /** Subscriptions they sell. */ plans?: ClientPlan[]; /** The one this person has with them. */ sub?: ClientSub | null }
 
 export type AppointmentStatus = "requested" | "held" | "confirmed" | "completed" | "no_show" | "cancelled" | "declined";
 export type Deposit = "none" | "due" | "paid" | "refund_due" | "refunded" | "kept";
@@ -108,6 +109,7 @@ export interface Appointment {
   id: string; side: "barber" | "client"; barberId: string | null; clientId: string | null; walkIn: boolean; startsAt: string; endsAt: string; timezone: string;
   services: { id: string; name: string; priceCents: number; minutes: number }[]; /** After the offer. */ priceCents: number; depositCents: number; deposit: Deposit; paidAt: string | null;
   /** The offer that made it cheaper. */ offer?: string | null; offCents?: number; /** Taken from a gift card, and how much of that wasn't given back. */ giftCents?: number; giftLeft?: number; /** What the barber keeps of the gift card if a deposit would be kept. */ giftStake?: number;
+  /** The subscription it was booked with, what that covers (already off the price), and whether the visit is still used. */ subName?: string | null; subCents?: number; subUsed?: boolean;
   status: AppointmentStatus; holdUntil: string | null; place: PlaceType; /** False while the exact place is still hidden: then `shop` is only the area. */ exact: boolean; shop: string; directions: string; miles: number | null;
   note: string; photoUrl: string | null; cancelHours: number; moveHours: number; lateMin: number; noShow: "keep" | "refund"; cancelReason: string | null; cancelledByMe: boolean | null;
   createdAt: string; reviewed: boolean; visits: number | null; /** The client's number, for the barber, once it's confirmed. */ phone?: string | null; refund?: boolean; demo?: boolean;
@@ -239,15 +241,16 @@ export function statusText(a: Appointment, now = Date.now()): string {
 }
 /** What's left to pay at the shop. */
 export const inPerson = (a: Pick<Appointment, "priceCents" | "depositCents" | "deposit" | "giftCents">) => Math.max(0, a.priceCents - (["paid", "due"].includes(a.deposit) ? a.depositCents : 0) - (a.giftCents ?? 0));
-export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "priceCents" | "status" | "giftCents">, money: (c: number) => string): string | null {
-  const rest = inPerson(a), v = { amount: money(a.depositCents), rest: money(rest) }, over = ["cancelled", "declined", "no_show"].includes(a.status), gift = a.giftCents && !over ? `${t("{amount} by gift card", { amount: money(a.giftCents) })}, ` : "";
+export function depositText(a: Pick<Appointment, "deposit" | "depositCents" | "priceCents" | "status" | "giftCents" | "subName">, money: (c: number) => string): string | null {
+  const rest = inPerson(a), v = { amount: money(a.depositCents), rest: money(rest) }, over = ["cancelled", "declined", "no_show"].includes(a.status), sub = Boolean(a.subName) && !over,
+    gift = (sub ? `${t("Subscription visit")}, ` : "") + (a.giftCents && !over ? `${t("{amount} by gift card", { amount: money(a.giftCents) })}, ` : "");
   switch (a.deposit) {
     case "due": return a.status === "held" ? gift + t("{amount} deposit due", v) : null;
     case "paid": return gift + (rest === 0 ? t("{amount} paid", v) : t("{amount} deposit paid, {rest} in person", v));
     case "refund_due": return t("{amount} deposit is being refunded", v);
     case "refunded": return t("{amount} deposit refunded", v);
     case "kept": return t("{amount} deposit kept by the barber", v);
-    default: return over ? null : gift && rest === 0 ? t("Paid with a gift card") : gift + t("{amount} in person", { amount: money(rest) });
+    default: return over ? null : sub && a.priceCents === 0 ? t("Covered by the subscription") : gift && rest === 0 ? t("Paid with a gift card") : gift + t("{amount} in person", { amount: money(rest) });
   }
 }
 

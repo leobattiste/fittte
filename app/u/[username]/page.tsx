@@ -9,6 +9,7 @@ import { HeaderSlot } from "@/components/back";
 import { MemberMenu } from "@/components/report-sheet";
 import { ShareSheet } from "@/components/share-sheet";
 import { Reviews } from "@/components/reviews";
+import { PlansHere } from "@/components/subscriptions";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
 import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, payNames, photosOf, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
@@ -36,13 +37,13 @@ export default function ProfilePage() {
 
   if (failed) return <LoadError text={t("We couldn't load this page. Check your connection and try again.")} onRetry={() => void load()} />;
   if (b === undefined) return <div className="px-4"><Skeleton className="h-[120px]" /><Skeleton className="mt-4 h-[380px]" /></div>;
-  if (b) return <BarberPage b={b} />;
+  if (b) return <BarberPage b={b} onChange={() => void load()} />;
   return person ? <MemberPage p={person} /> : <Empty page title={t("This page isn't available")} text={t("The link may be old, or the barber may have closed their page.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
 }
 
 type Tab = "details" | "services" | "rules" | "reviews";
 /** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, the rules, and what people say. All photos have their own page. */
-function BarberPage({ b }: { b: BarberDetail }) {
+function BarberPage({ b, onChange }: { b: BarberDetail; onChange: () => void }) {
   const { me, requireAccount } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("services");
@@ -110,6 +111,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
               <span className="shrink-0 text-headline tabular-nums">{dollars(s.priceCents)}</span></>;
             return live && !mine ? <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="flex w-full items-start gap-3 p-4 text-left transition-colors active:bg-ink/5">{body}<Tick on={on} /></button> : <div key={s.id} className="flex items-start gap-3 p-4">{body}</div>;
           })}</Group>))}
+        <PlansHere b={b} mine={mine} onChange={onChange} />
         {b.gifts && !mine && <Group><Row label={t("Gift card")} sub={t("Give a visit with {name}", { name: b.name })} href={`/gift/${b.username ?? b.id}`} /></Group>}
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}

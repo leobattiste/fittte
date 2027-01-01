@@ -24,9 +24,15 @@ test("the best offer wins, only inside its days, its services and for who it's f
 });
 test("an offer comes off first, a gift card covers the deposit, and tiny deposits aren't charged", () => {
   const day = "2026-12-30", q = (o: Partial<Parameters<typeof quote>[0]> = {}) => quote({ services: [cut], day, isNew: true, ...o });
-  assert.deepEqual(q(), { list: 3500, deal: null, price: 3500, gift: 0, deposit: 1000, rest: 2500 });
-  assert.deepEqual(q({ deals: [deal({ kind: "amount", value: 3000 })], gift: { balanceCents: 300 } }), { list: 3500, deal: { id: "x", name: "D", off: 3000 }, price: 500, gift: 300, deposit: 200, rest: 0 });
-  assert.deepEqual(q({ gift: { balanceCents: 960 } }), { list: 3500, deal: null, price: 3500, gift: 960, deposit: 0, rest: 2540 }); assert.equal(q({ gift: { balanceCents: 9999 } }).rest, 0);
+  assert.deepEqual(q(), { list: 3500, cover: 0, deal: null, price: 3500, gift: 0, deposit: 1000, rest: 2500 });
+  assert.deepEqual(q({ deals: [deal({ kind: "amount", value: 3000 })], gift: { balanceCents: 300 } }), { list: 3500, cover: 0, deal: { id: "x", name: "D", off: 3000 }, price: 500, gift: 300, deposit: 200, rest: 0 });
+  assert.deepEqual(q({ gift: { balanceCents: 960 } }), { list: 3500, cover: 0, deal: null, price: 3500, gift: 960, deposit: 0, rest: 2540 }); assert.equal(q({ gift: { balanceCents: 9999 } }).rest, 0);
+});
+test("a subscription covers its services; offers, gift cards and the deposit are about the rest", () => {
+  const sub = { serviceIds: [cut.id] }, q = (services: (typeof cut)[], more: Partial<Parameters<typeof quote>[0]> = {}) => quote({ services, day: "2026-12-30", isNew: true, sub, ...more });
+  assert.deepEqual(q([cut], { gift: { balanceCents: 5000 }, deals: [deal({})] }), { list: 3500, cover: 3500, deal: null, price: 0, gift: 0, deposit: 0, rest: 0 });
+  const both = q([cut, beard], { deals: [deal({})] }); assert.equal(both.cover, 3500); assert.equal(both.deal!.off, 153); assert.equal(both.price, beard.priceCents - 153); assert.equal(both.deposit, beard.depositCents < 50 ? 0 : beard.depositCents);
+  assert.equal(q([beard]).cover, 0);
 });
 
 /* ───────── Saved cards ───────── */

@@ -147,6 +147,9 @@ Deposits and gift cards use the same sheet: saved cards as rows with a check, "A
 ### Gift cards (`components/gift-cards.tsx`)
 `GiftFace` is the one ink-colored card: the barber, what's left in 40px, "Gift card". Codes are written ABCD-EFGH-JKLM with a square to scan, always dark on white. A gift card is always for one barber, never for Haircutte as a whole. The code sits after the "#" in links, so no server sees it.
 
+### Subscriptions (`components/subscriptions.tsx`)
+A barber's own plans for regulars: a price a month for 1 to 8 visits. Rows under "Subscriptions" on the barber page: the name, visits and services under it, "$60 a month" at the end. The row opens a sheet with what it covers, the rules in one plain paragraph, and the terms right above the one solid button, which says the price. Once they have it, that place shows "Your subscription" instead. On the booking page it's a switch, on by default, and its own line under Price. Say "subscription" for what clients pay barbers, "plan" or "membership" for what barbers pay us. Cancelling takes two taps and never asks why.
+
 ### Offers
 Rows under "Offers": the name, who and until when, "10% off" at the end. On the booking page the offer has its own line between Price and Total, in green. Never a banner, a countdown or a crossed-out price. Someone who has been there doesn't see offers for new clients.
 
@@ -213,7 +216,8 @@ Rules:
 | Payouts (`/dashboard/payouts`) | Stripe's own forms inside our page, in our colors. Needed only for deposits. |
 | Messages, Notifications | The first row (`components/list-top.tsx`): a dropdown on the left (All, Appointments, Messages, Reviews; or Inbox, Unread, Requests), then a broom that clears what is shown, after asking, and the gear. Swipe a line right for read or unread, left to clear or delete (`components/swipe-row.tsx`); with a mouse the same two buttons show on hover. Deleting a conversation hides it for that person only. Notifications in groups: Today, This week, Earlier; new ones keep a blue dot for the visit, and one marked unread by hand stays unread. Tapping a message opens its options (react, copy, unsend). |
 | Profile (`/profile`) | You, then Bookmarks and "Become a barber", Settings (Account, Preferences, Notifications, Privacy, Payments, Integrations), For barbers (Business, Booking preferences, Appointment policies, Listing, Payouts, Membership, Professional tools, customer mode), More (Support, Legal, About, Share), and last Log out and Delete account. This page stays a short list: no switches, every line opens its own page. |
-| Settings (`/settings/…`) | One page per line, all in `components/settings.tsx` (`SETTINGS`). Only show an option that works today: no currency, gift cards, saved cards or promotional offers until they exist. |
+| Settings (`/settings/…`) | One page per line, all in `components/settings.tsx` (`SETTINGS`). Only show an option that works today. Payments holds cards, Subscriptions, Gift cards, transactions and receipts. |
+| Client subscriptions (`/dashboard/subscriptions`) | New subscription, then one group per plan with "On your page", then Subscribers and Ended. Opening a subscriber shows what's left, Message, Stop renewing and End now. |
 | Plan (`/dashboard/plan`) | What they pay and when, switch, update card, cancel, receipts. No plan yet: pick monthly or yearly, then Stripe's form in the page. |
 | Your website (`/dashboard/website`, public at `/username`) | On or off, style, background, one of eight colors, a line, what it shows. Everything else comes from the barber page, so nothing is typed twice. |
 | Studio (`/dashboard/studio`) | Eight designs filled in from the barber page (`lib/studio.ts` draws them, the screen and the file are the same drawing). Save as a picture, PDF or contact file. |

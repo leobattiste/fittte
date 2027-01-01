@@ -29,6 +29,9 @@ export const cardOver = (c: SavedCard, now = new Date()) => c.year * 12 + c.mont
 /** Fills in a gift card, so it can be paid for. */
 export const startGift = (g: { barber: string; cents: number; name: string; email: string; message: string }) => post<{ id: string }>("/api/gifts", { action: "start", ...g });
 export const refundGift = (id: string) => post("/api/gifts", { action: "refund", id });
+export type SubStart = Partial<CheckoutSession> & { id?: string; session?: string; done?: boolean };
+/** Everything about a subscription to a barber that Stripe has to know. Opening checkout gives a form to show; "finish" and "finish_card" check it. */
+export const subAction = <T = SubStart>(action: "start" | "finish" | "cancel" | "keep" | "card" | "finish_card" | "receipts" | "stop" | "end", more: { id?: string; plan?: string; session?: string }) => post<T>("/api/subscriptions", { action, ...more });
 /** A barber's own address for their website. */
 export interface DomainState { /** Only for "test": Vercel accepts the token. */ works?: boolean; /** False until it's set up on our side. */ on: boolean; username: string | null; domain: string | null; live: boolean; lines: { type: string; name: string; value: string }[] }
 export const ownDomain = (action: "check" | "add" | "remove" | "test", domain?: string) => post<DomainState>("/api/barber/domain", { action, domain });

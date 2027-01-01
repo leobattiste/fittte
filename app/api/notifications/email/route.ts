@@ -18,7 +18,7 @@ async function push(id: string) {
     if (error) throw new Error("Couldn't load the notification for push");
     const n = data as (EmailNotice & { user_id: string; devices: Device[]; web: Browser[] }) | null;
     if (!n) return;
-    const b = n.kind === "booking" ? readBody(n.body) : null, booking = b?.id && /^[0-9a-f-]{36}$/.test(b.id) && !/^(gift_|offer$)/.test(b.event) ? b.id : null;
+    const b = n.kind === "booking" ? readBody(n.body) : null, booking = b?.id && /^[0-9a-f-]{36}$/.test(b.id) && !/^(gift_|sub_|offer$)/.test(b.event) ? b.id : null;
     const wallet = booking ? refreshPass(booking).catch((e) => { Sentry.captureException(e, { tags: { area: "wallet" } }); }) : null;
     const m = n.devices?.length || n.web?.length ? composeNotificationEmail(n) : null, text = m && { title: m.subject, ...(n.kind === "booking" ? { body: m.text } : {}) };
     if (m && text) {

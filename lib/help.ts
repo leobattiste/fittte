@@ -24,6 +24,13 @@ export const HELP: [string, [string, string][]][] = [
     ["Can I get a gift card refunded?", "Ask the barber. They got the money, so they send back what's left, to the card that paid."],
     ["How do I hear about offers?", "Turn on Promotional offers in Profile, Notifications. Barbers you've been to can then send you one, at most once a week each. They never come by email."],
   ]],
+  ["Subscriptions to a barber", [
+    ["What is a subscription?", "Some barbers offer a number of visits for one price a month. You'll see it on their page, under Services. It's only good with that barber."],
+    ["How do I use my subscription?", "Book as usual. It's used by itself when it covers a service you picked, and you can turn that off. One visit covers all of its services in the same appointment."],
+    ["Do my visits roll over?", "No. You get new ones each time a month is paid, and what you didn't use is gone. A visit counts in the month you book it, and the appointment can be later."],
+    ["What if I cancel an appointment I booked with it?", "Cancel in time, or if the barber cancels, and the visit goes back to your subscription. If you cancel too late it counts as used. For a missed visit, the barber's rule decides."],
+    ["How do I cancel my subscription?", "In Profile, Payments, Subscriptions. You keep it until the end of the month you paid for. For a refund, ask the barber: they have the money."],
+  ]],
   ["For barbers", [
     ["Who can join?", "Barbers 18 or older who hold the license their state requires, in a barbershop, a private studio or going to clients. Every licensed barber is welcome."],
     ["What does it cost?", "Website membership is $14.99 a month or $140.99 a year in USD, after a 14-day trial if eligible. On iPhone, the App Store shows your local price and the same 14 days free. Membership includes your page, bookings, website and Studio."],
@@ -34,6 +41,8 @@ export const HELP: [string, [string, string][]][] = [
     ["How do I get deposits?", "Set up payouts in Dashboard, then choose a deposit in Booking preferences: none, $10 or the full price. Stripe's card fee, 2.9% + 30¢, comes out of each deposit and the rest goes to your bank."],
     ["How do I make an offer?", "In Dashboard, Setup, Offers. Pick a percent or dollars off, the services and the dates. It comes off the price when someone books, and you can send it to clients who asked for offers."],
     ["How do I sell gift cards?", "Set up payouts, then turn them on in Dashboard, Setup, Gift cards. The money goes to your balance right away, less Stripe's card fee. You honor the card, or refund what's left."],
+    ["How do I sell subscriptions?", "Set up payouts, then make one in Dashboard, Setup, Client subscriptions: a name, the services, how many visits a month and the price. Clients pay by card each month, and it goes to your balance less Stripe's fees, 3.6% + 30¢."],
+    ["Can I end a client's subscription?", "Yes, in Client subscriptions. Stop it from renewing, or end it now and refund the month. To end it now, first cancel the visits it's paying for."],
     ["Can two people book the same time?", "No. Each time can only be taken once, including walk-ins you add and time you block."],
     ["Someone didn't show up", "Open the appointment after its start time and choose They didn't show up, once your waiting time has passed. The deposit follows your missed visit rule."],
     ["Can I go on vacation?", "Yes. Block those days in Dashboard, or pause your page to hide it for a while."],

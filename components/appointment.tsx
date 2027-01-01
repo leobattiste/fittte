@@ -8,6 +8,7 @@ import { dollars, shortDate } from "@/lib/format";
 import { count, exactWhen, lengthText, t, timeOf, whenText } from "@/lib/i18n";
 import { bookHref, profileHref } from "@/lib/links";
 import { cancelGift } from "@/lib/offers";
+import { cancelSub } from "@/lib/subs";
 import { sendRefund } from "@/lib/pay";
 import { SITE } from "@/lib/site";
 import { useApp } from "@/lib/store";
@@ -100,11 +101,11 @@ export function AppointmentCard({ a, onChange, on }: { a: Appointment; onChange:
         <div className="px-4"><p className="px-4 text-body">{a.deposit !== "paid" ? t("The time opens up for someone else.")
           : barber ? t("{name} gets the {amount} deposit back.", { name, amount: dollars(a.depositCents) })
           : free ? t("You get your {amount} deposit back.", { amount: dollars(a.depositCents) })
-          : t("It's within {n} hours of your appointment, so the barber keeps the {amount} deposit.", { n: a.cancelHours, amount: dollars(a.depositCents) })}</p>{cancelGift(a, free, dollars) && <p className="px-4 pt-2 text-body">{cancelGift(a, free, dollars)}</p>}
+          : t("It's within {n} hours of your appointment, so the barber keeps the {amount} deposit.", { n: a.cancelHours, amount: dollars(a.depositCents) })}</p>{cancelGift(a, free, dollars) && <p className="px-4 pt-2 text-body">{cancelGift(a, free, dollars)}</p>}{cancelSub(a, free) && <p className="px-4 pt-2 text-body">{cancelSub(a, free)}</p>}
           <CancelForm busy={busy} onSend={(reason) => void act("cancel", t("Cancelled"), reason)} /></div>
       </Sheet>
       <Sheet open={sheet === "noshow"} onClose={() => setSheet(null)} title={t("They didn't show up")} detent="auto">
-        <div className="px-4"><p className="px-4 text-body">{a.deposit === "paid" && a.noShow === "refund" ? t("{name} gets the {amount} deposit back, as your rules say.", { name, amount: dollars(a.depositCents) }) : a.deposit === "paid" ? t("You keep the {amount} deposit. We tell {name} the appointment was missed.", { amount: dollars(a.depositCents), name }) : t("We tell {name} the appointment was missed.", { name })}</p><Button className="mt-4 w-full" disabled={busy} onClick={() => void act("no_show", t("Marked as missed"))}>{t("Mark as missed")}</Button></div>
+        <div className="px-4"><p className="px-4 text-body">{a.deposit === "paid" && a.noShow === "refund" ? t("{name} gets the {amount} deposit back, as your rules say.", { name, amount: dollars(a.depositCents) }) : a.deposit === "paid" ? t("You keep the {amount} deposit. We tell {name} the appointment was missed.", { amount: dollars(a.depositCents), name }) : t("We tell {name} the appointment was missed.", { name })}{a.subUsed && ` ${a.noShow === "refund" ? t("The visit goes back to their subscription.") : t("The visit stays used on their subscription.")}`}</p><Button className="mt-4 w-full" disabled={busy} onClick={() => void act("no_show", t("Marked as missed"))}>{t("Mark as missed")}</Button></div>
       </Sheet>
       <Sheet open={sheet === "receipt"} onClose={() => setSheet(null)} title={t("Receipt")} detent="auto"><Receipt a={a} /></Sheet>
       {sheet === "move" && <MoveSheet a={a} onClose={() => setSheet(null)} onDone={onChange} />}
@@ -133,6 +134,7 @@ export function Receipt({ a }: { a: Appointment }) {
       <p className="text-subhead text-muted">{t("Client")}: {a.side === "client" ? me.name : a.peer.name}</p>
       <dl className="hairlines panel mt-4 px-4">
         {a.services.map((s) => <Line key={s.id} l={offerName(s.name)} v={dollars(s.priceCents)} />)}
+        {a.subCents ? <Line l={a.subName || t("Subscription")} v={`−${dollars(a.subCents)}`} /> : null}
         {a.offCents ? <Line l={a.offer || t("Offer")} v={`−${dollars(a.offCents)}`} /> : null}
         <Line l={t("Total")} v={dollars(a.priceCents)} strong />
         {a.giftCents ? <Line l={t("Gift card")} v={dollars(a.giftCents)} /> : null}
