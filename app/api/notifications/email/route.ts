@@ -18,7 +18,7 @@ async function push(id: string) {
     if (error) throw new Error("Couldn't load the notification for push");
     const n = data as (EmailNotice & { user_id: string; devices: Device[]; web: Browser[] }) | null;
     if (!n) return;
-    const b = n.kind === "booking" ? readBody(n.body) : null, booking = b?.id && /^[0-9a-f-]{36}$/.test(b.id) && !/^(gift_|offer$)/.test(b.event) ? b.id : null;
+    const b = n.kind === "booking" ? readBody(n.body) : null, booking = b?.id && /^[0-9a-f-]{36}$/.test(b.id) && !/^(gift_|sub_|offer$)/.test(b.event) ? b.id : null;
     const wallet = booking ? refreshPass(booking).catch((e) => { Sentry.captureException(e, { tags: { area: "wallet" } }); }) : null;
     const m = n.devices?.length || n.web?.length ? composeNotificationEmail(n) : null, text = m && { title: m.subject, ...(n.kind === "booking" ? { body: m.text } : {}) };
     if (m && text) {
@@ -37,8 +37,7 @@ async function push(id: string) {
 
 /** Called by the database (pg_net) when a notification is created. Sends it to the member's phones and, once, by email through Resend. */
 export async function POST(req: Request) {
-  // The database sends the second name until 20261231220000_retire_old_name is applied.
-  const given = req.headers.get("x-haircutte-secret") ?? req.headers.get("x-fittte-secret") ?? "";
+  const given = req.headers.get("x-haircutte-secret") ?? "";
   if (!SECRET || !matches(given, SECRET)) return json({ error: "Not allowed" }, 401);
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Bad id" }, 400);

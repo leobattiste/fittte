@@ -18,7 +18,8 @@ const DESTINATIONS: { name: string; payload: "snapshot" | "thin"; from: string[]
     "customer.subscription.updated", "customer.subscription.deleted", "charge.refunded", "charge.dispute.closed"] },
   { name: "fittte connected accounts", payload: "snapshot", from: ["@accounts"], events: [
     "checkout.session.completed", "checkout.session.async_payment_succeeded", "payment_intent.succeeded",
-    "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "payout.failed", "account.updated"] },
+    "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "payout.failed", "account.updated",
+    "customer.subscription.updated", "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed"] },
   { name: "fittte accounts v2", payload: "thin", from: ["@accounts"], events: [
     "v2.core.account.updated", "v2.core.account[requirements].updated",
     "v2.core.account[configuration.merchant].capability_status_updated", "v2.core.account[configuration.customer].capability_status_updated"] },

@@ -3,7 +3,7 @@ import { APP_LINK_HOSTS } from "./site-domain";
 /** The public routes that have an iPhone screen. Keep this file in step with expo/lib/universal-links.ts. */
 const settings = [
   "account", "email", "phone", "connected", "preferences", "notifications", "privacy", "blocked", "data",
-  "payments", "methods", "gifts", "transactions", "receipts", "integrations", "calendar", "wallet", "siri",
+  "payments", "methods", "gifts", "subscriptions", "transactions", "receipts", "integrations", "calendar", "wallet", "siri",
   "business", "booking", "policies", "listing", "tools", "support", "problem", "idea", "legal", "about",
 ];
 const legal = ["about", "contact", "cookies", "guidelines", "privacy", "safety", "terms"];
@@ -22,6 +22,7 @@ const native = {
   "/dashboard/studio": "/studio",
   "/dashboard/offers": "/offers",
   "/dashboard/gifts": "/sold-gifts",
+  "/dashboard/subscriptions": "/client-plans",
   "/notifications": "/notifications",
   "/legal": "/settings/legal",
   "/help": "/help",

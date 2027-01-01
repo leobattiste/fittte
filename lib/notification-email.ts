@@ -6,7 +6,7 @@ export interface EmailNotice { kind: string; body: string | null; amount_cents: 
 export interface Composed { subject: string; text: string; link: string }
 
 /** What happened, who did it, and where it leads. {who} {what} {when} {amount} are filled in. Also used for the Notifications page. */
-export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "admin" | "sold" | "gifts" | "barber" }> = {
+export const EVENTS: Record<string, { title: string; text: string; to: "appointment" | "today" | "admin" | "sold" | "gifts" | "barber" | "clients" | "subs" }> = {
   requested: { title: "{who} wants to book you", text: "{what}, {when}. Accept or decline it in your Dashboard.", to: "today" },
   booked: { title: "{who} booked you", text: "{what}, {when}. It's in your calendar.", to: "today" },
   confirmed: { title: "Your appointment is confirmed", text: "{what} with {who}, {when}. Your {amount} deposit is paid.", to: "appointment" },
@@ -27,10 +27,16 @@ export const EVENTS: Record<string, { title: string; text: string; to: "appointm
   gift_sold: { title: "{who} bought a gift card", text: "{amount}, for your shop. The money is on its way to your balance.", to: "sold" },
   gift_used: { title: "Your gift card was used", text: "{who} took {amount} off your gift card.", to: "gifts" },
   gift_refunded: { title: "Your gift card was refunded", text: "{amount} for {what} is on its way back to the card that paid. Banks take 5 to 10 days.", to: "gifts" },
+  sub_started: { title: "{who} subscribed", text: "{what}, {amount} a month. The money is on its way to your balance.", to: "clients" },
+  sub_stopped: { title: "{who} won't renew their subscription", text: "{what} ends when the month they paid for is over.", to: "clients" },
+  sub_ended: { title: "{who}'s subscription ended", text: "{what} is over. You can still book and message each other.", to: "clients" },
+  sub_failed: { title: "Your subscription payment didn't go through", text: "{what} with {who}, {amount}. Update your card to keep using it.", to: "subs" },
+  sub_not_renewing: { title: "Your subscription won't renew", text: "{what} with {who} ends when the month you paid for is over. You won't be charged again.", to: "subs" },
+  sub_over: { title: "Your subscription ended", text: "{what} with {who} is over. You won't be charged again.", to: "subs" },
   live: { title: "Your page is live", text: "Clients can find and book you now. Share your booking link.", to: "today" },
 };
 export const readBody = (body: string | null) => { const [event = "", what = "", id = "", when = "", tz = ""] = (body ?? "").split("|"); return { event, what, id, when, tz: tz || "America/New_York" }; };
-const PATH = { appointment: "/appointments", today: "/dashboard", admin: "/admin", sold: "/dashboard/gifts", gifts: "/settings/gifts", barber: "/barbers" };
+const PATH = { appointment: "/appointments", today: "/dashboard", admin: "/admin", sold: "/dashboard/gifts", gifts: "/settings/gifts", clients: "/dashboard/subscriptions", subs: "/settings/subscriptions", barber: "/barbers" };
 export const pathFor = (event: string, id: string) => { const to = EVENTS[event]?.to ?? "appointment"; return to === "barber" && id ? `/@${id}` : to === "appointment" || to === "today" ? `${PATH[to]}${id ? `?a=${id}` : ""}` : PATH[to]; };
 const money = (c: number | null) => (c ? `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` : "");
 

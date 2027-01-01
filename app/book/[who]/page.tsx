@@ -15,6 +15,7 @@ import { dollars } from "@/lib/format";
 import { dateIn, exactWhen, lengthText, t, whenText } from "@/lib/i18n";
 import { profileHref } from "@/lib/links";
 import { bookVisit, dayOf, giftState, myGifts, offText, quote, dealLine, dealsFor, usable, type GiftCard } from "@/lib/offers";
+import { subCovers, subLeft, subRuns } from "@/lib/subs";
 import { useApp } from "@/lib/store";
 
 export default function Page() { return <Suspense><Book /></Suspense>; }
@@ -34,7 +35,7 @@ function Book() {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [done, setDone] = useState<Appointment | null>(null);
-  const [paying, setPaying] = useState<Appointment | null>(null), [gifts, setGifts] = useState<GiftCard[]>([]), [giftId, setGiftId] = useState<string | null>(null), [adding, setAdding] = useState(false);
+  const [paying, setPaying] = useState<Appointment | null>(null), [gifts, setGifts] = useState<GiftCard[]>([]), [giftId, setGiftId] = useState<string | null>(null), [adding, setAdding] = useState(false), [useSub, setUseSub] = useState(true);
   const [demo, setDemo] = useState<Appointment | null>(null);
   const file = useRef<HTMLInputElement>(null), pending = useRef<Appointment | null>(null);
 
@@ -54,7 +55,9 @@ function Book() {
 
   const chosen = useMemo(() => b?.services.filter((s) => picked.includes(s.id)) ?? [], [b, picked]);
   const minutes = moving ? minutesOf(moving) : chosen.reduce((n, s) => n + s.minutes, 0), gift = gifts.find((g) => g.id === giftId) ?? null;
-  const q = quote({ services: chosen, deals: b?.deals, day: dayOf(time, b?.timezone ?? "America/New_York"), isNew: b?.firstVisit !== false, gift }), price = moving ? moving.priceCents : q.price, deposit = moving ? 0 : q.deposit;
+  // On by default: they already pay for it.
+  const own = !moving && subRuns(b?.sub) && subCovers(b.sub, picked) ? b.sub : null, sub = own && own.visitsLeft > 0 && useSub ? own : null;
+  const q = quote({ services: chosen, deals: b?.deals, day: dayOf(time, b?.timezone ?? "America/New_York"), isNew: b?.firstVisit !== false, gift, sub }), price = moving ? moving.priceCents : q.price, deposit = moving ? 0 : q.deposit;
 
   if (failed) return <LoadError text={t("We couldn't load this page. Check your connection and try again.")} onRetry={() => void load()} />;
   if (b === undefined) return <div className="px-4"><Skeleton className="h-[90px]" /><Skeleton className="mt-4 h-[320px]" /></div>;
@@ -68,7 +71,7 @@ function Book() {
     if (!time || !requireAccount()) return;
     setBusy(true);
     try {
-      const a = moving ? await moveAppointment(moving.id, time) : await bookVisit({ barber: b.id, services: picked, starts: time, note, photo, price: q.price, gift: gift?.id, where: mobile && spot ? { ...spot, address: [spot.address, unit.trim()].filter(Boolean).join(", ") } : null });
+      const a = moving ? await moveAppointment(moving.id, time) : await bookVisit({ barber: b.id, services: picked, starts: time, note, photo, price: q.price, gift: q.gift ? gift?.id : null, sub: sub?.id, where: mobile && spot ? { ...spot, address: [spot.address, unit.trim()].filter(Boolean).join(", ") } : null });
       if (a.status === "held" && a.demo) { pending.current = a; setDemo(a); return; }
       if (a.status === "held") { pending.current = a; setPaying(a); return; }
       setDone(a); window.scrollTo(0, 0);
@@ -108,6 +111,10 @@ function Book() {
         </div>
       </section>}
 
+      {time && own && <Group header={t("Subscription")} footer={own.visitsLeft > 0 && q.cover > 0 && q.price > 0 ? t("It covers part of this visit. You pay the rest as usual.") : undefined}>
+        <Row label={own.name} sub={subLeft(own)} right={own.visitsLeft > 0 ? <Switch label={t("Use my subscription")} checked={useSub} onChange={setUseSub} /> : undefined} />
+      </Group>}
+
       {time && !moving && (b.gifts || gifts.length > 0) && <Group header={t("Gift card")}>
         {gifts.map((g) => <Row key={g.id} label={giftState(g, dollars)} sub={t("From {name}", { name: g.buyerName })} right={<Switch label={t("Use this gift card")} checked={g.id === giftId} onChange={(on) => setGiftId(on ? g.id : null)} />} />)}
         {adding ? <div className="p-3"><AddGift onAdded={(g) => { if (g.barberId !== b.id) { showToast(t("That gift card is for {name}", { name: g.barberName })); return; } setGifts((l) => [g, ...l.filter((x) => x.id !== g.id)]); setGiftId(g.id); setAdding(false); }} /></div> : <Row label={t("Add a gift card")} onClick={() => setAdding(true)} chevron />}
@@ -120,12 +127,12 @@ function Book() {
         <Row label={t("When")} detail={exactWhen(time, b.timezone)} />
         <Row label={t("Where")} detail={moving ? moving.shop : mobile ? spot ? [spot.address, unit.trim()].filter(Boolean).join(", ") : t("Add your address") : [b.shopName, b.address, b.city].filter(Boolean).join(", ")} sub={b.place === "studio" ? t("You get the address once your appointment is confirmed.") : undefined} />
         <Row label={t("Length")} detail={lengthText(minutes)} />
-        {!moving && q.deal ? <><Row label={t("Price")} detail={<span className="tabular-nums">{dollars(q.list)}</span>} /><Row label={q.deal.name} detail={<span className="tabular-nums text-money">−{dollars(q.deal.off)}</span>} /><Row label={t("Total")} detail={<span className="tabular-nums">{dollars(price)}</span>} /></> : <Row label={t("Price")} detail={<span className="tabular-nums">{dollars(price)}</span>} />}
+        {!moving && (q.deal || q.cover > 0) ? <><Row label={t("Price")} detail={<span className="tabular-nums">{dollars(q.list)}</span>} />{q.cover > 0 && <Row label={sub!.name} detail={<span className="tabular-nums text-money">−{dollars(q.cover)}</span>} />}{q.deal && <Row label={q.deal.name} detail={<span className="tabular-nums text-money">−{dollars(q.deal.off)}</span>} />}<Row label={t("Total")} detail={<span className="tabular-nums">{dollars(price)}</span>} /></> : <Row label={t("Price")} detail={<span className="tabular-nums">{dollars(price)}</span>} />}
         {!moving && q.gift > 0 && <Row label={t("Gift card")} detail={<span className="tabular-nums">−{dollars(q.gift)}</span>} />}
         {deposit > 0 && <Row label={b.instant ? t("Deposit now") : t("Deposit once accepted")} detail={<span className="tabular-nums">{dollars(deposit)}</span>} />}
         {!moving && q.rest > 0 && <Row label={t("In person")} sub={payNames(b.payMethods) || undefined} detail={<span className="tabular-nums">{dollars(q.rest)}</span>} />}
       </Group>}
-      {time && !moving && <Group header={t("Booking rules")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
+      {time && !moving && <Group header={t("Policy")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} detail={d} />)}</Group>}
 
       <div className="footer-fade sticky bottom-0 z-10 mt-4 px-4 pb-[calc(12px+var(--safe-bottom))] pt-8"><Button className="w-full" disabled={!time || busy || needsSpot || Boolean(far)} onClick={() => void submit()}>{busy ? t("One moment…") : !minutes ? t("Pick a service") : !time ? t("Pick a time") : needsSpot ? t("Add your address") : label}</Button></div>
       <DemoCheckout a={demo} onClose={() => { setDemo(null); setDone(pending.current); }} />

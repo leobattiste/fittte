@@ -9,6 +9,7 @@ import { HeaderSlot } from "@/components/back";
 import { MemberMenu } from "@/components/report-sheet";
 import { ShareSheet } from "@/components/share-sheet";
 import { Reviews } from "@/components/reviews";
+import { PlansHere } from "@/components/subscriptions";
 import { TabPanel, Tabs } from "@/components/tabs";
 import { Avatar, Button, Empty, Group, linkButton, LoadError, Row, Sheet, Skeleton } from "@/components/ui";
 import { byCategory, categoryName, getBarber, mapsLink, offerName, openText, payNames, photosOf, rulesOf, whereText, type BarberDetail } from "@/lib/barbers";
@@ -36,16 +37,16 @@ export default function ProfilePage() {
 
   if (failed) return <LoadError text={t("We couldn't load this page. Check your connection and try again.")} onRetry={() => void load()} />;
   if (b === undefined) return <div className="px-4"><Skeleton className="h-[120px]" /><Skeleton className="mt-4 h-[380px]" /></div>;
-  if (b) return <BarberPage b={b} />;
+  if (b) return <BarberPage b={b} onChange={() => void load()} />;
   return person ? <MemberPage p={person} /> : <Empty page title={t("This page isn't available")} text={t("The link may be old, or the barber may have closed their page.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
 }
 
-type Tab = "details" | "services" | "rules" | "reviews";
-/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, the rules, and what people say. All photos have their own page. */
-function BarberPage({ b }: { b: BarberDetail }) {
+type Tab = "details" | "services" | "subscriptions" | "reviews";
+/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours, policy, links), services, subscriptions when they sell any, and what people say. All photos have their own page. */
+function BarberPage({ b, onChange }: { b: BarberDetail; onChange: () => void }) {
   const { me, requireAccount } = useApp();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("services");
+  const [picks, setTab] = useState<Tab>("services"), sells = Boolean(b.sub || b.plans?.length), tab = picks === "subscriptions" && !sells ? "services" : picks;
   const [photo, setPhoto] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
@@ -83,20 +84,25 @@ function BarberPage({ b }: { b: BarberDetail }) {
           </div>
         </header>
 
-        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "details", label: t("Details") }, { value: "services", label: t("Services") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
+        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "details", label: t("Details") }, { value: "services", label: t("Services") }, ...(sells ? [{ value: "subscriptions" as const, label: t("Subscriptions") }] : []), { value: "reviews", label: t("Reviews") }]} /></div>
         <TabPanel id="barber" value="details" selected={tab}>
-        <Group className="!pt-4">
+        {(b.bio || b.languages.length > 0) && <Group className="!pt-4" header={t("About")}>
           {b.bio && <p className="whitespace-pre-line p-4 text-body [overflow-wrap:anywhere]">{b.bio}</p>}
           {b.languages.length > 0 && <Row label={t("Speaks")} detail={b.languages.map((l) => t(l)).join(", ")} />}
-          {b.payMethods.length > 0 && <Row label={t("Takes")} detail={payNames(b.payMethods)} />}
-          {links.map(([k, h]) => <Row key={k} label={{ instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", website: t("Website") }[k]} detail={<a href={h!} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4">{linkText(h!)}</a>} />)}
-        </Group>
-        <Group>
+        </Group>}
+        <Group className={b.bio || b.languages.length ? undefined : "!pt-4"} header={t("Where")}>
           {b.place === "shop" ? <><Row label={b.shopName ?? t("Shop")} sub={[b.address, city, b.directions].filter(Boolean).join(", ")} /><a href={mapsLink(address)} target="_blank" rel="noopener noreferrer" className="block"><Row label={t("Directions")} chevron /></a></>
             : <Row label={[b.shopName, city].filter(Boolean).join(", ")} sub={b.place === "mobile" ? t("Comes to you, up to {far} from {city}.", { far: far(b.travelMiles ?? 0), city: b.city ?? "" }) : t("You get the address once your appointment is confirmed.")} />}
-          {hours && <Row label={<span className="font-semibold">{hours.text}</span>} sub={live ? b.next ? t("Next opening: {when}", { when: whenText(b.next, b.timezone, undefined, true) }) : t("Fully booked for the next two weeks") : undefined} />}
-          {[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => <Row key={d} label={<span className={d === today ? "font-semibold" : ""}>{dayName(d)}</span>} detail={hoursOf(d)} />)}
         </Group>
+        <Group header={t("Hours")}>
+          {hours && <Row label={<span className="font-semibold">{hours.text}</span>} sub={live ? b.next ? t("Next opening: {when}", { when: whenText(b.next, b.timezone, undefined, true) }) : t("Fully booked for the next two weeks") : undefined} />}
+          <dl className="px-4 py-3 text-body">{[...DAY_KEYS.slice(1), DAY_KEYS[0]].map((d) => <div key={d} className={`flex justify-between gap-4 py-1 ${d === today ? "font-semibold" : ""}`}><dt>{dayName(d)}</dt><dd className={`tabular-nums ${d === today ? "" : "text-muted"}`}>{hoursOf(d)}</dd></div>)}</dl>
+        </Group>
+        <Group header={t("Policy")} footer={t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}>
+          {rulesOf(b).map(([l, d]) => <Row key={l} label={l} sub={d} />)}
+          {b.payMethods.length > 0 && <Row label={t("Takes")} sub={payNames(b.payMethods)} />}
+        </Group>
+        {links.length > 0 && <Group header={t("Links")}>{links.map(([k, h]) => <Row key={k} label={{ instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", website: t("Website") }[k]} detail={<a href={h!} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4">{linkText(h!)}</a>} />)}</Group>}
         </TabPanel>
         <TabPanel id="barber" value="services" selected={tab}>
         {dealsFor(b).length > 0 && <Group className="!pt-4" header={t("Offers")}>{dealsFor(b).map((d) => <Row key={d.id} label={d.name} sub={dealLine(d, b.services, dateIn(new Date(), b.timezone))} detail={<span className="font-semibold">{offText(d, dollars)}</span>} />)}</Group>}
@@ -114,9 +120,7 @@ function BarberPage({ b }: { b: BarberDetail }) {
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}
         </TabPanel>
-        <TabPanel id="barber" value="rules" selected={tab}>
-        <Group className="!pt-4" footer={t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} sub={d} />)}</Group>
-        </TabPanel>
+        {sells && <TabPanel id="barber" value="subscriptions" selected={tab}><PlansHere b={b} mine={mine} onChange={onChange} /></TabPanel>}
         <TabPanel id="barber" value="reviews" selected={tab}>
           <Reviews list={b.reviewList} barberId={b.id} />
         </TabPanel>

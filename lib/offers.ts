@@ -1,5 +1,6 @@
 import { call, offerName, type Appointment, type Service, type Where } from "./barbers";
 import { dateIn, fullDay, t } from "./i18n";
+import type { ClientSub } from "./subs";
 
 /*
  * Offers a barber makes, and gift cards for one barber, for the site and the iPhone app (expo/lib/offers.ts is the same file).
@@ -36,17 +37,19 @@ export function bestDeal(deals: Deal[] | undefined, services: Service[], day: st
   }
   return best;
 }
-export interface Quote { /** Before the offer. */ list: number; deal: { id: string; name: string; off: number } | null; price: number; gift: number; deposit: number; /** What's left to pay at the shop. */ rest: number }
-/** What booking these would cost: the offer comes off first, then the gift card, and the gift card also covers the deposit. */
-export function quote(o: { services: Service[]; deals?: Deal[]; day: string | null; isNew: boolean; gift?: Pick<GiftCard, "balanceCents"> | null }): Quote {
-  const sum = (f: (s: Service) => number) => o.services.reduce((n, s) => n + f(s), 0), list = sum((s) => s.priceCents), deal = o.day ? bestDeal(o.deals, o.services, o.day, o.isNew) : null, price = list - (deal?.off ?? 0);
-  const due = Math.min(price, sum((s) => s.depositCents)), gift = Math.min(o.gift?.balanceCents ?? 0, price), left = due - Math.min(gift, due), deposit = left < 50 ? 0 : left;
-  return { list, deal, price, gift, deposit, rest: price - gift - deposit };
+export interface Quote { /** Before the subscription and the offer. */ list: number; /** What the subscription covers. */ cover: number; deal: { id: string; name: string; off: number } | null; price: number; gift: number; deposit: number; /** What's left to pay at the shop. */ rest: number }
+/** What booking these would cost: what the subscription covers and then the offer come off first, then the gift card, and the gift card also covers the deposit. */
+export function quote(o: { services: Service[]; deals?: Deal[]; day: string | null; isNew: boolean; gift?: Pick<GiftCard, "balanceCents"> | null; sub?: Pick<ClientSub, "serviceIds"> | null }): Quote {
+  // Offers, gift cards and the deposit are only about what the subscription doesn't cover.
+  const rest = o.services.filter((s) => !o.sub?.serviceIds.includes(s.id)), sum = (l: Service[], f: (s: Service) => number) => l.reduce((n, s) => n + f(s), 0), list = sum(o.services, (s) => s.priceCents), cover = list - sum(rest, (s) => s.priceCents);
+  const deal = o.day ? bestDeal(o.deals, rest, o.day, o.isNew) : null, price = list - cover - (deal?.off ?? 0);
+  const due = Math.min(price, sum(rest, (s) => s.depositCents)), gift = Math.min(o.gift?.balanceCents ?? 0, price), left = due - Math.min(gift, due), deposit = left < 50 ? 0 : left;
+  return { list, cover, deal, price, gift, deposit, rest: price - gift - deposit };
 }
 
 /* ───────── Booking ───────── */
-export interface Visit { barber: string; services: string[]; starts: string; note: string; photo: string | null; where?: Where | null; gift?: string | null; /** The price they were shown. */ price: number }
-export const bookVisit = (v: Visit) => call<Appointment>("book_visit", { p: { barber: v.barber, services: v.services, starts: v.starts, note: v.note, photo: v.photo, price: v.price, ...(v.gift ? { gift: v.gift } : {}), ...(v.where ? { address: v.where.address, city: v.where.city, lat: v.where.lat, lng: v.where.lng } : {}) } });
+export interface Visit { barber: string; services: string[]; starts: string; note: string; photo: string | null; where?: Where | null; gift?: string | null; /** Their subscription, if it covers some of it. */ sub?: string | null; /** The price they were shown. */ price: number }
+export const bookVisit = (v: Visit) => call<Appointment>("book_visit", { p: { barber: v.barber, services: v.services, starts: v.starts, note: v.note, photo: v.photo, price: v.price, ...(v.gift ? { gift: v.gift } : {}), ...(v.sub ? { sub: v.sub } : {}), ...(v.where ? { address: v.where.address, city: v.where.city, lat: v.where.lat, lng: v.where.lng } : {}) } });
 /** The day of a moment on the barber's clock. */
 export const dayOf = (at: string | null, timezone: string) => (at ? dateIn(at, timezone) : null);
 
