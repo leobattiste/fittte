@@ -25,7 +25,7 @@ export const HELP: [string, [string, string][]][] = [
     ["How do I hear about offers?", "Turn on Promotional offers in Profile, Notifications. Barbers you've been to can then send you one, at most once a week each. They never come by email."],
   ]],
   ["Subscriptions to a barber", [
-    ["What is a subscription?", "Some barbers offer a number of visits for one price a month. You'll see it on their page, under Services. It's only good with that barber."],
+    ["What is a subscription?", "Some barbers offer a number of visits for one price a month. You'll see it on their page, under Subscriptions. It's only good with that barber."],
     ["How do I use my subscription?", "Book as usual. It's used by itself when it covers a service you picked, and you can turn that off. One visit covers all of its services in the same appointment."],
     ["Do my visits roll over?", "No. You get new ones each time a month is paid, and what you didn't use is gone. A visit counts in the month you book it, and the appointment can be later."],
     ["What if I cancel an appointment I booked with it?", "Cancel in time, or if the barber cancels, and the visit goes back to your subscription. If you cancel too late it counts as used. For a missed visit, the barber's rule decides."],

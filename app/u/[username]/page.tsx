@@ -41,12 +41,12 @@ export default function ProfilePage() {
   return person ? <MemberPage p={person} /> : <Empty page title={t("This page isn't available")} text={t("The link may be old, or the barber may have closed their page.")} action={<Link href="/barbers" className={linkButton.tinted}>{t("Find a barber")}</Link>} />;
 }
 
-type Tab = "details" | "services" | "rules" | "reviews";
-/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, the rules, and what people say. All photos have their own page. */
+type Tab = "details" | "services" | "subscriptions" | "rules" | "reviews";
+/** The photos, who it is, and Book, Message and ···. Under them the tabs, open on what they offer: details (about, where, hours), services, subscriptions when they sell any, the rules, and what people say. All photos have their own page. */
 function BarberPage({ b, onChange }: { b: BarberDetail; onChange: () => void }) {
   const { me, requireAccount } = useApp();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("services");
+  const [picks, setTab] = useState<Tab>("services"), sells = Boolean(b.sub || b.plans?.length), tab = picks === "subscriptions" && !sells ? "services" : picks;
   const [photo, setPhoto] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saved, toggleSaved] = useSaved(b.id, b.saved);
@@ -84,7 +84,7 @@ function BarberPage({ b, onChange }: { b: BarberDetail; onChange: () => void }) 
           </div>
         </header>
 
-        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "details", label: t("Details") }, { value: "services", label: t("Services") }, { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
+        <div className="px-4 pt-5"><Tabs id="barber" label={t("About this barber")} value={tab} onChange={setTab} options={[{ value: "details", label: t("Details") }, { value: "services", label: t("Services") }, ...(sells ? [{ value: "subscriptions" as const, label: t("Subscriptions") }] : []), { value: "rules", label: t("Rules") }, { value: "reviews", label: t("Reviews") }]} /></div>
         <TabPanel id="barber" value="details" selected={tab}>
         <Group className="!pt-4">
           {b.bio && <p className="whitespace-pre-line p-4 text-body [overflow-wrap:anywhere]">{b.bio}</p>}
@@ -111,11 +111,11 @@ function BarberPage({ b, onChange }: { b: BarberDetail; onChange: () => void }) 
               <span className="shrink-0 text-headline tabular-nums">{dollars(s.priceCents)}</span></>;
             return live && !mine ? <button key={s.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className="flex w-full items-start gap-3 p-4 text-left transition-colors active:bg-ink/5">{body}<Tick on={on} /></button> : <div key={s.id} className="flex items-start gap-3 p-4">{body}</div>;
           })}</Group>))}
-        <PlansHere b={b} mine={mine} onChange={onChange} />
         {b.gifts && !mine && <Group><Row label={t("Gift card")} sub={t("Give a visit with {name}", { name: b.name })} href={`/gift/${b.username ?? b.id}`} /></Group>}
         {/* The list can be longer than the screen, so what's picked can be booked from its end too. */}
         {live && picked.length > 0 && <div className="flex px-4 pt-4">{bookButton("flex-1")}</div>}
         </TabPanel>
+        {sells && <TabPanel id="barber" value="subscriptions" selected={tab}><PlansHere b={b} mine={mine} onChange={onChange} /></TabPanel>}
         <TabPanel id="barber" value="rules" selected={tab}>
         <Group className="!pt-4" footer={t("The barber confirmed they hold the license their state requires. We don't check it ourselves.")}>{rulesOf(b).map(([l, d]) => <Row key={l} label={l} sub={d} />)}</Group>
         </TabPanel>

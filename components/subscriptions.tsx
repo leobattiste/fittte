@@ -15,11 +15,11 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const perMonth = (cents: number) => <span className="tabular-nums">{t("{price} a month", { price: dollars(cents) })}</span>;
 export const planServices = (p: Pick<ClientPlan, "serviceIds">, b: Pick<BarberDetail, "services">) => b.services.filter((s) => p.serviceIds.includes(s.id)).map((s) => offerName(s.name)).join(", ");
 
-/** On a barber's page: the subscriptions they sell, or the one this person has. Subscribing happens in the sheet. */
+/** The Subscriptions tab on a barber's page: the subscriptions they sell, or the one this person has. Subscribing happens in the sheet. */
 export function PlansHere({ b, mine, onChange }: { b: BarberDetail; mine: boolean; onChange: () => void }) {
   const { requireAccount, showToast } = useApp(), [open, setOpen] = useState<ClientPlan | null>(null), [form, setForm] = useState<(SubStart & CheckoutSession) | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null);
   const close = () => { setOpen(null); setForm(null); setWrong(null); };
-  if (b.sub) return <Group header={t("Your subscription")}><Row label={b.sub.name} sub={subRuns(b.sub) ? `${subLeft(b.sub)} · ${subState(b.sub, shortDate)}` : subState(b.sub, shortDate)} href="/settings/subscriptions" /></Group>;
+  if (b.sub) return <Group className="!pt-4" header={t("Your subscription")}><Row label={b.sub.name} sub={subRuns(b.sub) ? `${subLeft(b.sub)} · ${subState(b.sub, shortDate)}` : subState(b.sub, shortDate)} href="/settings/subscriptions" /></Group>;
   if (!b.plans?.length) return null;
   const subscribed = () => { close(); showToast(t("You're subscribed")); onChange(); };
   const start = async () => {
@@ -38,7 +38,7 @@ export function PlansHere({ b, mine, onChange }: { b: BarberDetail; mine: boolea
     close(); showToast(t("It shows up in a moment.")); onChange();
   };
   return <>
-    <Group header={t("Subscriptions")}>{b.plans.map((p) => <Row key={p.id} label={p.name} sub={`${visitsText(p.visits)} · ${planServices(p, b)}`} detail={perMonth(p.priceCents)} onClick={mine ? undefined : () => setOpen(p)} chevron={!mine} />)}</Group>
+    <Group className="!pt-4">{b.plans.map((p) => <Row key={p.id} label={p.name} sub={`${visitsText(p.visits)} · ${planServices(p, b)}`} detail={perMonth(p.priceCents)} onClick={mine ? undefined : () => setOpen(p)} chevron={!mine} />)}</Group>
     <Sheet open={open !== null} onClose={close} title={open?.name ?? ""} detent={form ? "large" : "auto"}>{open && (form ? <div className="px-3 pb-6"><CheckoutForm session={form} onComplete={() => void paid()} /></div> : <>
       <Group className="!pt-0">
         <Row label={t("Price")} detail={perMonth(open.priceCents)} /><Row label={t("Visits")} detail={visitsText(open.visits)} />

@@ -2017,7 +2017,7 @@ export const es: Record<string, string> = {
   "The visit goes back to your subscription.": "La visita vuelve a tu suscripción.",
   "Subscriptions to a barber": "Suscripciones a un barbero",
   "What is a subscription?": "¿Qué es una suscripción?",
-  "Some barbers offer a number of visits for one price a month. You'll see it on their page, under Services. It's only good with that barber.": "Algunos barberos ofrecen un número de visitas por un precio al mes. Lo verás en su página, en Servicios. Solo sirve con ese barbero.",
+  "Some barbers offer a number of visits for one price a month. You'll see it on their page, under Subscriptions. It's only good with that barber.": "Algunos barberos ofrecen un número de visitas por un precio al mes. Lo verás en su página, en Suscripciones. Solo sirve con ese barbero.",
   "How do I use my subscription?": "¿Cómo uso mi suscripción?",
   "Book as usual. It's used by itself when it covers a service you picked, and you can turn that off. One visit covers all of its services in the same appointment.": "Reserva como siempre. Se usa sola cuando cubre un servicio que elegiste, y puedes desactivarlo. Una visita cubre todos sus servicios en la misma cita.",
   "Do my visits roll over?": "¿Se acumulan mis visitas?",
